@@ -7,7 +7,7 @@ function StatusPill({state}:{state:RuntimeStatus["state"]}){const labels:Record<
 export function App(){
  const [runtime,setRuntime]=useState<RuntimeStatus>({state:"unavailable",message:"正在检查本地运行时…"});const [busy,setBusy]=useState(false);
  async function refresh(){setRuntime(await getRuntimeStatus());}
- useEffect(()=>{void refresh();const timer=window.setInterval(()=>void refresh(),5000);return()=>window.clearInterval(timer);},[]);
+ useEffect(()=>{const update=()=>{void getRuntimeStatus().then(setRuntime);};update();const timer=window.setInterval(update,5000);return()=>window.clearInterval(timer);},[]);
  async function handleRuntime(action:"start"|"stop"){setBusy(true);try{const result=action==="start"?await startRuntime():await stopRuntime();setRuntime(result.status);}catch(error){setRuntime({state:"error",message:error instanceof Error?error.message:"运行时操作失败"});}finally{setBusy(false);}}
  const running=runtime.state==="running";
  return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark"><WandSparkles size={19}/></div><div><strong>CONTENT STUDIO</strong><span>LOCAL CREATIVE SYSTEM</span></div></div><div className="workspace-label">WORKSPACE</div><nav aria-label="主导航">{navigation.map(({label,icon:Icon,active})=><button className={active?"nav-item active":"nav-item"} key={label} type="button" disabled={!active}><Icon size={17}/><span>{label}</span>{active&&<span className="nav-indicator"/>}</button>)}</nav><div className="sidebar-bottom"><button className="nav-item" type="button" disabled><Settings2 size={17}/><span>设置</span></button><div className="local-note"><span className="local-dot"/>本地优先 · 数据留在设备</div></div></aside>
