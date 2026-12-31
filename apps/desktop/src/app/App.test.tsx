@@ -87,7 +87,6 @@ describe("continuous project production workspace", () => {
     expect(screen.getAllByText("等待 Agent 讨论后形成结果").length).toBeGreaterThan(0);
   });
 
-
   it("shows and persists project versions after an approved Mock Agent change", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
