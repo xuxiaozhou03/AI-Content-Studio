@@ -173,6 +173,7 @@ export function HypothesisReview({
               type="button"
               className="reject-action"
               onClick={() => onUpdateState("rejected", feedbackReason)}
+              disabled={feedbackReason === "只适用于当前项目"}
             >
               <ThumbsDown size={14} /> 拒绝判断
             </button>

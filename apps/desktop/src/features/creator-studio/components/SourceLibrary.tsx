@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ChangeEvent } from "react";
 import { FileAudio, FileImage, FileVideo, Upload } from "lucide-react";
 import type { SourceKind, WorkSource } from "../model";
 
@@ -26,7 +26,7 @@ export function SourceLibrary({
   const practiceCount = sources.filter((source) => source.kind === "practice").length;
   const referenceCount = sources.filter((source) => source.kind === "reference").length;
 
-  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     onImportFiles(event.currentTarget.files, sourceKind);
     event.currentTarget.value = "";
   }

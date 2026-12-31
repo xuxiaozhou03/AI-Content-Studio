@@ -35,6 +35,7 @@ describe("Creator Studio prototype", () => {
     fireEvent.change(screen.getByLabelText("反馈原因"), { target: { value: "只适用于当前项目" } });
     expect(screen.getByText(/不会更新长期 Creator Profile/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "确认规则" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "拒绝判断" })).toBeDisabled();
   });
 
   it("records a rejected hypothesis without deleting its evidence", () => {
