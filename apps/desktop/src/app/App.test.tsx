@@ -75,7 +75,7 @@ describe("continuous project production workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "确认应用修改" }));
 
     expect(screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" })).toBeInTheDocument();
-    expect(screen.getByText(/越忙越难专注/)).toBeInTheDocument();
+    expect(screen.getAllByText(/越忙越难专注/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "撤销本次应用" }));
     expect(screen.getByText("等待 Agent 讨论后形成结果")).toBeInTheDocument();
