@@ -341,27 +341,32 @@ Receives shot and asset metadata to evaluate visual match, technical defects, an
 ## 16. MVP Scope
 
 ### Included
-- Local file and folder import.
+- One minimal external-source discovery/download adapter for an explicitly approved source category.
+- Download inbox / managed local library flow with source URL, provider, retrieval timestamp, and acquisition provenance.
+- Manual import of already downloaded local files as a fallback.
 - Stable asset IDs and basic duplicate detection.
 - Technical metadata extraction.
 - Thumbnail, proxy, and preview generation.
 - ASR / subtitle indexing for supported languages.
 - Basic text and transcript search.
 - Keyframe sampling and one replaceable visual embedding pipeline.
+- Basic shot segmentation and searchable shot records.
+- Basic multi-dimensional shot evaluation: technical quality, visual signals, event/highlight cues, and script relevance, each with confidence/evidence rather than one universal score.
 - Shot-level candidate retrieval with timestamps.
 - Manual tags and creator corrections.
 - Basic rights status and provenance fields.
 - ShotRequest-to-asset shortlist workflow.
 
 ### Deferred
+- Broad multi-platform external-source coverage and continuous crawling; begin with a small, explicitly approved source set.
 - Full video-level temporal reasoning.
 - Reliable automatic identification of people and complex actions.
 - Universal aesthetic scoring.
-- Continuous crawling of external platforms.
 - Fully automated copyright clearance.
 - Large-scale cloud asset indexing and team collaboration.
 
 ### Acceptance criteria
+- External downloads retain source URL, provider, retrieval time, and acquisition metadata.
 - Source files remain unchanged by indexing.
 - Assets and derived files have stable relationships.
 - Search results include exact time ranges and playable previews.
