@@ -1,6 +1,6 @@
 # Asset Agent / 素材智能体
 
- > Version: V0.3  
+> Version: V0.3  
 > Status: Product and behavior design; media indexing stack, model choices, and third-party integration require validation.  
 > Role: Build a searchable, rights-aware media library and match usable assets to the creative intent of a project.
 
