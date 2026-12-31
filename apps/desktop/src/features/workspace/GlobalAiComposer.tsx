@@ -62,7 +62,7 @@ export function GlobalAiComposer({
           <div className="ai-console-expanded-heading">
             <div>
               <span className="studio-eyebrow">AI WORKSPACE</span>
-              <h2>创作任务</h2>
+              <h2>对话记录</h2>
             </div>
             <button
               className="ai-console-icon-button"
@@ -85,16 +85,16 @@ export function GlobalAiComposer({
                 <article className="ai-task-card" key={task.id}>
                   <div className="ai-task-card-heading">
                     <span>
-                      <Sparkles size={14} /> 任务意图 · {task.contextLabel}
+                      <Sparkles size={14} /> 创作请求 · {task.contextLabel}
                     </span>
-                    <span className="ai-prototype-status">原型记录</span>
+                    <span className="ai-prototype-status">未接入 Agent</span>
                   </div>
                   <p>{task.prompt}</p>
                   {task.contextText && (
                     <div className="ai-task-context">引用内容：{task.contextText}</div>
                   )}
                   <div className="ai-task-notice">
-                    当前版本尚未连接真实 Agent，未执行任务，也未修改项目内容。
+                    当前仍是交互原型：消息已记录，但尚未连接真实 Agent，不会自动整理简报或修改创作内容。
                   </div>
                 </article>
               ))}
@@ -161,7 +161,7 @@ export function GlobalAiComposer({
         </div>
         <div className="ai-composer-footer">
           <span>
-            <AudioLines size={12} /> 项目上下文持续关联 · 可选中内容进行局部创作
+            <AudioLines size={12} /> 项目上下文持续关联 · 选中内容后可进行局部讨论
           </span>
           <span>Enter 发送 · Shift + Enter 换行</span>
         </div>
