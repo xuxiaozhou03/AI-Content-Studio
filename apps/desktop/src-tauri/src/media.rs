@@ -328,7 +328,10 @@ pub fn media_probe(
 ) -> Result<MediaAssetSummary, String> {
     let project_id = project_id.trim().to_string();
     let media_id = media_id.trim().to_string();
-    if project_id.is_empty() || project_id.len() > 256 || media_id.is_empty() || media_id.len() > 256
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
     {
         return Err("项目或素材标识无效。".into());
     }
