@@ -4601,7 +4601,6 @@ body {
   color: #e0b58b;
 }
 
-
 .shot-composition-review {
   margin-top: 16px;
   padding: 16px;
@@ -4677,7 +4676,6 @@ body {
     grid-template-columns: 1fr;
   }
 }
-
 
 .mock-suggestion-warning {
   border-left: 2px solid #c08c52;
