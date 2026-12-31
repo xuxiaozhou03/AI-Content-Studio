@@ -187,9 +187,9 @@ describe("project-centric creative workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
 
     expect(screen.getByRole("heading", { name: "把最终视频拆成段落和镜头" })).toBeInTheDocument();
-    expect(screen.getByLabelText("画面视觉 / 景别 / 运镜")).toBeInTheDocument();
-    expect(screen.getByLabelText("声音设计 / 音效")).toBeInTheDocument();
-    expect(screen.getByLabelText("素材需求 / 检索条件")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("画面视觉 / 景别 / 运镜")[0]).toBeInTheDocument();
+    expect(screen.getAllByLabelText("声音设计 / 音效")[0]).toBeInTheDocument();
+    expect(screen.getAllByLabelText("素材需求 / 检索条件")[0]).toBeInTheDocument();
     expect(screen.getByText("待从项目素材库检索")).toBeInTheDocument();
   });
 });
