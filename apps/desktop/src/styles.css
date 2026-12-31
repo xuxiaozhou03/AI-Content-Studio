@@ -553,7 +553,9 @@ h2 {
 
 .profile-version strong {
   color: #d8cafa;
-  font: 600 17px ui-monospace, monospace;
+  font:
+    600 17px ui-monospace,
+    monospace;
 }
 
 .profile-version small {
@@ -851,7 +853,9 @@ h2 {
 
 .dimension-count {
   color: #88838f;
-  font: 10px ui-monospace, monospace;
+  font:
+    10px ui-monospace,
+    monospace;
 }
 
 .review-title {
@@ -860,7 +864,7 @@ h2 {
 
 .review-layout {
   display: grid;
-  grid-template-columns: minmax(230px, .8fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(230px, 0.8fr) minmax(0, 1.4fr);
   gap: 11px;
   align-items: start;
 }
@@ -967,8 +971,10 @@ h2 {
   justify-content: space-between;
   align-items: center;
   color: #777780;
-  font: 8px ui-monospace, monospace;
-  letter-spacing: .7px;
+  font:
+    8px ui-monospace,
+    monospace;
+  letter-spacing: 0.7px;
 }
 
 .hypothesis-detail h3 {
@@ -1062,7 +1068,9 @@ h2 {
 
 .evidence-item > span {
   color: #8f83ac;
-  font: 7px ui-monospace, monospace;
+  font:
+    7px ui-monospace,
+    monospace;
 }
 
 .feedback-control {
@@ -1138,7 +1146,7 @@ h2 {
 
 .review-actions button:disabled,
 .edit-actions button:disabled {
-  opacity: .4;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 

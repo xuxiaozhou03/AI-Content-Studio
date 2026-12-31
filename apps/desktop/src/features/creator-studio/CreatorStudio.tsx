@@ -172,11 +172,7 @@ export function CreatorStudio({ onBack }: CreatorStudioProps) {
         </div>
         <span className="identity-helper">选择维度，检查系统判断及其证据</span>
       </div>
-      <StyleMap
-        dimension={dimension}
-        hypotheses={hypotheses}
-        onSelectDimension={selectDimension}
-      />
+      <StyleMap dimension={dimension} hypotheses={hypotheses} onSelectDimension={selectDimension} />
 
       <div className="identity-section-title review-title">
         <div>

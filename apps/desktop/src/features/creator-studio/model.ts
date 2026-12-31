@@ -1,11 +1,4 @@
-import {
-  AudioLines,
-  Clapperboard,
-  FileImage,
-  History,
-  Lightbulb,
-  Quote,
-} from "lucide-react";
+import { AudioLines, Clapperboard, FileImage, History, Lightbulb, Quote } from "lucide-react";
 
 export type SourceKind = "reference" | "practice";
 export type HypothesisState = "hypothesis" | "confirmed" | "rejected";
@@ -118,8 +111,7 @@ export const initialHypotheses: StyleHypothesis[] = [
     id: "sty-01",
     dimension: "thinking",
     title: "倾向从常见现象中提出反直觉判断",
-    statement:
-      "先呈现一个熟悉的社会/生活现象，再指出被忽略的结构性原因，而不是直接给结论。",
+    statement: "先呈现一个熟悉的社会/生活现象，再指出被忽略的结构性原因，而不是直接给结论。",
     confidence: 78,
     scope: "观点型视频 · 开场与核心论点",
     sourceIds: ["own-01", "own-02"],
@@ -139,8 +131,7 @@ export const initialHypotheses: StyleHypothesis[] = [
     id: "sty-03",
     dimension: "assets",
     title: "观点段落优先使用真实场景",
-    statement:
-      "论证现实问题时，优先寻找人物行为、环境细节或真实记录，而非连续使用装饰性素材。",
+    statement: "论证现实问题时，优先寻找人物行为、环境细节或真实记录，而非连续使用装饰性素材。",
     confidence: 66,
     scope: "观点论证段",
     sourceIds: ["own-01"],
@@ -160,8 +151,7 @@ export const initialHypotheses: StyleHypothesis[] = [
     id: "sty-05",
     dimension: "audio",
     title: "旁白关键判断前保留停顿",
-    statement:
-      "在核心观点前留出短暂停顿，让信息落点更清晰；音乐不持续覆盖所有段落。",
+    statement: "在核心观点前留出短暂停顿，让信息落点更清晰；音乐不持续覆盖所有段落。",
     confidence: 72,
     scope: "旁白与音乐编排",
     sourceIds: ["own-01", "own-02"],
@@ -171,8 +161,7 @@ export const initialHypotheses: StyleHypothesis[] = [
     id: "sty-06",
     dimension: "editing",
     title: "信息转折处改变镜头节奏",
-    statement:
-      "解释段落保持稳定节奏，在反差、结论或情绪变化处通过镜头长度和声音留白形成强调。",
+    statement: "解释段落保持稳定节奏，在反差、结论或情绪变化处通过镜头长度和声音留白形成强调。",
     confidence: 69,
     scope: "段落转折与收尾",
     sourceIds: ["own-01"],

@@ -39,22 +39,16 @@ export function SourceLibrary({
           type="button"
           onClick={() => onSourceKindChange("practice")}
         >
-          <span className="source-dot personal" /> 我的作品{" "}
-          <b>{practiceCount}</b>
+          <span className="source-dot personal" /> 我的作品 <b>{practiceCount}</b>
         </button>
         <button
           className={sourceKind === "reference" ? "selected" : ""}
           type="button"
           onClick={() => onSourceKindChange("reference")}
         >
-          <span className="source-dot reference" /> 参考作品{" "}
-          <b>{referenceCount}</b>
+          <span className="source-dot reference" /> 参考作品 <b>{referenceCount}</b>
         </button>
-        <button
-          className="source-add"
-          type="button"
-          onClick={() => fileInput.current?.click()}
-        >
+        <button className="source-add" type="button" onClick={() => fileInput.current?.click()}>
           <Upload size={14} /> 导入作品
         </button>
         <input
@@ -73,9 +67,7 @@ export function SourceLibrary({
           <article className="source-item" key={source.id}>
             <div
               className={
-                source.kind === "practice"
-                  ? "source-art personal-art"
-                  : "source-art reference-art"
+                source.kind === "practice" ? "source-art personal-art" : "source-art reference-art"
               }
             >
               <SourceIcon format={source.format} />
@@ -89,9 +81,7 @@ export function SourceLibrary({
             </div>
             <span
               className={
-                source.kind === "practice"
-                  ? "source-tag personal-tag"
-                  : "source-tag reference-tag"
+                source.kind === "practice" ? "source-tag personal-tag" : "source-tag reference-tag"
               }
             >
               {source.kind === "practice" ? "实践学习" : "参考学习"}

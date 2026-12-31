@@ -98,11 +98,7 @@ export function HypothesisReview({
                 rows={4}
               />
               <div className="edit-actions">
-                <button
-                  type="button"
-                  className="subtle-action"
-                  onClick={() => setEditing(false)}
-                >
+                <button type="button" className="subtle-action" onClick={() => setEditing(false)}>
                   取消
                 </button>
                 <button
@@ -184,16 +180,12 @@ export function HypothesisReview({
               type="button"
               className="confirm-action"
               onClick={() => onUpdateState("confirmed", feedbackReason)}
-              disabled={
-                selected.state === "confirmed" || feedbackReason === "只适用于当前项目"
-              }
+              disabled={selected.state === "confirmed" || feedbackReason === "只适用于当前项目"}
             >
               <Check size={14} /> 确认规则
             </button>
           </div>
-          {selected.feedback && (
-            <p className="last-feedback">最近反馈：{selected.feedback}</p>
-          )}
+          {selected.feedback && <p className="last-feedback">最近反馈：{selected.feedback}</p>}
         </div>
       )}
     </div>

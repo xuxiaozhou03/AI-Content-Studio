@@ -115,7 +115,8 @@ export function App() {
               disabled={!enabled}
               onClick={() => setActivePage(page)}
             >
-              <Icon size={17} /><span>{label}</span>
+              <Icon size={17} />
+              <span>{label}</span>
               {activePage === page && enabled && <span className="nav-indicator" />}
             </button>
           ))}
@@ -126,7 +127,10 @@ export function App() {
             <Settings2 size={17} />
             <span>设置</span>
           </button>
-          <div className="local-note"><span className="local-dot" />本地优先 · 数据留在设备</div>
+          <div className="local-note">
+            <span className="local-dot" />
+            本地优先 · 数据留在设备
+          </div>
         </div>
       </aside>
 
@@ -136,7 +140,9 @@ export function App() {
         ) : (
           <>
             <header className="topbar">
-              <div className="breadcrumb">工作空间 <span>/</span> <strong>创作总览</strong></div>
+              <div className="breadcrumb">
+                工作空间 <span>/</span> <strong>创作总览</strong>
+              </div>
               <div className="topbar-right">
                 <span className="device-label">MACOS · APPLE SILICON</span>
                 <div className="avatar">AC</div>
@@ -152,7 +158,8 @@ export function App() {
                 <p>从创作意图出发，把素材、叙事与个人表达组织成完整作品。</p>
               </div>
               <button className="primary-button" type="button" disabled>
-                <Plus size={17} />新建创作项目 <span className="soon">即将开放</span>
+                <Plus size={17} />
+                新建创作项目 <span className="soon">即将开放</span>
               </button>
             </section>
 
@@ -184,7 +191,8 @@ export function App() {
                     onClick={() => void handleRuntime("stop")}
                     disabled={busy}
                   >
-                    <Square size={14} />停止运行时
+                    <Square size={14} />
+                    停止运行时
                   </button>
                 ) : (
                   <button
@@ -193,7 +201,8 @@ export function App() {
                     onClick={() => void handleRuntime("start")}
                     disabled={busy}
                   >
-                    <Play size={14} />启动运行时
+                    <Play size={14} />
+                    启动运行时
                   </button>
                 )}
               </div>
@@ -217,7 +226,8 @@ export function App() {
                 <h3>创作者档案</h3>
                 <p>理解你的观点、叙事方式与视听表达，建立有证据、可修正的个人风格档案。</p>
                 <div className="card-footer">
-                  <span className="status-dot pending" />P0-01 · 原型开发中
+                  <span className="status-dot pending" />
+                  P0-01 · 原型开发中
                 </div>
               </article>
               <article className="workflow-card">
@@ -230,7 +240,8 @@ export function App() {
                 <h3>脚本与分镜</h3>
                 <p>从创作简报到观点、叙事结构、脚本段落与镜头需求。</p>
                 <div className="card-footer">
-                  <span className="status-dot pending" />P0-02 · 待开发
+                  <span className="status-dot pending" />
+                  P0-02 · 待开发
                 </div>
               </article>
               <article className="workflow-card">
@@ -243,7 +254,8 @@ export function App() {
                 <h3>视听方案</h3>
                 <p>把镜头、旁白、音乐与音效放进同一条可审核的表达时间线。</p>
                 <div className="card-footer">
-                  <span className="status-dot pending" />P0-03 · 待开发
+                  <span className="status-dot pending" />
+                  P0-03 · 待开发
                 </div>
               </article>
             </section>
@@ -254,7 +266,10 @@ export function App() {
                   <Gauge size={16} />
                   <strong>工程状态</strong>
                 </div>
-                <div className="metric-row"><span>桌面宿主</span><strong>Tauri 2</strong></div>
+                <div className="metric-row">
+                  <span>桌面宿主</span>
+                  <strong>Tauri 2</strong>
+                </div>
                 <div className="metric-row">
                   <span>前端应用</span>
                   <strong>React · TypeScript</strong>
@@ -263,14 +278,20 @@ export function App() {
                   <span>本地运行时</span>
                   <strong>Python · HTTP loopback</strong>
                 </div>
-                <div className="metric-row"><span>契约版本</span><strong>v1.0.0</strong></div>
+                <div className="metric-row">
+                  <span>契约版本</span>
+                  <strong>v1.0.0</strong>
+                </div>
               </div>
               <div className="info-card note-card">
                 <div className="info-heading">
                   <WandSparkles size={16} />
                   <strong>产品原则</strong>
                 </div>
-                <blockquote>素材是表达的载体，观点是作品的核心。AI 负责理解与执行，创作者始终掌握方向和最终决定权。</blockquote>
+                <blockquote>
+                  素材是表达的载体，观点是作品的核心。AI
+                  负责理解与执行，创作者始终掌握方向和最终决定权。
+                </blockquote>
                 <span className="note-caption">MATERIALS · PERSPECTIVE · PERSONAL VOICE</span>
               </div>
             </section>

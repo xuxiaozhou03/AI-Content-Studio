@@ -7,11 +7,7 @@ interface StyleMapProps {
   onSelectDimension: (dimension: DimensionId) => void;
 }
 
-export function StyleMap({
-  dimension,
-  hypotheses,
-  onSelectDimension,
-}: StyleMapProps) {
+export function StyleMap({ dimension, hypotheses, onSelectDimension }: StyleMapProps) {
   return (
     <div className="dimension-grid">
       {dimensions.map(({ id, title, subtitle, icon: Icon }) => {

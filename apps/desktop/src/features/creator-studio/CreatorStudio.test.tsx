@@ -44,6 +44,8 @@ describe("Creator Studio prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: "拒绝判断" }));
 
     expect(screen.getAllByText("已拒绝")).toHaveLength(2);
-    expect(screen.getByText("个人实践：可作为个人偏好假设的证据，仍需跨作品验证或本人确认。")).toBeInTheDocument();
+    expect(
+      screen.getByText("个人实践：可作为个人偏好假设的证据，仍需跨作品验证或本人确认。"),
+    ).toBeInTheDocument();
   });
 });
