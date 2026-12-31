@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     net::{SocketAddr, TcpListener, TcpStream},
     process::{Child, Command, Stdio},
@@ -298,13 +298,122 @@ fn runtime_stop(process: State<'_, RuntimeProcess>) -> RuntimeCommandResult {
         status,
     }
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentRunRequest {
+    provider: Option<String>,
+    prompt: String,
+    context: Option<String>,
+}
+
+fn runtime_request(
+    port: u16,
+    token: &str,
+    method: &str,
+    path: &str,
+    payload: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    use std::io::{Read, Write};
+
+    let has_payload = payload.is_some();
+    let body = payload
+        .map(|value| serde_json::to_vec(&value))
+        .transpose()
+        .map_err(|error| format!("无法编码 Agent 请求：{error}"))?
+        .unwrap_or_default();
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(2))
+        .map_err(|error| format!("无法连接本地 Runtime：{error}"))?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(100)))
+        .map_err(|error| format!("无法设置 Runtime 读取超时：{error}"))?;
+    stream
+        .set_write_timeout(Some(Duration::from_secs(5)))
+        .map_err(|error| format!("无法设置 Runtime 写入超时：{error}"))?;
+
+    let request_head = format!(concat!(
+        "{method} {path} HTTP/1.0\r\n",
+        "Host: 127.0.0.1\r\n",
+        "Authorization: Bearer {token}\r\n",
+        "Connection: close\r\n"
+    ));
+    stream
+        .write_all(request_head.as_bytes())
+        .map_err(|error| format!("无法写入 Runtime 请求：{error}"))?;
+    if has_payload {
+        write!(
+            stream,
+            "Content-Type: application/json\r\nContent-Length: {}\r\n",
+            body.len()
+        )
+        .map_err(|error| format!("无法写入 Runtime 请求头：{error}"))?;
+    }
+    stream
+        .write_all(b"\r\n")
+        .and_then(|_| stream.write_all(&body))
+        .map_err(|error| format!("无法发送 Runtime 请求：{error}"))?;
+
+    let mut response = Vec::new();
+    stream
+        .read_to_end(&mut response)
+        .map_err(|error| format!("读取 Runtime 响应失败：{error}"))?;
+    let response = String::from_utf8(response)
+        .map_err(|error| format!("Runtime 响应不是有效 UTF-8：{error}"))?;
+    let response_body = response
+        .split_once("\r\n\r\n")
+        .map(|(_, body)| body)
+        .ok_or_else(|| "Runtime 响应缺少 HTTP 正文。".to_string())?;
+    serde_json::from_str(response_body)
+        .map_err(|error| format!("Runtime 响应不是有效 JSON：{error}"))
+}
+
+fn runtime_connection(process: &RuntimeProcess) -> Result<(u16, String), String> {
+    let guard = process
+        .0
+        .lock()
+        .map_err(|_| "Runtime 状态锁不可用。".to_string())?;
+    let (port, token) = guard
+        .port
+        .zip(guard.token.clone())
+        .ok_or_else(|| "本地 Runtime 尚未启动，请先启动 Runtime。".to_string())?;
+    if health(port, &token).is_none() {
+        return Err("本地 Runtime 当前不可用，请重启 Runtime 后重试。".into());
+    }
+    Ok((port, token))
+}
+
+#[tauri::command]
+fn runtime_agent_providers(
+    process: State<'_, RuntimeProcess>,
+) -> Result<serde_json::Value, String> {
+    let (port, token) = runtime_connection(&process)?;
+    runtime_request(port, &token, "GET", "/v1/agent/providers", None)
+}
+
+#[tauri::command]
+fn runtime_agent_run(
+    process: State<'_, RuntimeProcess>,
+    request: AgentRunRequest,
+) -> Result<serde_json::Value, String> {
+    let (port, token) = runtime_connection(&process)?;
+    let payload = serde_json::json!({
+        "provider": request.provider,
+        "prompt": request.prompt,
+        "context": request.context.unwrap_or_default(),
+    });
+    runtime_request(port, &token, "POST", "/v1/agent/run", Some(payload))
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(RuntimeProcess::default())
         .invoke_handler(tauri::generate_handler![
             runtime_status,
             runtime_start,
-            runtime_stop
+            runtime_stop,
+            runtime_agent_providers,
+            runtime_agent_run
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")

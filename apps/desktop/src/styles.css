@@ -4313,3 +4313,69 @@ body {
     flex-direction: column;
   }
 }
+
+.ai-composer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-composer-controls select {
+  max-width: 220px;
+  padding: 6px 9px;
+  border: 1px solid #48405a;
+  border-radius: 7px;
+  color: #d9d2e5;
+  background: #292432;
+  font-size: 10px;
+}
+
+.ai-provider-unavailable {
+  color: #c9a978;
+  font-size: 10px;
+}
+
+.ai-task-status-running {
+  color: #a9b7ef;
+}
+
+.ai-task-status-completed {
+  color: #8bc9a1;
+}
+
+.ai-task-status-error,
+.ai-task-error {
+  color: #e59a9a;
+}
+
+.ai-task-response {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid #48405a;
+  border-radius: 10px;
+  color: #eee9f6;
+  background: #24212c;
+  font-size: 12px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-task-error {
+  padding: 10px 12px;
+  border: 1px solid rgba(229, 154, 154, 0.25);
+  border-radius: 8px;
+  background: rgba(229, 154, 154, 0.08);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .ai-composer-controls select {
+    max-width: 135px;
+  }
+
+  .ai-composer-brand .ai-scope-label {
+    max-width: 120px;
+  }
+}
