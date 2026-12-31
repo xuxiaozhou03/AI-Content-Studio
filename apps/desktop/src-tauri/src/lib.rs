@@ -316,6 +316,7 @@ fn runtime_request(
 ) -> Result<serde_json::Value, String> {
     use std::io::{Read, Write};
 
+    let has_payload = payload.is_some();
     let body = payload
         .map(|value| serde_json::to_vec(&value))
         .transpose()
@@ -336,7 +337,7 @@ fn runtime_request(
         "{method} {path} HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nAuthorization: Bearer {token}\\r\\nConnection: close\\r\\n"
     )
     .map_err(|error| format!("无法写入 Runtime 请求：{error}"))?;
-    if payload.is_some() {
+    if has_payload {
         write!(
             stream,
             "Content-Type: application/json\\r\\nContent-Length: {}\\r\\n",
