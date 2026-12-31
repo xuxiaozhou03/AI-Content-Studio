@@ -82,7 +82,10 @@ describe("project-centric creative workspace", () => {
     expect(screen.getByRole("heading", { name: "素材理解" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "剪辑合成" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "质量与交付" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /脚本与分镜/ })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: /脚本与分镜/ })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
   });
 
   it("supports multiple creator profiles", () => {

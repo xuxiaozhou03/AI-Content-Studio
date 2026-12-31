@@ -3228,7 +3228,6 @@ body {
   line-height: 1.7;
 }
 
-
 /* Continuous production workspace: a stage navbar that navigates, never filters. */
 .project-stage-navbar {
   position: sticky;
@@ -3266,7 +3265,9 @@ body {
 .project-stage-nav-number {
   align-self: flex-start;
   color: #77717f;
-  font: 9px ui-monospace, monospace;
+  font:
+    9px ui-monospace,
+    monospace;
 }
 .project-stage-nav-copy {
   min-width: 0;
@@ -3307,7 +3308,9 @@ body {
 .project-production-stage-number {
   padding-top: 2px;
   color: #b49bf2;
-  font: 12px ui-monospace, monospace;
+  font:
+    12px ui-monospace,
+    monospace;
 }
 .project-production-stage-heading h2 {
   margin: 6px 0;
