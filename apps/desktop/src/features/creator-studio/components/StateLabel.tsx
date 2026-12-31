@@ -11,7 +11,9 @@ const labels: Record<HypothesisState, string> = {
 };
 
 export function StateLabel({ state }: StateLabelProps) {
-  return <span className={`identity-state ${state}`} role="status">
+  return (
+    <span className={`identity-state ${state}`} role="status">
       {labels[state]}
-    </span>;
+    </span>
+  );
 }
