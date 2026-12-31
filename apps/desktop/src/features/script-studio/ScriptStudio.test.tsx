@@ -86,12 +86,13 @@ describe("continuous Script Studio", () => {
     render(<ScriptStudio initialDocument={documentWithComposition} />);
 
     expect(screen.getAllByText("结构化制作计划").length).toBeGreaterThan(0);
+    expect(screen.getByText("一段旁白")).toBeInTheDocument();
     expect(screen.getByText("人物在桌前被消息打断")).toBeInTheDocument();
     expect(screen.getAllByText("待素材匹配").length).toBeGreaterThan(0);
     expect(screen.getAllByText("待生成").length).toBeGreaterThan(0);
     expect(screen.getByText("重要的事却没推进？")).toBeInTheDocument();
     expect(
-      screen.getAllByText(/当前仅生成制作计划；未匹配素材、未生成音频/).length,
+      screen.getAllByText(/当前仍有素材或音频待处理/).length,
     ).toBeGreaterThan(0);
   });
 
