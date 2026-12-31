@@ -76,7 +76,8 @@ export function GlobalAiComposer({
     if (!task) return;
 
     if (status === "applied") {
-      onDocumentChange(task.suggestion.proposedDocument, `应用建议 · ${task.suggestion.title}`);
+      const action = task.status === "undone" ? "恢复建议" : "应用建议";
+      onDocumentChange(task.suggestion.proposedDocument, `${action} · ${task.suggestion.title}`);
     } else if (status === "undone") {
       onDocumentChange(task.suggestion.beforeDocument, `撤销建议 · ${task.suggestion.title}`);
     }
