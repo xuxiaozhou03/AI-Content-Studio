@@ -100,4 +100,19 @@ describe("continuous Script Studio", () => {
     expect(screen.getAllByText("等待上一步完成").length).toBeGreaterThan(0);
     expect(onDocumentChange).toHaveBeenLastCalledWith(null);
   });
+  it("sends a stage-level brief request to the global AI context", () => {
+    const onSelectionChange = vi.fn();
+    render(<ScriptStudio onSelectionChange={onSelectionChange} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "从这里开始与 Agent 讨论" }));
+
+    expect(onSelectionChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: "创作简报",
+        stage: "brief",
+        text: expect.stringContaining("澄清主题"),
+      }),
+    );
+  });
+
 });
