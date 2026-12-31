@@ -188,7 +188,12 @@ def _request_openai(prompt: str, context: str) -> tuple[str, str]:
     model = os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-6.2-sol")
     user_content = prompt
     if context:
-        user_content = "以下是当前项目与选中内容上下文，请将其作为创作背景：\n" + context + "\n\n用户请求：\n" + prompt
+        user_content = (
+            "以下是当前项目与选中内容上下文，请将其作为创作背景：\n"
+            + context
+            + "\n\n用户请求：\n"
+            + prompt
+        )
 
     body = json.dumps(
         {
