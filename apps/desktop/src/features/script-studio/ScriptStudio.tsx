@@ -45,10 +45,7 @@ function PendingStage({
   );
 }
 
-export function ScriptStudio({
-  initialDocument,
-  onSelectionChange,
-}: ScriptStudioProps) {
+export function ScriptStudio({ initialDocument, onSelectionChange }: ScriptStudioProps) {
   const brief = initialDocument?.brief ?? initialBrief;
   const direction = initialDocument?.direction ?? initialProjectDirection;
   const thesis = initialDocument?.thesis ?? null;
@@ -93,9 +90,7 @@ export function ScriptStudio({
         {thesis ? (
           <ThesisWorkbench
             plan={thesis}
-            onSelect={(label, text) =>
-              onSelectionChange?.({ label, text, stage: "thesis" })
-            }
+            onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "thesis" })}
           />
         ) : (
           <PendingStage
@@ -118,9 +113,7 @@ export function ScriptStudio({
           <NarrativeWorkbench
             beats={beats}
             onBack={() => scrollToStage("project-stage-thesis")}
-            onSelect={(label, text) =>
-              onSelectionChange?.({ label, text, stage: "narrative" })
-            }
+            onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "narrative" })}
           />
         ) : (
           <PendingStage
@@ -145,9 +138,7 @@ export function ScriptStudio({
             direction={direction}
             transitions={transitions}
             onBack={() => scrollToStage("project-stage-narrative")}
-            onSelect={(label, text) =>
-              onSelectionChange?.({ label, text, stage: "script" })
-            }
+            onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "script" })}
           />
         ) : (
           <PendingStage
