@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { importProjectMedia, isMediaImportAvailable, listProjectMedia } from "./mediaLibrary";
+import {
+  importProjectMedia,
+  isMediaImportAvailable,
+  isMediaProbeAvailable,
+  listProjectMedia,
+  probeProjectMedia,
+} from "./mediaLibrary";
 
 const { invoke, isTauri } = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -24,6 +30,10 @@ describe("local media library service", () => {
     await expect(importProjectMedia("project-1")).rejects.toThrow(
       "本地素材导入当前仅支持 macOS 桌面应用",
     );
+    expect(isMediaProbeAvailable()).toBe(false);
+    await expect(probeProjectMedia("project-1", "media-1")).rejects.toThrow(
+      "本地媒体信息解析仅在桌面应用中可用",
+    );
     expect(invoke).not.toHaveBeenCalled();
   });
 
@@ -47,7 +57,6 @@ describe("local media library service", () => {
     ]);
     expect(invoke).toHaveBeenCalledWith("media_list", { projectId: "project-1" });
   });
-
 
   it("probes one project asset through the native ffprobe command", async () => {
     isTauri.mockReturnValue(true);
