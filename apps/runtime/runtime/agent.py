@@ -26,7 +26,8 @@ class Provider:
     id: str
     name: str
     model: str
-    authenticated: bool
+    authenticated: bool | None
+    credential_configured: bool
     executable: bool
     capabilities: tuple[str, ...] = ("text-generation",)
 
@@ -37,14 +38,16 @@ def list_providers() -> list[dict[str, Any]]:
             id="anthropic",
             name="Anthropic API",
             model=os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-4-5"),
-            authenticated=bool(os.environ.get("ANTHROPIC_API_KEY")),
+            authenticated=None,
+            credential_configured=bool(os.environ.get("ANTHROPIC_API_KEY")),
             executable=bool(os.environ.get("ANTHROPIC_API_KEY")),
         ),
         Provider(
             id="openai",
             name="OpenAI API",
             model=os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-4.1-mini"),
-            authenticated=bool(os.environ.get("OPENAI_API_KEY")),
+            authenticated=None,
+            credential_configured=bool(os.environ.get("OPENAI_API_KEY")),
             executable=bool(os.environ.get("OPENAI_API_KEY")),
         ),
     )
@@ -54,6 +57,7 @@ def list_providers() -> list[dict[str, Any]]:
             "name": provider.name,
             "installed": True,
             "authenticated": provider.authenticated,
+            "credentialConfigured": provider.credential_configured,
             "capabilities": list(provider.capabilities),
             "executable": provider.executable,
             "model": provider.model,
