@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { initialBrief } from "../script-studio/model";
 import type { ScriptDocument } from "../script-studio/model";
 import { GlobalAiComposer } from "./GlobalAiComposer";
 
