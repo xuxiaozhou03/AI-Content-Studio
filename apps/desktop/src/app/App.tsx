@@ -28,9 +28,7 @@ const runtimeLabels: Record<RuntimeStatus["state"], string> = {
 };
 
 const stageLabels: Record<WorkspaceStage, string> = {
-  script: "脚本与分镜",
-  direction: "视听设计",
-  assets: "素材理解",
+  script: "创作设计",
   editing: "剪辑合成",
   quality: "质量与交付",
 };

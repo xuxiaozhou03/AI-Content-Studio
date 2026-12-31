@@ -1,4 +1,4 @@
-export type WorkspaceStage = "script" | "direction" | "assets" | "editing" | "quality";
+export type WorkspaceStage = "script" | "editing" | "quality";
 
 export interface ProjectSummary {
   id: string;

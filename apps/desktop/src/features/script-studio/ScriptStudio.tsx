@@ -3,12 +3,19 @@ import { ArrowLeft, FileText, ShieldCheck, Sparkles } from "lucide-react";
 import type {
   CreativeBrief,
   NarrativeBeat,
+  ProjectDirection,
   ScriptDocument,
   ScriptSegment,
   ScriptStage,
   ThesisPlan,
 } from "./model";
-import { createNarrativePlan, createScriptSegments, createThesisPlan, initialBrief } from "./model";
+import {
+  createNarrativePlan,
+  createScriptSegments,
+  createThesisPlan,
+  initialBrief,
+  initialProjectDirection,
+} from "./model";
 import { BriefEditor } from "./components/BriefEditor";
 import { NarrativeWorkbench } from "./components/NarrativeWorkbench";
 import { ScriptWorkbench } from "./components/ScriptWorkbench";
@@ -23,9 +30,12 @@ interface ScriptStudioProps {
 
 export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: ScriptStudioProps) {
   const [brief, setBrief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
+  const [direction, setDirection] = useState<ProjectDirection>(
+    () => initialDocument?.direction ?? initialProjectDirection,
+  );
   const [stage, setStage] = useState<ScriptStage>(() => (initialDocument ? "script" : "brief"));
-  const [thesis, setThesis] = useState<ThesisPlan | null>(null);
-  const [beats, setBeats] = useState<NarrativeBeat[] | null>(null);
+  const [thesis, setThesis] = useState<ThesisPlan | null>(() => initialDocument?.thesis ?? null);
+  const [beats, setBeats] = useState<NarrativeBeat[] | null>(() => initialDocument?.beats ?? null);
   const [segments, setSegments] = useState<ScriptSegment[] | null>(
     () => initialDocument?.segments ?? null,
   );
@@ -37,6 +47,15 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
     setSegments(null);
     onDocumentChange?.(null);
     setStage("brief");
+  }
+
+  function updateDirection(nextDirection: ProjectDirection) {
+    setDirection(nextDirection);
+    if (segments) {
+      if (thesis && beats) {
+        onDocumentChange?.({ brief, thesis, beats, direction: nextDirection, segments });
+      }
+    }
   }
 
   function generateThesis() {
@@ -57,10 +76,10 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
   }
 
   function generateScript() {
-    if (!beats) return;
+    if (!thesis || !beats) return;
     const nextSegments = createScriptSegments(beats, brief);
     setSegments(nextSegments);
-    onDocumentChange?.({ brief, segments: nextSegments });
+    onDocumentChange?.({ brief, thesis, beats, direction, segments: nextSegments });
     setStage("script");
   }
 
@@ -79,7 +98,9 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
 
   function updateSegments(nextSegments: ScriptSegment[]) {
     setSegments(nextSegments);
-    onDocumentChange?.({ brief, segments: nextSegments });
+    if (thesis && beats) {
+      onDocumentChange?.({ brief, thesis, beats, direction, segments: nextSegments });
+    }
   }
 
   function selectStage(nextStage: ScriptStage) {
@@ -109,7 +130,9 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
             <span className="script-eyebrow-line" /> SCRIPT & STORYBOARD STUDIO
           </div>
           <h1>脚本与分镜</h1>
-          <p>先形成值得表达的观点，再设计叙事，最后把每段脚本转成镜头需求。</p>
+          <p>
+            先明确创作意图，再形成观点和叙事；最后按段落拆解脚本，并为每个镜头设计画面、声音和素材需求。
+          </p>
         </div>
         <div className="script-prototype-mark">
           <Sparkles size={15} />
@@ -154,6 +177,8 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
       {stage === "script" && segments && (
         <ScriptWorkbench
           segments={segments}
+          direction={direction}
+          onDirectionChange={updateDirection}
           onChange={updateSegments}
           onBack={() => setStage("narrative")}
         />

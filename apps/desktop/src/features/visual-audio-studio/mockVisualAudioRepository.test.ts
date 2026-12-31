@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createNarrativePlan, createScriptSegments, initialBrief } from "../script-studio/model";
+import {
+  createNarrativePlan,
+  createScriptSegments,
+  initialBrief,
+  initialProjectDirection,
+} from "../script-studio/model";
 import { createMockVisualAudioRepository } from "./mockVisualAudioRepository";
 
 function createScriptDocument() {
@@ -9,11 +14,15 @@ function createScriptDocument() {
     topic: "为什么越忙越难专注",
     viewpoint: "问题不只是任务太多，而是注意力被持续切碎。",
   };
-  const beats = createNarrativePlan(brief, {
-    mainThesis: brief.viewpoint,
-    arguments: [],
-  });
-  return { brief, segments: createScriptSegments(beats, brief) };
+  const thesis = { mainThesis: brief.viewpoint, arguments: [] };
+  const beats = createNarrativePlan(brief, thesis);
+  return {
+    brief,
+    thesis,
+    beats,
+    direction: initialProjectDirection,
+    segments: createScriptSegments(beats, brief),
+  };
 }
 
 function requireFirst<T>(items: readonly T[], description: string): T {
