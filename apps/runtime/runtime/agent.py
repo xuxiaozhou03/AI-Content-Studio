@@ -33,16 +33,20 @@ class Provider:
     capabilities: tuple[str, ...] = ("text-generation",)
 
 
+def _authentication_status(provider_id: str, credential_configured: bool) -> bool | None:
+    if not credential_configured:
+        return False
+    return True if provider_id in _AUTHENTICATED_PROVIDERS else None
+
+
 def list_providers() -> list[dict[str, Any]]:
     providers = (
         Provider(
             id="anthropic",
             name="Anthropic API",
             model=os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-5-5"),
-            authenticated=(
-                True
-                if "anthropic" in _AUTHENTICATED_PROVIDERS
-                else None if os.environ.get("ANTHROPIC_API_KEY") else False
+            authenticated=_authentication_status(
+                "anthropic", bool(os.environ.get("ANTHROPIC_API_KEY"))
             ),
             credential_configured=bool(os.environ.get("ANTHROPIC_API_KEY")),
             executable=bool(os.environ.get("ANTHROPIC_API_KEY")),
@@ -51,10 +55,8 @@ def list_providers() -> list[dict[str, Any]]:
             id="openai",
             name="OpenAI API",
             model=os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-6.2-sol"),
-            authenticated=(
-                True
-                if "openai" in _AUTHENTICATED_PROVIDERS
-                else None if os.environ.get("OPENAI_API_KEY") else False
+            authenticated=_authentication_status(
+                "openai", bool(os.environ.get("OPENAI_API_KEY"))
             ),
             credential_configured=bool(os.environ.get("OPENAI_API_KEY")),
             executable=bool(os.environ.get("OPENAI_API_KEY")),
