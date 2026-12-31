@@ -10,15 +10,15 @@ import {
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
-import type { AiSelectionContext, ProjectSummary, WorkspaceStage } from "./model";
+import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
   stage: WorkspaceStage;
-  scriptDocument: ScriptDocument | null;
+  scriptDocument: ScriptDocument | null;\n  versions: ProjectVersion[];
   onBack: () => void;
   onStageChange: (stage: WorkspaceStage) => void;
-  onScriptDocumentChange: (document: ScriptDocument | null) => void;
+  onScriptDocumentChange: (document: ScriptDocument | null, label?: string) => void;\n  onRestoreVersion: (version: ProjectVersion) => void;
   onSelectionChange: (context: AiSelectionContext | null) => void;
 }
 
@@ -50,7 +50,7 @@ export function ProjectWorkspace({
   onScriptDocumentChange,
   onSelectionChange,
 }: ProjectWorkspaceProps) {
-  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
+  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);\n  const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
 
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
@@ -114,6 +114,54 @@ export function ProjectWorkspace({
           </div>
         </div>
       </header>
+
+      <div className="project-version-toolbar">
+        <span>项目内容自动保存在本机</span>
+        <button
+          className="project-version-toggle"
+          type="button"
+          aria-expanded={versionHistoryOpen}
+          onClick={() => setVersionHistoryOpen((open) => !open)}
+        >
+          版本历史 · {versions.length}
+        </button>
+      </div>
+
+      {versionHistoryOpen && (
+        <section className="project-version-history" aria-label="项目版本历史">
+          <div className="project-version-history-heading">
+            <div>
+              <span className="studio-eyebrow">LOCAL VERSION HISTORY</span>
+              <h2>项目版本</h2>
+              <p>每次确认应用、撤销或恢复都会留下完整快照。恢复历史版本会新增一条记录，不会删除后续版本。</p>
+            </div>
+          </div>
+          {versions.length === 0 ? (
+            <div className="project-version-empty">尚无已应用的版本。确认第一条 Agent 修改建议后，会在这里留下版本快照。</div>
+          ) : (
+            <ol className="project-version-list">
+              {[...versions].reverse().map((version) => (
+                <li className="project-version-item" key={version.id}>
+                  <div className="project-version-item-copy">
+                    <strong>{version.label}</strong>
+                    <time dateTime={version.createdAt}>
+                      {new Date(version.createdAt).toLocaleString()}
+                    </time>
+                    <span>{version.document ? "包含完整创作内容" : "空白项目状态"}</span>
+                  </div>
+                  <button
+                    className="studio-secondary-button"
+                    type="button"
+                    onClick={() => onRestoreVersion(version)}
+                  >
+                    恢复此版本
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
       <nav className="project-stage-navbar" aria-label="项目流程导航">
         {stages.map(({ id, label, detail }, index) => (
