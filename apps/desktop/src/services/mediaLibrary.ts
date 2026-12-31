@@ -22,7 +22,7 @@ export interface MediaImportResult {
 }
 
 export function isMediaImportAvailable(): boolean {
-  return isTauri();
+  return isTauri() && /Macintosh|Mac OS X/.test(navigator.userAgent);
 }
 
 export async function listProjectMedia(projectId: string): Promise<MediaAssetSummary[]> {
