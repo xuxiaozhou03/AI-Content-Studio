@@ -97,7 +97,10 @@ describe("continuous project production workspace", () => {\n  beforeEach(() => 
     await waitFor(() => {
       const stored = window.localStorage.getItem("ai-content-studio.workspace.v1");
       expect(stored).not.toBeNull();
-      expect(JSON.parse(stored ?? "{}").versionHistory["project-focus"]).toHaveLength(1);
+      const persisted = JSON.parse(stored ?? "{}") as {
+        versionHistory: Record<string, unknown[]>;
+      };
+      expect(persisted.versionHistory["project-focus"]).toHaveLength(1);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "版本历史 · 1" }));
