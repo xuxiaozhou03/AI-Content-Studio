@@ -1,3 +1,5 @@
+import type { ShotComposition } from "./shot-composition";
+
 export type ScriptStage = "brief" | "thesis" | "narrative" | "script";
 
 export interface CreativeBrief {
@@ -40,6 +42,8 @@ export interface ScriptShot {
   audio: string;
   subtitle: string;
   assetRequest: string;
+  /** Structured production data; legacy text fields remain readable for older saved projects. */
+  composition?: ShotComposition;
 }
 
 export type VisualTransitionType = "cut" | "dissolve" | "fade" | "match-cut";
