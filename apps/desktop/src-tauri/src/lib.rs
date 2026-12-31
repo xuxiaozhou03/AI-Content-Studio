@@ -213,19 +213,32 @@ fn runtime_start(
                     };
                 }
                 let mut guard = process.0.lock().expect("runtime mutex poisoned");
-                let child_status = guard.child.as_mut().and_then(|child| child.try_wait().ok().flatten());
-                if let Some(status) = child_status {
-                    guard.child = None;
-                    guard.token = None;
-                    guard.port = None;
-                    return RuntimeCommandResult {
-                        success: false,
-                        status: RuntimeStatus {
-                            state: "error".into(),
-                            message: format!("本地 Runtime 进程提前退出：{status}"),
-                            health: None,
-                        },
-                    };
+                let child_status = guard.child.as_mut().map(|child| child.try_wait());
+                match child_status {
+                    Some(Ok(Some(status))) => {
+                        guard.child = None;
+                        guard.token = None;
+                        guard.port = None;
+                        return RuntimeCommandResult {
+                            success: false,
+                            status: RuntimeStatus {
+                                state: "error".into(),
+                                message: format!("本地 Runtime 进程提前退出：{status}"),
+                                health: None,
+                            },
+                        };
+                    }
+                    Some(Err(error)) => {
+                        return RuntimeCommandResult {
+                            success: false,
+                            status: RuntimeStatus {
+                                state: "error".into(),
+                                message: format!("无法检查本地 Runtime 进程状态：{error}"),
+                                health: None,
+                            },
+                        };
+                    }
+                    Some(Ok(None)) | None => {}
                 }
                 drop(guard);
                 thread::sleep(Duration::from_millis(150));
@@ -267,7 +280,10 @@ fn runtime_stop(process: State<'_, RuntimeProcess>) -> RuntimeCommandResult {
     let token = guard.token.take();
     let port = guard.port.take();
     drop(guard);
-    let h = token.as_deref().zip(port).and_then(|(token, port)| health(port, token));
+    let h = token
+        .as_deref()
+        .zip(port)
+        .and_then(|(token, port)| health(port, token));
     let status = if h.is_none() {
         stopped("本地运行时已停止。")
     } else {
