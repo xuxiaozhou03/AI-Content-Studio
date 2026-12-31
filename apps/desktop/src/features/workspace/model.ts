@@ -31,6 +31,7 @@ export interface AiSelectionContext {
   projectTitle?: string;
   creatorId?: string;
   stage?: WorkspaceStage;
+  targetId?: string;
 }
 
 export interface ProjectVersion {

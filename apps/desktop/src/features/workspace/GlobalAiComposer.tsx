@@ -54,6 +54,7 @@ export function GlobalAiComposer({
       ...(projectId ? { projectId } : {}),
       ...(projectTitle ? { projectTitle } : {}),
       ...(context?.creatorId ? { creatorId: context.creatorId } : {}),
+      ...(context?.targetId ? { targetId: context.targetId } : {}),
     };
     const suggestion = createMockCreativeSuggestion(scriptDocument, requestContext, value);
     const task: LocalTask = {
@@ -168,7 +169,13 @@ export function GlobalAiComposer({
                     </span>
                   </div>
                   <p>{task.prompt}</p>
-                  <div className="mock-suggestion-summary">{task.suggestion.summary}</div>
+                  <div
+                    className={`mock-suggestion-summary ${
+                      task.suggestion.canApply ? "" : "mock-suggestion-warning"
+                    }`}
+                  >
+                    {task.suggestion.summary}
+                  </div>
                   <div className="mock-change-list">
                     {task.suggestion.changes.map((change) => (
                       <section className="mock-change-item" key={change.id}>
@@ -203,13 +210,15 @@ export function GlobalAiComposer({
                         >
                           拒绝建议
                         </button>
-                        <button
-                          className="studio-primary-button"
-                          type="button"
-                          onClick={() => updateTask(task.id, "applied")}
-                        >
-                          确认应用修改
-                        </button>
+                        {task.suggestion.canApply && (
+                          <button
+                            className="studio-primary-button"
+                            type="button"
+                            onClick={() => updateTask(task.id, "applied")}
+                          >
+                            确认应用修改
+                          </button>
+                        )}
                       </>
                     )}
                     {task.status === "applied" && (

@@ -7,6 +7,7 @@ import {
   type ScriptDocument,
   type ScriptStage,
 } from "../script-studio/model";
+import { createShotCompositionPlan } from "../script-studio/shot-composition";
 import type { AiSelectionContext } from "./model";
 
 export interface MockCreativeChange {
@@ -25,6 +26,7 @@ export interface MockCreativeSuggestion {
   beforeDocument: ScriptDocument | null;
   proposedDocument: ScriptDocument;
   source: "mock";
+  canApply: boolean;
 }
 
 function createBaseDocument(context: AiSelectionContext): ScriptDocument {
@@ -84,6 +86,7 @@ export function createMockCreativeSuggestion(
     })),
   };
   const changes: MockCreativeChange[] = [];
+  let canApply = true;
 
   if (stage === "brief") {
     const topic = context.projectTitle ?? (document.brief.topic || "新的创作主题");
@@ -175,11 +178,14 @@ export function createMockCreativeSuggestion(
           shots: segment.shots.map((shot) => ({ ...shot })),
         }))
       : createScriptSegments(document.beats, document.brief);
-    const targetSegment =
-      segments.find((segment) => context.label.includes(segment.title)) ?? segments[0];
-    const targetShot =
-      targetSegment?.shots.find((shot) => context.label.includes(shot.title)) ??
-      targetSegment?.shots[0];
+    const targetSegment = context.targetId
+      ? segments.find((segment) => segment.shots.some((shot) => shot.id === context.targetId))
+      : (segments.find((segment) => context.label.includes(segment.title)) ?? segments[0]);
+    const targetShot = context.targetId
+      ? targetSegment?.shots.find((shot) => shot.id === context.targetId)
+      : (targetSegment?.shots.find((shot) => context.label.includes(shot.title)) ??
+        targetSegment?.shots[0]);
+    if (context.targetId && !targetShot) canApply = false;
 
     if (targetShot) {
       const nextValues = {
@@ -217,6 +223,37 @@ export function createMockCreativeSuggestion(
         },
       );
       Object.assign(targetShot, nextValues);
+      targetShot.assetRequest = nextValues.visual;
+      const previousComposition = targetShot.composition;
+      const composition = createShotCompositionPlan({
+        shotId: targetShot.id,
+        script: nextValues.script,
+        visualSearchIntent: nextValues.visual,
+        audioDescription: "",
+        audioLayers: [
+          {
+            kind: "sound-effect",
+            searchIntent: "近距离键盘声与消息提示音逐渐叠加。",
+          },
+          {
+            kind: "music",
+            searchIntent: "克制的背景音乐，旁白进入后降低音量。",
+          },
+        ],
+        subtitleText: nextValues.subtitle,
+        durationMs:
+          ((targetSegment?.durationSeconds ?? 8) * 1000) /
+          Math.max(1, targetSegment?.shots.length ?? 1),
+      });
+      changes.push({
+        id: "shot-composition",
+        label: "Shot Composition · 结构化制作计划",
+        before: previousComposition
+          ? `画面 ${previousComposition.visual.length} 段 · 声音 ${previousComposition.audio.length} 段 · 字幕 ${previousComposition.subtitle.length} 条`
+          : "尚未建立结构化制作计划",
+        after: `画面 ${composition.visual.length} 段（待素材匹配）· 声音 ${composition.audio.length} 段（配音待生成 / 音效与音乐待匹配）· 字幕 ${composition.subtitle.length} 条`,
+      });
+      targetShot.composition = composition;
       if (targetSegment) {
         targetSegment.narration = targetSegment.shots.map((shot) => shot.script).join("\n");
       }
@@ -230,10 +267,13 @@ export function createMockCreativeSuggestion(
       `mock-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     stage,
     title: `Mock Agent · ${describeStage(stage)}修改建议`,
-    summary: `根据“${prompt}”生成一份本地模拟方案。内容仅用于验证审核与应用流程，不包含真实研究或素材分析。`,
+    summary: canApply
+      ? `根据“${prompt}”生成一份本地模拟方案。内容仅用于验证审核与应用流程，不包含真实研究或素材分析。`
+      : "所选 Shot 已不存在，未修改其他镜头。请重新选择目标 Shot 后再提出修改。",
     changes,
     beforeDocument: currentDocument,
     proposedDocument: document,
     source: "mock",
+    canApply,
   };
 }

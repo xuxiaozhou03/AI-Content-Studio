@@ -1,3 +1,5 @@
+import { createShotCompositionPlan, type ShotComposition } from "./shot-composition";
+
 export type ScriptStage = "brief" | "thesis" | "narrative" | "script";
 
 export interface CreativeBrief {
@@ -40,6 +42,8 @@ export interface ScriptShot {
   audio: string;
   subtitle: string;
   assetRequest: string;
+  /** Structured production data; legacy text fields remain readable for older saved projects. */
+  composition?: ShotComposition;
 }
 
 export type VisualTransitionType = "cut" | "dissolve" | "fade" | "match-cut";
@@ -197,6 +201,14 @@ export function createScriptSegments(
           audio: "旁白优先；根据画面动作补充必要环境声或音效，音乐为本段情绪留出空间。",
           subtitle: "",
           assetRequest: beat.shotRequest,
+          composition: createShotCompositionPlan({
+            shotId: `shot-${beat.id}-01`,
+            script: narration,
+            visualSearchIntent: beat.shotRequest,
+            audioDescription: "",
+            subtitleText: "",
+            durationMs: beat.durationSeconds * 1000,
+          }),
         },
       ],
     };
