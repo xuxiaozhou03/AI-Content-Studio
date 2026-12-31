@@ -1,13 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  AudioLines,
-  ChevronUp,
-  Paperclip,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, AudioLines, ChevronUp, Paperclip, Sparkles, X } from "lucide-react";
 import type { AgentProviderId } from "@studio/contracts";
 import {
   getAgentProviders,
@@ -91,9 +83,7 @@ export function GlobalAiComposer({
         );
       } catch (error) {
         if (!active) return;
-        setRuntimeMessage(
-          error instanceof Error ? error.message : "无法连接本地 Agent Runtime。",
-        );
+        setRuntimeMessage(error instanceof Error ? error.message : "无法连接本地 Agent Runtime。");
       }
     }
 
@@ -281,9 +271,7 @@ export function GlobalAiComposer({
               <select
                 aria-label="选择 AI Provider"
                 value={selectedProvider}
-                onChange={(event) =>
-                  setSelectedProvider(event.target.value as AgentProviderId)
-                }
+                onChange={(event) => setSelectedProvider(event.target.value as AgentProviderId)}
               >
                 {providers.map((provider) => (
                   <option key={provider.id} value={provider.id}>
