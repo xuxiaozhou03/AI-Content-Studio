@@ -79,7 +79,6 @@ describe("GlobalAiComposer mock review flow", () => {
     expect(screen.getByText("已应用")).toBeInTheDocument();
   });
 
-
   it("rejects a suggestion without changing the project", () => {
     const onDocumentChange = vi.fn();
     render(
@@ -130,9 +129,7 @@ describe("GlobalAiComposer mock review flow", () => {
 
     expect(onDocumentChange).toHaveBeenCalledTimes(1);
     expect(within(articles[0]!).getByText("内容已变化")).toBeInTheDocument();
-    fireEvent.click(
-      within(articles[0]!).getByRole("button", { name: "基于最新内容重新生成" }),
-    );
+    fireEvent.click(within(articles[0]!).getByRole("button", { name: "基于最新内容重新生成" }));
     fireEvent.click(within(articles[0]!).getByRole("button", { name: "确认应用修改" }));
 
     expect(onDocumentChange).toHaveBeenCalledTimes(2);
