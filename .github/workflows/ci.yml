@@ -24,6 +24,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Compile Tauri desktop host
+        run: pnpm --filter @studio/desktop tauri build --no-bundle
       - name: Record runner environment
         run: |
           sw_vers
