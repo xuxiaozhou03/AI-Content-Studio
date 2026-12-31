@@ -73,6 +73,12 @@ describe("Script Studio prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
 
+    const projectVisualField = screen.getByLabelText("整体画面基调");
+    fireEvent.change(projectVisualField, {
+      target: { value: "全片采用冷静的观察视角。" },
+    });
+    expect(screen.getByDisplayValue("全片采用冷静的观察视角。")).toBeInTheDocument();
+
     const visualField = screen.getAllByLabelText("画面视觉 / 景别 / 运镜")[0];
     const soundField = screen.getAllByLabelText("声音设计 / 音效")[0];
     const assetField = screen.getAllByLabelText("素材需求 / 检索条件")[0];
