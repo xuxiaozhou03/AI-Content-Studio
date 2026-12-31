@@ -1,5 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import {
+  createNarrativePlan,
+  createScriptSegments,
+  createThesisPlan,
+  initialBrief,
+  initialProjectDirection,
+} from "./model";
 import { ScriptStudio } from "./ScriptStudio";
 
 describe("Script Studio prototype", () => {
@@ -96,6 +103,33 @@ describe("Script Studio prototype", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "为本段新增镜头" })[0]!);
     expect(screen.getAllByText(/SHOT 0[12]/).length).toBeGreaterThan(4);
+  });
+
+  it("restores the brief, viewpoint and narrative steps from a project document", () => {
+    const brief = {
+      ...initialBrief,
+      title: "注意力与工作",
+      topic: "为什么越忙越难专注",
+      viewpoint: "注意力被持续切碎。",
+    };
+    const thesis = createThesisPlan(brief);
+    const beats = createNarrativePlan(brief, thesis);
+    const initialDocument = {
+      brief,
+      thesis,
+      beats,
+      direction: initialProjectDirection,
+      segments: createScriptSegments(beats, brief),
+    };
+
+    render(<ScriptStudio initialDocument={initialDocument} />);
+
+    expect(screen.getByRole("button", { name: "观点" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /叙事设计/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "观点" }));
+    expect(screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" })).toBeInTheDocument();
   });
 
   it("keeps later stages unavailable until their inputs exist", () => {
