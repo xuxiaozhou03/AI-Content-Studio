@@ -3,16 +3,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectWorkspace } from "./ProjectWorkspace";
 
 const {
+  detectProjectMediaScenes,
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
+  isMediaSceneAnalysisAvailable,
   listProjectMedia,
   probeProjectMedia,
 } = vi.hoisted(() => ({
   importProjectMedia: vi.fn(),
   isMediaImportAvailable: vi.fn(() => false),
   isMediaProbeAvailable: vi.fn(() => false),
+  isMediaSceneAnalysisAvailable: vi.fn(() => false),
   listProjectMedia: vi.fn(),
+  detectProjectMediaScenes: vi.fn(),
   probeProjectMedia: vi.fn(),
 }));
 
@@ -20,8 +24,10 @@ vi.mock("../../services/mediaLibrary", () => ({
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
+  isMediaSceneAnalysisAvailable,
   listProjectMedia,
   probeProjectMedia,
+  detectProjectMediaScenes,
 }));
 
 const project = {
@@ -69,7 +75,9 @@ describe("ProjectWorkspace media library", () => {
     listProjectMedia.mockReset().mockResolvedValue([]);
     isMediaImportAvailable.mockReturnValue(false);
     isMediaProbeAvailable.mockReturnValue(false);
+    isMediaSceneAnalysisAvailable.mockReturnValue(false);
     probeProjectMedia.mockReset();
+    detectProjectMediaScenes.mockReset();
   });
 
   it("keeps local file import disabled in browser preview mode", async () => {
@@ -85,6 +93,7 @@ describe("ProjectWorkspace media library", () => {
   it("shows project assets returned by the native import flow", async () => {
     isMediaImportAvailable.mockReturnValue(true);
     isMediaProbeAvailable.mockReturnValue(true);
+    isMediaSceneAnalysisAvailable.mockReturnValue(true);
     importProjectMedia.mockResolvedValue({
       assets: [mediaAsset],
       importedCount: 1,
@@ -126,5 +135,35 @@ describe("ProjectWorkspace media library", () => {
     expect(await screen.findByText(/00:00:12 · 1920 × 1080 · 29.97 fps/)).toBeInTheDocument();
     expect(screen.getByText("已解析 interview.mov 的媒体信息。")).toBeInTheDocument();
     expect(probeProjectMedia).toHaveBeenCalledWith(project.id, mediaAsset.id);
+
+    detectProjectMediaScenes.mockResolvedValue({
+      ...mediaAsset,
+      probe: {
+        durationMs: 12_500,
+        width: 1920,
+        height: 1080,
+        frameRate: 29.97,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        sampleRate: 48_000,
+        channels: 2,
+        hasVideo: true,
+        hasAudio: true,
+        formatName: "mov",
+        probedAtMs: 1_800_000_000_500,
+      },
+      sceneAnalysis: {
+        threshold: 0.35,
+        sceneChanges: [{ timestampMs: 2_400 }, { timestampMs: 8_100 }],
+        analyzedAtMs: 1_800_000_001_000,
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "检测镜头变化" }));
+
+    expect(await screen.findByText("镜头变化 · 2 处")).toBeInTheDocument();
+    expect(screen.getByText("00:00:02")).toBeInTheDocument();
+    expect(screen.getByText("00:00:08")).toBeInTheDocument();
+    expect(screen.getByText("镜头变化检测完成：2 处。")).toBeInTheDocument();
+    expect(detectProjectMediaScenes).toHaveBeenCalledWith(project.id, mediaAsset.id);
   });
 });
