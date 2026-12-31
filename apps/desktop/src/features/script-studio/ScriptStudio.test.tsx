@@ -46,9 +46,9 @@ describe("Script Studio prototype", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
     expect(screen.getByRole("heading", { name: "把最终视频拆成段落和镜头" })).toBeInTheDocument();
-    expect(screen.getAllByLabelText("旁白草稿")).toHaveLength(4);
+    expect(screen.getAllByLabelText("脚本 / 旁白")).toHaveLength(4);
 
-    const firstNarration = screen.getAllByLabelText("旁白草稿")[0];
+    const firstNarration = screen.getAllByLabelText("脚本 / 旁白")[0];
     if (!firstNarration) throw new Error("The first narration field was not rendered.");
 
     fireEvent.change(firstNarration, {
@@ -123,7 +123,7 @@ describe("Script Studio prototype", () => {
     render(<ScriptStudio initialDocument={initialDocument} />);
 
     expect(screen.getByRole("button", { name: /观点.*(待完成|已生成)/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /叙事设计/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /叙事设计.*已生成/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: /观点.*(待完成|已生成)/ }));
@@ -188,7 +188,7 @@ describe("Script Studio prototype", () => {
     expect(published.segments).toHaveLength(4);
     expect(firstPublishedSegment.title).toBe("Hook：具体问题");
 
-    const firstNarration = screen.getAllByLabelText("旁白草稿")[0];
+    const firstNarration = screen.getAllByLabelText("脚本 / 旁白")[0];
 
     if (!firstNarration) {
       throw new Error("The first narration field should be rendered.");
