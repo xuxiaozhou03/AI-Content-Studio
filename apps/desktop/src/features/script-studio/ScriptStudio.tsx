@@ -23,6 +23,7 @@ import type {
 interface ScriptStudioProps {
   initialDocument?: ScriptDocument | null;
   onDocumentChange?: (document: ScriptDocument | null) => void;
+  onSelectionChange?: (selection: { label: string; text: string; stage: "brief" | "thesis" | "narrative" | "script" } | null) => void;
 }
 
 function PendingStage({
@@ -62,7 +63,7 @@ function reconcileTransitions(
   });
 }
 
-export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudioProps) {
+export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionChange }: ScriptStudioProps) {
   const [brief, setBrief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
   const [direction, setDirection] = useState<ProjectDirection>(
     () => initialDocument?.direction ?? initialProjectDirection,
@@ -172,7 +173,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
 
       <section className="project-production-stage" id="project-stage-thesis">
         {thesis ? (
-          <ThesisWorkbench plan={thesis} onChange={updateThesis} onContinue={generateNarrative} />
+          <ThesisWorkbench plan={thesis} onChange={updateThesis} onContinue={generateNarrative} onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "thesis" })} />
         ) : (
           <PendingStage
             number="02"
@@ -189,6 +190,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
             onChange={updateBeats}
             onContinue={generateScript}
             onBack={() => scrollToStage("project-stage-thesis")}
+            onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "narrative" })}
           />
         ) : (
           <PendingStage
@@ -209,6 +211,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
             onChange={updateSegments}
             onTransitionsChange={updateTransitions}
             onBack={() => scrollToStage("project-stage-narrative")}
+            onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "script" })}
           />
         ) : (
           <PendingStage
