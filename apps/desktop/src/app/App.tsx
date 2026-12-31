@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   AudioLines,
-  Fingerprint,
   Clapperboard,
   FolderOpen,
   Gauge,
@@ -15,16 +14,16 @@ import {
   WandSparkles,
 } from "lucide-react";
 import type { RuntimeStatus } from "@studio/contracts";
-import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
-import { ScriptStudio } from "../features/script-studio/ScriptStudio";
 import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
+
 const navigation = [
-  { label: "创作总览", icon: LayoutDashboard, view: "dashboard" },
-  { label: "创作者档案", icon: Fingerprint, view: "creator" },
-  { label: "脚本与分镜", icon: Clapperboard, view: "script" },
-  { label: "视听方案", icon: AudioLines, view: "disabled" },
-  { label: "素材库", icon: FolderOpen, view: "disabled" },
+  { label: "创作总览", icon: LayoutDashboard, enabled: true },
+  { label: "创作者档案", icon: Sparkles, enabled: false },
+  { label: "脚本与分镜", icon: Clapperboard, enabled: false },
+  { label: "视听方案", icon: AudioLines, enabled: false },
+  { label: "素材库", icon: FolderOpen, enabled: false },
 ] as const;
+
 function StatusPill({ state }: { state: RuntimeStatus["state"] }) {
   const labels: Record<RuntimeStatus["state"], string> = {
     stopped: "已停止",
@@ -33,33 +32,49 @@ function StatusPill({ state }: { state: RuntimeStatus["state"] }) {
     error: "异常",
     unavailable: "未连接",
   };
+
   return (
-    <span className={`status-pill ${state}`}>
+    <span className={\`status-pill \${state}\`}>
       <span />
       {labels[state]}
     </span>
   );
 }
+
 export function App() {
   const [runtime, setRuntime] = useState<RuntimeStatus>({
     state: "unavailable",
     message: "正在检查本地运行时…",
   });
   const [busy, setBusy] = useState(false);
-  const [activeView, setActiveView] = useState<"dashboard" | "creator" | "script">("dashboard");
+
   async function refresh() {
     setRuntime(await getRuntimeStatus());
   }
+
   useEffect(() => {
+    let active = true;
+
     const update = () => {
-      void getRuntimeStatus().then(setRuntime);
+      void getRuntimeStatus().then((status) => {
+        if (active) {
+          setRuntime(status);
+        }
+      });
     };
+
     update();
     const timer = window.setInterval(update, 5000);
-    return () => window.clearInterval(timer);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, []);
+
   async function handleRuntime(action: "start" | "stop") {
     setBusy(true);
+
     try {
       const result = action === "start" ? await startRuntime() : await stopRuntime();
       setRuntime(result.status);
@@ -72,7 +87,9 @@ export function App() {
       setBusy(false);
     }
   }
+
   const running = runtime.state === "running";
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -85,30 +102,23 @@ export function App() {
             <span>LOCAL CREATIVE SYSTEM</span>
           </div>
         </div>
+
         <div className="workspace-label">WORKSPACE</div>
         <nav aria-label="主导航">
-          {navigation.map(({ label, icon: Icon, view }) => {
-            const active = view === activeView;
-            const disabled = view === "disabled";
-            return (
-              <button
-                className={active ? "nav-item active" : "nav-item"}
-                key={label}
-                type="button"
-                disabled={disabled}
-                onClick={() => {
-                  if (view === "dashboard" || view === "creator") {
-                    setActiveView(view);
-                  }
-                }}
-              >
-                <Icon size={17} />
-                <span>{label}</span>
-                {active && <span className="nav-indicator" />}
-              </button>
-            );
-          })}
+          {navigation.map(({ label, icon: Icon, enabled }) => (
+            <button
+              className={enabled ? "nav-item active" : "nav-item"}
+              key={label}
+              type="button"
+              disabled={!enabled}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+              {enabled && <span className="nav-indicator" />}
+            </button>
+          ))}
         </nav>
+
         <div className="sidebar-bottom">
           <button className="nav-item" type="button" disabled>
             <Settings2 size={17} />
@@ -120,17 +130,8 @@ export function App() {
           </div>
         </div>
       </aside>
-      <main
-        className={
-          activeView === "creator" ? "main-content creator-main-content" : "main-content"
-        }
-      >
-        {activeView === "creator" ? (
-          <CreatorStudio />
-        ) : activeView === "script" ? (
-          <ScriptStudio />
-        ) : (
-          <>
+
+      <main className="main-content">
         <header className="topbar">
           <div className="breadcrumb">
             工作空间 <span>/</span> <strong>创作总览</strong>
@@ -140,6 +141,7 @@ export function App() {
             <div className="avatar">AC</div>
           </div>
         </header>
+
         <section className="welcome">
           <div>
             <div className="eyebrow">
@@ -153,6 +155,7 @@ export function App() {
             新建创作项目 <span className="soon">即将开放</span>
           </button>
         </section>
+
         <section className="runtime-panel" aria-label="本地运行时状态">
           <div className="runtime-copy">
             <div className="runtime-icon">
@@ -165,6 +168,7 @@ export function App() {
               <p>{runtime.message}</p>
             </div>
           </div>
+
           <div className="runtime-actions">
             <button
               className="ghost-button"
@@ -197,6 +201,7 @@ export function App() {
             )}
           </div>
         </section>
+
         <div className="section-heading">
           <div>
             <span className="eyebrow">FOUNDATION</span>
@@ -204,6 +209,7 @@ export function App() {
           </div>
           <span className="muted-label">逐步解锁 · P0 FOUNDATION</span>
         </div>
+
         <section className="workflow-grid">
           <article className="workflow-card featured">
             <div className="card-top">
@@ -219,6 +225,7 @@ export function App() {
               P0-01 · 待开发
             </div>
           </article>
+
           <article className="workflow-card">
             <div className="card-top">
               <span className="card-icon blue">
@@ -233,6 +240,7 @@ export function App() {
               P0-02 · 待开发
             </div>
           </article>
+
           <article className="workflow-card">
             <div className="card-top">
               <span className="card-icon orange">
@@ -248,6 +256,7 @@ export function App() {
             </div>
           </article>
         </section>
+
         <section className="bottom-grid">
           <div className="info-card">
             <div className="info-heading">
@@ -271,24 +280,23 @@ export function App() {
               <strong>v1.0.0</strong>
             </div>
           </div>
+
           <div className="info-card note-card">
             <div className="info-heading">
               <WandSparkles size={16} />
               <strong>产品原则</strong>
             </div>
             <blockquote>
-              素材是表达的载体，观点是作品的核心。AI
-              负责理解与执行，创作者始终掌握方向和最终决定权。
+              素材是表达的载体，观点是作品的核心。AI 负责理解与执行，创作者始终掌握方向和最终决定权。
             </blockquote>
             <span className="note-caption">MATERIALS · PERSPECTIVE · PERSONAL VOICE</span>
           </div>
         </section>
+
         <footer className="app-footer">
           <span>AI CONTENT STUDIO</span>
           <span>FOUNDATION BUILD · 0.1.0</span>
         </footer>
-          </>
-        )}
       </main>
     </div>
   );
