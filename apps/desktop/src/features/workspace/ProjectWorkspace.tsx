@@ -390,9 +390,7 @@ export function ProjectWorkspace({
                     </small>
                     {asset.sceneAnalysis && (
                       <div className="project-media-scene-analysis">
-                        <strong>
-                          镜头变化 · {asset.sceneAnalysis.sceneChanges.length} 处
-                        </strong>
+                        <strong>镜头变化 · {asset.sceneAnalysis.sceneChanges.length} 处</strong>
                         {asset.sceneAnalysis.sceneChanges.length === 0 ? (
                           <span>未检测到明显画面切换</span>
                         ) : (
