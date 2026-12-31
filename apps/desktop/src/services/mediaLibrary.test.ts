@@ -22,7 +22,7 @@ describe("local media library service", () => {
     expect(isMediaImportAvailable()).toBe(false);
     await expect(listProjectMedia("project-1")).resolves.toEqual([]);
     await expect(importProjectMedia("project-1")).rejects.toThrow(
-      "本地素材导入仅在桌面应用中可用",
+      "本地素材导入当前仅支持 macOS 桌面应用",
     );
     expect(invoke).not.toHaveBeenCalled();
   });
