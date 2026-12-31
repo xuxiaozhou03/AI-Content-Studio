@@ -91,7 +91,7 @@ describe("continuous Script Studio", () => {
     expect(screen.getAllByText("待生成").length).toBeGreaterThan(0);
     expect(screen.getByText("重要的事却没推进？")).toBeInTheDocument();
     expect(
-      screen.getAllByText(/Mock 只生成制作计划；未匹配素材、未生成音频/).length,
+      screen.getAllByText(/当前仅生成制作计划；未匹配素材、未生成音频/).length,
     ).toBeGreaterThan(0);
   });
 
