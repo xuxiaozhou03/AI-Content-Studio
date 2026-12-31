@@ -64,9 +64,7 @@ class ProviderRegistryTests(unittest.TestCase):
 
 class AgentExecutionTests(unittest.TestCase):
     def test_executes_openai_request_and_returns_unapplied_suggestion(self) -> None:
-        response = FakeResponse(
-            {"choices": [{"message": {"content": "建议先明确核心观点。"}}]}
-        )
+        response = FakeResponse({"choices": [{"message": {"content": "建议先明确核心观点。"}}]})
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
             with patch("runtime.agent.urllib.request.urlopen", return_value=response) as urlopen:
                 result = run_agent(
@@ -87,16 +85,10 @@ class AgentExecutionTests(unittest.TestCase):
         self.assertEqual(result["status"], "completed")
 
     def test_executes_anthropic_request(self) -> None:
-        response = FakeResponse(
-            {"content": [{"type": "text", "text": "先核对证据。"}]}
-        )
+        response = FakeResponse({"content": [{"type": "text", "text": "先核对证据。"}]})
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}, clear=True):
-            with patch(
-                "runtime.agent.urllib.request.urlopen", return_value=response
-            ) as urlopen:
-                result = run_agent(
-                    {"provider": "anthropic", "prompt": "检查论据", "context": ""}
-                )
+            with patch("runtime.agent.urllib.request.urlopen", return_value=response) as urlopen:
+                result = run_agent({"provider": "anthropic", "prompt": "检查论据", "context": ""})
 
         request = urlopen.call_args.args[0]
         self.assertEqual(request.full_url, "https://api.anthropic.com/v1/messages")
@@ -104,17 +96,13 @@ class AgentExecutionTests(unittest.TestCase):
         self.assertEqual(result["assistantMessage"], "先核对证据。")
 
     def test_marks_provider_authenticated_after_a_successful_request(self) -> None:
-        response = FakeResponse(
-            {"choices": [{"message": {"content": "已完成验证。"}}]}
-        )
+        response = FakeResponse({"choices": [{"message": {"content": "已完成验证。"}}]})
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
             with patch("runtime.agent._AUTHENTICATED_PROVIDERS", set()):
                 with patch("runtime.agent.urllib.request.urlopen", return_value=response):
                     run_agent({"provider": "openai", "prompt": "验证连接"})
 
-                provider = next(
-                    item for item in list_providers() if item["id"] == "openai"
-                )
+                provider = next(item for item in list_providers() if item["id"] == "openai")
 
         self.assertTrue(provider["authenticated"])
 
