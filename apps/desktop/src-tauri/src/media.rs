@@ -27,6 +27,8 @@ struct MediaAssetRecord {
     imported_at_ms: u64,
     #[serde(default)]
     probe: Option<MediaProbeSummary>,
+    #[serde(default)]
+    scene_analysis: Option<MediaSceneAnalysisSummary>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -46,6 +48,20 @@ pub struct MediaProbeSummary {
     probed_at_ms: u64,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaSceneChange {
+    timestamp_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaSceneAnalysisSummary {
+    threshold: f64,
+    scene_changes: Vec<MediaSceneChange>,
+    analyzed_at_ms: u64,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAssetSummary {
@@ -58,6 +74,7 @@ pub struct MediaAssetSummary {
     imported_at_ms: u64,
     availability: String,
     probe: Option<MediaProbeSummary>,
+    scene_analysis: Option<MediaSceneAnalysisSummary>,
 }
 
 #[derive(Serialize)]
@@ -171,6 +188,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
             "missing".into()
         },
         probe: record.probe.clone(),
+        scene_analysis: record.scene_analysis.clone(),
     }
 }
 
@@ -356,6 +374,158 @@ pub fn media_probe(
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
+
+const MAX_FFMPEG_LOG_BYTES: usize = 4 * 1024 * 1024;
+const MAX_SCENE_CHANGES: usize = 200;
+const SCENE_DETECTION_THRESHOLD: f64 = 0.35;
+
+fn find_ffmpeg() -> Result<PathBuf, String> {
+    if let Some(configured) = env::var_os("AI_CONTENT_STUDIO_FFMPEG") {
+        let path = PathBuf::from(configured);
+        if path.is_file() {
+            return Ok(path);
+        }
+        return Err("AI_CONTENT_STUDIO_FFMPEG 指向的 ffmpeg 文件不存在。".into());
+    }
+
+    if let Some(path) = env::var_os("PATH") {
+        for directory in env::split_paths(&path) {
+            let candidate = directory.join("ffmpeg");
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    for candidate in ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"] {
+        let path = PathBuf::from(candidate);
+        if path.is_file() {
+            return Ok(path);
+        }
+    }
+
+    Err(
+        "未找到 ffmpeg。请安装 FFmpeg 并将 ffmpeg 加入 PATH，或设置 AI_CONTENT_STUDIO_FFMPEG。"
+            .into(),
+    )
+}
+
+fn parse_scene_changes(log: &str) -> Vec<MediaSceneChange> {
+    let mut timestamps = Vec::new();
+    for line in log.lines() {
+        let Some((_, value)) = line.split_once("pts_time:") else {
+            continue;
+        };
+        let Some(seconds) = value
+            .split_whitespace()
+            .next()
+            .and_then(|value| value.parse::<f64>().ok())
+        else {
+            continue;
+        };
+        if !seconds.is_finite() || seconds < 0.0 {
+            continue;
+        }
+        let timestamp_ms = (seconds * 1000.0).round().min(u64::MAX as f64) as u64;
+        timestamps.push(timestamp_ms);
+        if timestamps.len() >= MAX_SCENE_CHANGES {
+            break;
+        }
+    }
+
+    timestamps.sort_unstable();
+    timestamps.dedup();
+    timestamps
+        .into_iter()
+        .map(|timestamp_ms| MediaSceneChange { timestamp_ms })
+        .collect()
+}
+
+fn detect_scene_changes(
+    ffmpeg: &PathBuf,
+    path: &PathBuf,
+) -> Result<Vec<MediaSceneChange>, String> {
+    let output = Command::new(ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-loglevel", "info", "-i"])
+        .arg(path)
+        .args([
+            "-map",
+            "0:v:0",
+            "-vf",
+            "select='gt(scene,0.35)',showinfo",
+            "-an",
+            "-sn",
+            "-dn",
+            "-frames:v",
+            "200",
+            "-f",
+            "null",
+            "-",
+        ])
+        .output()
+        .map_err(|error| format!("无法启动 ffmpeg：{error}"))?;
+
+    if !output.status.success() {
+        return Err("ffmpeg 无法分析该视频，请确认文件未损坏且格式受支持。".into());
+    }
+    if output.stderr.len() > MAX_FFMPEG_LOG_BYTES {
+        return Err("镜头变化分析日志超过 4 MB 安全限制。".into());
+    }
+
+    let log = String::from_utf8_lossy(&output.stderr);
+    Ok(parse_scene_changes(&log))
+}
+
+#[tauri::command]
+pub fn media_detect_scenes(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot
+        .assets
+        .iter()
+        .position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let path = snapshot.assets[index].path.clone();
+    if !path.is_file() {
+        return Err("源文件已不存在，请重新连接原始素材文件。".into());
+    }
+    if !snapshot.assets[index]
+        .probe
+        .as_ref()
+        .is_some_and(|probe| probe.has_video)
+    {
+        return Err("请先解析媒体信息，并确认该素材包含视频流。".into());
+    }
+
+    let ffmpeg = find_ffmpeg()?;
+    let scene_changes = detect_scene_changes(&ffmpeg, &path)?;
+    snapshot.assets[index].scene_analysis = Some(MediaSceneAnalysisSummary {
+        threshold: SCENE_DETECTION_THRESHOLD,
+        scene_changes,
+        analyzed_at_ms: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(u64::MAX as u128) as u64,
+    });
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
 #[cfg(target_os = "macos")]
 fn pick_media_files() -> Result<Vec<PathBuf>, String> {
     const SCRIPT: &str = concat!(
@@ -489,6 +659,7 @@ pub fn media_import_files(
             size_bytes: metadata.len(),
             imported_at_ms,
             probe: None,
+            scene_analysis: None,
         });
         imported_count += 1;
     }
