@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::{self, File},\n    io::Write,\n    net::{SocketAddr, TcpListener, TcpStream},\n    path::PathBuf,
+    fs::{self, File},
+    io::Write,
+    net::{SocketAddr, TcpListener, TcpStream},
+    path::PathBuf,
     process::{Child, Command, Stdio},
     sync::Mutex,
     thread,
@@ -492,7 +495,9 @@ fn workspace_save(app: tauri::AppHandle, data: serde_json::Value) -> Result<(), 
             runtime_start,
             runtime_stop,
             runtime_agent_providers,
-            runtime_agent_run
+            runtime_agent_run,
+            workspace_load,
+            workspace_save
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")
