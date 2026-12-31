@@ -124,18 +124,18 @@ describe("Script Studio prototype", () => {
 
     render(<ScriptStudio initialDocument={initialDocument} />);
 
-    expect(screen.getByRole("button", { name: "观点" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /观点.*(待完成|已生成)/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /叙事设计/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "观点" }));
+    fireEvent.click(screen.getByRole("button", { name: /观点.*(待完成|已生成)/ }));
     expect(screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" })).toBeInTheDocument();
   });
 
   it("keeps later stages unavailable until their inputs exist", () => {
     render(<ScriptStudio onBack={() => undefined} />);
 
-    expect(screen.getByRole("button", { name: "观点" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /观点.*(待完成|已生成)/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
   });
@@ -153,7 +153,7 @@ describe("Script Studio prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
 
-    fireEvent.click(screen.getByRole("button", { name: "观点" }));
+    fireEvent.click(screen.getByRole("button", { name: /观点.*(待完成|已生成)/ }));
     fireEvent.change(screen.getByLabelText("核心命题"), {
       target: { value: "修改后的核心命题。" },
     });
@@ -207,7 +207,7 @@ describe("Script Studio prototype", () => {
 
     expect(latestFirstSegment.narration).toBe("修改后的旁白。");
 
-    fireEvent.click(screen.getByRole("button", { name: "观点" }));
+    fireEvent.click(screen.getByRole("button", { name: /观点.*(待完成|已生成)/ }));
     fireEvent.change(screen.getByLabelText("核心命题"), {
       target: { value: "新的核心命题。" },
     });
