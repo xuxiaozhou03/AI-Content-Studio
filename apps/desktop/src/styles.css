@@ -3616,7 +3616,6 @@ body {
   }
 }
 
-
 /* Continuous six-stage project workspace */
 .studio-project-first .studio-topbar {
   display: none;
@@ -3693,7 +3692,7 @@ body {
 
 .project-stage-pending > span {
   color: #a995dc;
-  font: 12px ui-monospace, monospace;
+  font:\n    12px ui-monospace,\n    monospace;
 }
 
 .project-stage-pending > div {
@@ -3786,7 +3785,6 @@ body {
     flex-wrap: wrap;
   }
 }
-
 
 .project-direction-grid,
 .shot-transition-fields {
