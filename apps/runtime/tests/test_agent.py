@@ -95,7 +95,9 @@ class AgentExecutionTests(unittest.TestCase):
             {"content": [{"type": "text", "text": "先核对证据。"}]}
         )
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test-key"}, clear=True):
-            with patch("runtime.agent.urllib.request.urlopen", return_value=response) as urlopen:
+            with patch(
+                "runtime.agent.urllib.request.urlopen", return_value=response
+            ) as urlopen:
                 result = run_agent(
                     {"provider": "anthropic", "prompt": "检查论据", "context": ""}
                 )
