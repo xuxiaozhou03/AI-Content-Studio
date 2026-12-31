@@ -62,7 +62,7 @@ export function SourceLibrary({
         />
       </div>
 
-      <div className="source-list">
+      <div className="source-list" role="region" aria-label="当前作品列表">
         {visibleSources.map((source) => (
           <article className="source-item" key={source.id}>
             <div
