@@ -12,6 +12,7 @@ import type { AiSelectionContext } from "./model";
 
 interface GlobalAiComposerProps {
   scopeLabel: string;
+  scopeKey: string;
   context: AiSelectionContext | null;
   onClearContext: () => void;
 }
@@ -25,27 +26,32 @@ interface LocalTask {
 
 export function GlobalAiComposer({
   scopeLabel,
+  scopeKey,
   context,
   onClearContext,
 }: GlobalAiComposerProps) {
   const [prompt, setPrompt] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const [tasks, setTasks] = useState<LocalTask[]>([]);
+  const [tasksByScope, setTasksByScope] = useState<Record<string, LocalTask[]>>({});
+  const tasks = tasksByScope[scopeKey] ?? [];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = prompt.trim();
     if (!value) return;
 
-    setTasks((current) => [
+    setTasksByScope((current) => ({
+      ...current,
+      [scopeKey]: [
       {
         id: Date.now(),
         prompt: value,
         contextLabel: context?.label ?? scopeLabel,
         contextText: context?.text ?? "",
       },
-      ...current,
-    ]);
+      ...(current[scopeKey] ?? []),
+      ],
+    }));
     setPrompt("");
     setExpanded(true);
   }

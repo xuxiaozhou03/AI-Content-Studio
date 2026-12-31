@@ -155,6 +155,7 @@ export function App() {
     };
 
     setCreators((current) => [...current, nextCreator]);
+    setSelectionContext(null);
     setActiveCreator(nextCreator);
     setView("creator-detail");
   }
@@ -168,6 +169,7 @@ export function App() {
   }
 
   function selectCreator(creator: CreatorSummary) {
+    setSelectionContext(null);
     setActiveCreator(creator);
     setView("creator-detail");
   }
@@ -194,15 +196,19 @@ export function App() {
       text: selectedText.slice(0, 600),
       projectId: view === "project" ? activeProject?.id : undefined,
       projectTitle: view === "project" ? activeProject?.title : undefined,
+      creatorId: view === "creator-detail" ? activeCreator?.id : undefined,
       stage: view === "project" ? stage : undefined,
     });
   }
 
   let scopeLabel = "全局创作空间";
+  let scopeKey = view;
   if (view === "project" && activeProject) {
     scopeLabel = aiScopeLabel;
+    scopeKey = `project:${activeProject.id}`;
   } else if (view === "creator-detail" && activeCreator) {
     scopeLabel = `创作者档案：${activeCreator.name}`;
+    scopeKey = `creator:${activeCreator.id}`;
   }
 
   return (
@@ -299,7 +305,10 @@ export function App() {
           >
             <CreatorStudio
               creatorName={creator.name}
-              onBack={() => setView("creators")}
+              onBack={() => {
+                setSelectionContext(null);
+                setView("creators");
+              }}
             />
           </div>
         ))}
@@ -319,6 +328,7 @@ export function App() {
 
       <GlobalAiComposer
         scopeLabel={scopeLabel}
+        scopeKey={scopeKey}
         context={selectionContext}
         onClearContext={() => setSelectionContext(null)}
       />

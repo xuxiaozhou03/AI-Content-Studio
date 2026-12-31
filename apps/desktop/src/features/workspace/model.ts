@@ -27,6 +27,7 @@ export interface AiSelectionContext {
   text: string;
   projectId?: string;
   projectTitle?: string;
+  creatorId?: string;
   stage?: WorkspaceStage;
 }
 
