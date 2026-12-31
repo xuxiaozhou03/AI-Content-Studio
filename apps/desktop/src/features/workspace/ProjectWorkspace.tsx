@@ -52,7 +52,8 @@ export function ProjectWorkspace({
   onScriptDocumentChange,
   onSelectionChange,
 }: ProjectWorkspaceProps) {
-  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);\n  const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
+  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
+  const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
 
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
