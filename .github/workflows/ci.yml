@@ -61,7 +61,11 @@ jobs:
 
   native:
     name: macOS Apple Silicon desktop compile
-    if: (github.event_name == 'pull_request' && github.event.action == 'ready_for_review' && github.head_ref == 'feature/p0-00-desktop-foundation') || (github.event_name == 'workflow_dispatch' && inputs.run_native)
+    if: >-
+      (github.event_name == 'pull_request' &&
+      github.event.action == 'ready_for_review' &&
+      github.head_ref == 'feature/p0-00-desktop-foundation') ||
+      (github.event_name == 'workflow_dispatch' && inputs.run_native)
     needs: frontend
     runs-on: macos-latest
     steps:
