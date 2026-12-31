@@ -4822,8 +4822,10 @@ body {
 
 .project-media-scene-times {
   display: flex;
+  max-height: 90px;
   flex-wrap: wrap;
   gap: 5px;
+  overflow-y: auto;
 }
 
 .project-media-scene-times span {
