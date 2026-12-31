@@ -56,11 +56,10 @@ describe("Script & Storyboard prototype", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /叙事设计/ }));
     fireEvent.click(screen.getByRole("button", { name: "确认叙事结构" }));
+    fireEvent.click(screen.getByRole("button", { name: /脚本与镜头需求/ }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "模拟重跑当前段落" })).toBeEnabled(),
     );
-
-    fireEvent.click(screen.getByRole("button", { name: /脚本与镜头需求/ }));
     fireEvent.click(screen.getByRole("button", { name: /开场：空间多/ }));
     fireEvent.click(screen.getByRole("button", { name: "模拟重跑当前段落" }));
 
