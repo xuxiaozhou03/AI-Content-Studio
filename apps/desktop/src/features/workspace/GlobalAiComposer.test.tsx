@@ -64,9 +64,7 @@ describe("GlobalAiComposer", () => {
     await waitFor(() => {
       expect(startRuntime).toHaveBeenCalledOnce();
       expect(getAgentProviders).toHaveBeenCalledOnce();
-      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue(
-        "openai",
-      );
+      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue("openai");
     });
   });
 
@@ -88,9 +86,7 @@ describe("GlobalAiComposer", () => {
     await waitFor(() => {
       expect(getRuntimeStatus).toHaveBeenCalled();
       expect(getAgentProviders).toHaveBeenCalledOnce();
-      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue(
-        "openai",
-      );
+      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue("openai");
     });
   });
 
@@ -112,9 +108,7 @@ describe("GlobalAiComposer", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue(
-        "openai",
-      );
+      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue("openai");
     });
 
     fireEvent.change(screen.getByRole("textbox", { name: "告诉 AI 你想做什么" }), {
@@ -144,9 +138,7 @@ describe("GlobalAiComposer", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue(
-        "openai",
-      );
+      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue("openai");
     });
 
     const input = screen.getByRole("textbox", { name: "告诉 AI 你想做什么" });
