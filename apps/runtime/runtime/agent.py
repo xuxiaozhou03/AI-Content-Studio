@@ -85,7 +85,7 @@ def _validate_request(payload: Any) -> tuple[str, str, str]:
         raise AgentError("context_too_long", "选中内容不能超过 16000 个字符。")
 
     provider = payload.get("provider") or os.environ.get("AI_CONTENT_STUDIO_PROVIDER", "")
-    if provider not in {"anthropic", "openai"}:
+    if not isinstance(provider, str) or provider not in {"anthropic", "openai"}:
         raise AgentError(
             "provider_required",
             "请在本地 Runtime 中配置 Anthropic 或 OpenAI Provider。",
@@ -135,7 +135,11 @@ def _request_anthropic(prompt: str, context: str) -> tuple[str, str]:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         if error.code in {401, 403}:
-            raise AgentError("provider_auth_failed", "Anthropic Provider 认证失败，请检查 API Key。", 401) from error
+            raise AgentError(
+                "provider_auth_failed",
+                "Anthropic Provider 认证失败，请检查 API Key。",
+                401,
+            ) from error
         if error.code == 429:
             raise AgentError("provider_rate_limited", "Anthropic 请求频率受限，请稍后重试。", 429) from error
         raise AgentError("provider_request_failed", "Anthropic 服务暂时无法完成请求。", 502) from error
@@ -196,7 +200,11 @@ def _request_openai(prompt: str, context: str) -> tuple[str, str]:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         if error.code in {401, 403}:
-            raise AgentError("provider_auth_failed", "OpenAI Provider 认证失败，请检查 API Key。", 401) from error
+            raise AgentError(
+                "provider_auth_failed",
+                "OpenAI Provider 认证失败，请检查 API Key。",
+                401,
+            ) from error
         if error.code == 429:
             raise AgentError("provider_rate_limited", "OpenAI 请求频率受限，请稍后重试。", 429) from error
         raise AgentError("provider_request_failed", "OpenAI 服务暂时无法完成请求。", 502) from error
