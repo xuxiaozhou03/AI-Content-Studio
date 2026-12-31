@@ -37,7 +37,8 @@ export interface AgentProvider {
   id: AgentProviderId;
   name: string;
   installed: boolean;
-  authenticated: boolean;
+  authenticated: boolean | null;
+  credentialConfigured: boolean;
   capabilities: string[];
   executable: boolean;
   model: string;
