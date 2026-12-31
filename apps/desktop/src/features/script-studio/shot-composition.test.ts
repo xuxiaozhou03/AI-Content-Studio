@@ -34,9 +34,7 @@ describe("Shot composition", () => {
       startMs: 0,
       endMs: 6500,
     });
-    expect(getShotCompositionIssues(composition)).toEqual(
-      expect.arrayContaining(["配音尚未生成"]),
-    );
+    expect(getShotCompositionIssues(composition)).toEqual(expect.arrayContaining(["配音尚未生成"]));
   });
 
   it("allows an intentionally empty Audio and Subtitle dimension", () => {
