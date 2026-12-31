@@ -90,6 +90,14 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 - **验收标准**：每项视听选择关联到脚本段落和时间区间；可解释选择理由；能区分审美偏好、叙事适配和技术/版权限制。
 - **失败处理**：若关联信息难以理解，先简化呈现和审核粒度。
 
+- **当前实现状态**：进行中（第一版可交互原型已接入 v2 桌面导航；尚未验收）。
+- **当前交付证据**：
+  - `apps/desktop/src/features/visual-audio-studio/VisualAudioStudio.tsx`：视觉语言、声音设计和场景级映射。
+  - `mockVisualAudioRepository.ts`：视听方向 Mock Repository 与审核依赖。
+  - `VisualAudioStudio.test.tsx`、`mockVisualAudioRepository.test.ts`：层级门禁、场景修改和上游变更测试。
+- **已知限制**：未接入真实素材、音乐文件、音频分析或媒体时间线；当前方案和场景映射均为示例数据。
+- **阶段验证**：尚未执行本地 Vitest、Prettier、ESLint、TypeScript 构建；待本阶段代码集中完成后统一执行 CI。真实视频/音频样本验证仍待准备。
+
 ### P1：技术 PoC
 
 #### P1-01 Creator Identity 学习 PoC

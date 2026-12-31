@@ -37,4 +37,12 @@ describe("desktop workspace", () => {
 
     expect(await screen.findByRole("heading", { name: "脚本与分镜" })).toBeInTheDocument();
   });
+
+  it("opens Visual & Audio Direction from the primary navigation", async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "视听方案" }));
+
+    expect(await screen.findByRole("heading", { name: "视听方案" })).toBeInTheDocument();
+  });
 });
