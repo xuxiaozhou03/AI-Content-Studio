@@ -11,6 +11,7 @@ from typing import Any
 MAX_PROMPT_LENGTH = 8_000
 MAX_CONTEXT_LENGTH = 16_000
 REQUEST_TIMEOUT_SECONDS = 90
+_AUTHENTICATED_PROVIDERS: set[str] = set()
 
 
 class AgentError(Exception):
@@ -38,7 +39,11 @@ def list_providers() -> list[dict[str, Any]]:
             id="anthropic",
             name="Anthropic API",
             model=os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-5-5"),
-            authenticated=None,
+            authenticated=(
+                True
+                if "anthropic" in _AUTHENTICATED_PROVIDERS
+                else None if os.environ.get("ANTHROPIC_API_KEY") else False
+            ),
             credential_configured=bool(os.environ.get("ANTHROPIC_API_KEY")),
             executable=bool(os.environ.get("ANTHROPIC_API_KEY")),
         ),
@@ -46,7 +51,11 @@ def list_providers() -> list[dict[str, Any]]:
             id="openai",
             name="OpenAI API",
             model=os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-6.2-sol"),
-            authenticated=None,
+            authenticated=(
+                True
+                if "openai" in _AUTHENTICATED_PROVIDERS
+                else None if os.environ.get("OPENAI_API_KEY") else False
+            ),
             credential_configured=bool(os.environ.get("OPENAI_API_KEY")),
             executable=bool(os.environ.get("OPENAI_API_KEY")),
         ),
@@ -226,6 +235,7 @@ def run_agent(payload: Any) -> dict[str, Any]:
         model, message = _request_anthropic(prompt, context)
     else:
         model, message = _request_openai(prompt, context)
+    _AUTHENTICATED_PROVIDERS.add(provider)
 
     return {
         "requestId": request_id,
