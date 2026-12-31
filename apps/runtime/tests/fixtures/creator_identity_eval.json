@@ -1,0 +1,20 @@
+[
+  {
+    "case_id": "practice-thinking-01",
+    "source_kind": "practice",
+    "dimension": "thinking",
+    "expected_property": "claim_before_reasoning"
+  },
+  {
+    "case_id": "reference-narrative-01",
+    "source_kind": "reference",
+    "dimension": "narrative",
+    "expected_property": "contrarian_question_hook"
+  },
+  {
+    "case_id": "practice-editing-01",
+    "source_kind": "practice",
+    "dimension": "editing",
+    "expected_property": "preserve_argument_shot_duration"
+  }
+]
