@@ -170,7 +170,9 @@ export function GlobalAiComposer({
                   </div>
                   <p>{task.prompt}</p>
                   <div
-                    className={`mock-suggestion-summary ${task.suggestion.canApply ? "" : "mock-suggestion-warning"}`}
+                    className={`mock-suggestion-summary ${
+                      task.suggestion.canApply ? "" : "mock-suggestion-warning"
+                    }`}
                   >
                     {task.suggestion.summary}
                   </div>
