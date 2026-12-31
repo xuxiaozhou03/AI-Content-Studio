@@ -4251,3 +4251,67 @@ body {
 .continuous-script-studio .brief-stage-discuss {
   margin: 0 0 8px;
 }
+
+
+/* Agent-authored creative output is reviewed in place; edits happen through conversation. */
+.continuous-script-studio .script-review-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--studio-border, rgba(255, 255, 255, 0.1));
+  border-radius: 12px;
+  background: var(--studio-surface, rgba(255, 255, 255, 0.025));
+}
+
+.continuous-script-studio .script-review-field > span {
+  color: var(--studio-muted, #9696a3);
+  font-size: 11px;
+}
+
+.continuous-script-studio .script-review-field > p {
+  margin: 0;
+  color: var(--studio-text, inherit);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.continuous-script-studio .script-project-direction-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.continuous-script-studio .script-project-direction-heading .ai-discuss-selection {
+  margin-top: 0;
+  flex: 0 0 auto;
+}
+
+.continuous-script-studio .segment-shot-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.continuous-script-studio .segment-shot-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.continuous-script-studio .shot-transition-fields .script-review-field {
+  min-height: 88px;
+}
+
+@media (max-width: 760px) {
+  .continuous-script-studio .script-project-direction-heading,
+  .continuous-script-studio .segment-shot-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
