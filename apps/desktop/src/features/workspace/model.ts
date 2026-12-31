@@ -1,12 +1,6 @@
 import type { ScriptDocument } from "../script-studio/model";
 
-export type WorkspaceStage =
-  | "brief"
-  | "thesis"
-  | "narrative"
-  | "script"
-  | "preview"
-  | "delivery";
+export type WorkspaceStage = "brief" | "thesis" | "narrative" | "script" | "preview" | "delivery";
 
 export interface ProjectSummary {
   id: string;
