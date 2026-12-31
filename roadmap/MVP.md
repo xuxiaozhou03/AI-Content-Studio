@@ -230,3 +230,65 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 - 模型不直接执行任意 Shell；文件访问限定工作区和明确授权目录。
 - 任务支持状态追踪、取消、超时、幂等、重试、恢复和局部重跑。
 - 不因追求架构完整而提前引入 OpenCut、Remotion 或微服务。
+
+
+## 正式产品工程基线：Tauri + React + TypeScript
+
+### 决策
+
+原型不采用一次性 HTML 或独立演示工程。从 P0 开始即建立正式桌面应用工程，采用 **Tauri 2 + React + TypeScript + Vite**。P0 Creator Studio 是正式产品的第一个可运行纵向切片；后续 Script Studio、Visual & Audio Studio 等功能在同一应用中持续开发。
+
+目标是避免“原型做完再迁移到桌面端”。允许在验证中迭代业务模型和组件，但不计划把原型整体推倒重写。
+
+### 分层职责
+
+- **Desktop Shell：Tauri 2 / Rust**。负责窗口、应用生命周期、系统托盘（需要时）、安全 IPC、文件选择等桌面能力；不承载创作业务逻辑。
+- **Frontend：React + TypeScript + Vite**。负责页面、交互、状态展示和用户审核；按 feature/domain 拆分，不做单页巨型组件。
+- **Local Runtime：独立本地进程**。承载 Python 业务工作流、Agent Runtime、任务队列、数据库、模型调度和媒体处理。由桌面应用启动/管理，通过受控本地 IPC 或仅监听回环地址的 API 通信。
+- **Media Engine：FFmpeg**。由 Local Runtime 的受控执行器调用；Agent 不拼接或执行任意 Shell 命令。
+- **Contracts：共享版本化契约**。前端与 Runtime 使用明确的请求/响应、事件和错误类型；初期可用 OpenAPI/JSON Schema 等可生成/校验的契约，避免两端各自维护不一致类型。
+
+### 工程组织建议
+
+采用 pnpm workspace 管理前端与共享 TypeScript 包；Python Runtime 使用独立 pyproject 和锁定依赖。初始结构建议：
+
+```text
+apps/
+  desktop/
+    src/app/               # router、providers、layouts
+    src/features/          # creator-studio、script-studio、visual-audio-studio
+    src/components/        # shared UI
+    src/services/          # Runtime client、event subscriptions
+    src-tauri/             # Rust 桌面壳与权限配置
+  runtime/
+    app/                   # API/IPC、生命周期
+    domains/               # creator_identity、projects、media、composition
+    workflows/             # task orchestration
+    adapters/              # providers、models、ffmpeg
+packages/
+  contracts/               # API、事件、领域 DTO、Schema
+```
+
+这只是初始边界，不要求一开始把每个目录都建成空包。按实际代码增长拆分，避免过度工程化。
+
+### 前端工程约束
+
+- React 页面、业务组件、hooks、状态、数据访问分层；按 Creator Studio 等业务 Feature 组织。
+- TypeScript strict；核心领域类型不使用随意的 any。
+- UI 可采用 shadcn/ui，样式可采用 Tailwind CSS；状态和请求库按真实复杂度选用，不为堆栈而引入依赖。
+- Mock 通过 Repository/API Adapter 注入，页面只依赖接口；正式接入 Runtime 时替换数据实现，不重写页面。
+- Mock 数据与真实数据结构遵循同一 Schema；明确标记模拟能力，不伪装为已接入 AI。
+- 配置 lint、format、typecheck、unit/component tests、production build；关键流程加入端到端测试。
+- 交互控件必须有真实状态变化、错误/空/加载状态和键盘可访问性；禁止无效按钮和纯静态假交互。
+
+### P0-00 桌面工程骨架任务
+
+- **目标**：建立可持续开发的正式桌面应用骨架，证明 Tauri、React 前端与 Local Runtime 的边界可行。
+- **范围**：Tauri 2 应用、React/TypeScript/Vite、工程脚本、基础路由/布局、契约包、Runtime 健康检查与最小通信；不实现完整业务。
+- **依赖**：确认开发平台、Rust/Node/Python 工具链和目标操作系统。
+- **交付物**：可运行桌面应用、前端工程、最小 Local Runtime、通信契约、开发说明和 CI 检查。
+- **验证方法**：干净环境安装依赖并启动；执行 lint、format check、typecheck、tests、production build；从桌面端请求 Runtime 健康状态；关闭/重启应用验证 Runtime 生命周期和错误提示。
+- **验收标准**：桌面窗口正常启动；React 页面通过 Tauri 正常运行；Runtime 在本机启动且只能通过约定接口访问；前后端契约校验通过；基础 CI 全绿；没有把业务逻辑塞入 Rust 壳或页面组件。
+- **失败处理**：先缩小到单一操作系统和最小健康检查；排查 Tauri 插件权限、进程生命周期和 IPC 方案，不退回单文件 HTML 原型。
+
+P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-02/P0-03 以及 P1+ 逐步把 Mock Repository 替换为真实 Runtime 能力。
