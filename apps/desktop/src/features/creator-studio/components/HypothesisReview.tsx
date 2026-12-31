@@ -19,6 +19,7 @@ interface HypothesisReviewProps {
   onSelectHypothesis: (id: string) => void;
   onFeedbackReasonChange: (reason: string) => void;
   onUpdateState: (state: HypothesisState, reason: string) => void;
+  onRecordProjectFeedback: (reason: string) => void;
   onSaveEdit: (statement: string) => void;
 }
 
@@ -31,6 +32,7 @@ export function HypothesisReview({
   onSelectHypothesis,
   onFeedbackReasonChange,
   onUpdateState,
+  onRecordProjectFeedback,
   onSaveEdit,
 }: HypothesisReviewProps) {
   const [editing, setEditing] = useState(false);
@@ -165,24 +167,35 @@ export function HypothesisReview({
           </div>
 
           <div className="review-actions">
-            <button
-              type="button"
-              className="reject-action"
-              onClick={() => onUpdateState("rejected", feedbackReason)}
-              disabled={feedbackReason === "只适用于当前项目"}
-            >
-              <ThumbsDown size={14} /> 拒绝判断
-            </button>
+            {feedbackReason === "只适用于当前项目" ? (
+              <button
+                type="button"
+                className="confirm-action"
+                onClick={() => onRecordProjectFeedback(feedbackReason)}
+              >
+                <Check size={14} /> 仅记录项目反馈
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="reject-action"
+                  onClick={() => onUpdateState("rejected", feedbackReason)}
+                >
+                  <ThumbsDown size={14} /> 拒绝判断
+                </button>
+                <button
+                  type="button"
+                  className="confirm-action"
+                  onClick={() => onUpdateState("confirmed", feedbackReason)}
+                  disabled={selected.state === "confirmed"}
+                >
+                  <Check size={14} /> 确认规则
+                </button>
+              </>
+            )}
             <button type="button" className="edit-action" onClick={startEditing}>
               <Lightbulb size={14} /> 修改判断
-            </button>
-            <button
-              type="button"
-              className="confirm-action"
-              onClick={() => onUpdateState("confirmed", feedbackReason)}
-              disabled={selected.state === "confirmed" || feedbackReason === "只适用于当前项目"}
-            >
-              <Check size={14} /> 确认规则
             </button>
           </div>
           {selected.feedback && <p className="last-feedback">最近反馈：{selected.feedback}</p>}

@@ -7,7 +7,6 @@ import {
   type DimensionId,
   type HypothesisState,
   type SourceKind,
-  type StyleHypothesis,
 } from "./model";
 import { CreatorHistory } from "./components/CreatorHistory";
 import { HypothesisReview } from "./components/HypothesisReview";
@@ -52,6 +51,11 @@ export function CreatorStudio({ onBack }: CreatorStudioProps) {
     }
 
     recordFeedback(`拒绝判断：${selected.title}（${reason}）`);
+  }
+
+  function recordProjectFeedback(reason: string) {
+    if (!selected) return;
+    recordFeedback(`项目反馈：${selected.title}（${reason}）`);
   }
 
   function saveHypothesisEdit(statement: string) {
@@ -190,6 +194,7 @@ export function CreatorStudio({ onBack }: CreatorStudioProps) {
         onSelectHypothesis={setSelectedId}
         onFeedbackReasonChange={setFeedbackReason}
         onUpdateState={updateHypothesisState}
+        onRecordProjectFeedback={recordProjectFeedback}
         onSaveEdit={saveHypothesisEdit}
       />
 

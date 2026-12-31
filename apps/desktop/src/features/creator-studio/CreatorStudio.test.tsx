@@ -34,8 +34,13 @@ describe("Creator Studio prototype", () => {
 
     fireEvent.change(screen.getByLabelText("反馈原因"), { target: { value: "只适用于当前项目" } });
     expect(screen.getByText(/不会更新长期 Creator Profile/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "确认规则" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "拒绝判断" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "确认规则" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "仅记录项目反馈" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "仅记录项目反馈" }));
+
+    expect(screen.getByText(/项目反馈：倾向从常见现象中提出反直觉判断/)).toBeInTheDocument();
+    expect(screen.getAllByText("待确认假设")).toHaveLength(2);
   });
 
   it("records a rejected hypothesis without deleting its evidence", () => {
