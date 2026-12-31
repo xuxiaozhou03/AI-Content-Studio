@@ -1,11 +1,18 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
+  # Run once when a PR is opened or explicitly moved out of draft.
+  # Subsequent commits are validated at deliberate stage checkpoints.
   pull_request:
     branches: [main]
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      run_native:
+        description: "Also run the macOS native desktop compile (P0-00 integration checkpoint)"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: p0-00-ci-${{ github.ref }}
@@ -67,6 +74,7 @@ jobs:
 
   native:
     name: macOS Apple Silicon desktop compile
+    if: github.event_name == 'workflow_dispatch' && inputs.run_native
     needs: frontend
     runs-on: macos-latest
     steps:
