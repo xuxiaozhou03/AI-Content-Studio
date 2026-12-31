@@ -249,7 +249,7 @@ export function ScriptWorkbench({
                       )}
                       <div className="segment-shot-asset-status">
                         <span>生产状态</span>
-                        <strong>等待 Agent 理解素材并生成实际画面</strong>
+                        <strong>{shot.composition ? "制作计划已生成 · 等待素材与音频就绪" : "等待 Agent 理解素材并生成实际画面"}</strong>
                         <small>素材来源、时间区间与处理参数由生产引擎内部记录。</small>
                       </div>
                     </article>
