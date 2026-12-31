@@ -165,7 +165,7 @@ fn pick_media_files() -> Result<Vec<PathBuf>, String> {
         "end repeat\n",
         "return outputText"
     );
-    let output = Command::new("osascript")
+    let output = Command::new("/usr/bin/osascript")
         .args(["-e", SCRIPT])
         .output()
         .map_err(|error| format!("无法打开 macOS 素材选择窗口：{error}"))?;
