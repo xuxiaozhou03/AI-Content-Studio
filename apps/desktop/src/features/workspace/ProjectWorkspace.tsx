@@ -64,6 +64,14 @@ const stages: {
   },
 ];
 
+const stageLabels: Record<WorkspaceStage, string> = {
+  script: "脚本与分镜",
+  direction: "视听设计",
+  assets: "素材理解",
+  editing: "剪辑合成",
+  quality: "质量与交付",
+};
+
 export function ProjectWorkspace({
   project,
   stage,
@@ -74,10 +82,14 @@ export function ProjectWorkspace({
 }: ProjectWorkspaceProps) {
   function captureSelection() {
     const selectedText = window.getSelection()?.toString().trim();
-    if (!selectedText) return;
+
+    if (!selectedText) {
+      onSelectionChange(null);
+      return;
+    }
 
     onSelectionChange({
-      label: "选中的内容",
+      label: `${stageLabels[stage]}选区`,
       text: selectedText.slice(0, 600),
       projectId: project.id,
       projectTitle: project.title,
@@ -86,7 +98,11 @@ export function ProjectWorkspace({
   }
 
   return (
-    <section className="project-workspace" onMouseUp={captureSelection}>
+    <section
+      className="project-workspace"
+      onMouseUp={captureSelection}
+      onKeyUp={captureSelection}
+    >
       <header className="project-workspace-header">
         <div className="project-workspace-breadcrumb">
           <span>视频项目</span>

@@ -1,5 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, AudioLines, ChevronUp, Paperclip, Sparkles, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  AudioLines,
+  ChevronUp,
+  Paperclip,
+  Sparkles,
+  X,
+} from "lucide-react";
 import type { AiSelectionContext } from "./model";
 
 interface GlobalAiComposerProps {
@@ -43,7 +51,10 @@ export function GlobalAiComposer({
   }
 
   return (
-    <section className={`global-ai-console ${expanded ? "expanded" : ""}`} aria-label="AI 创作控制台">
+    <section
+      className={`global-ai-console ${expanded ? "expanded" : ""}`}
+      aria-label="AI 创作控制台"
+    >
       {expanded && (
         <div className="ai-console-expanded-content">
           <div className="ai-console-expanded-heading">
@@ -67,11 +78,13 @@ export function GlobalAiComposer({
               <span>复杂任务将在这里呈现计划、过程、产物和待确认事项。</span>
             </div>
           ) : (
-            <div className="ai-task-list">
+            <div className="ai-task-list" aria-live="polite">
               {tasks.map((task) => (
                 <article className="ai-task-card" key={task.id}>
                   <div className="ai-task-card-heading">
-                    <span><Sparkles size={14} /> 任务意图 · {task.contextLabel}</span>
+                    <span>
+                      <Sparkles size={14} /> 任务意图 · {task.contextLabel}
+                    </span>
                     <span className="ai-prototype-status">原型记录</span>
                   </div>
                   <p>{task.prompt}</p>
@@ -93,9 +106,13 @@ export function GlobalAiComposer({
       <form className="global-ai-composer" onSubmit={submit}>
         <div className="ai-composer-heading">
           <div className="ai-composer-brand">
-            <span className="ai-composer-mark"><Sparkles size={15} /></span>
+            <span className="ai-composer-mark">
+              <Sparkles size={15} />
+            </span>
             <strong>AI 创作 Agent</strong>
-            <span className="ai-scope-label">{context ? `针对：${context.label}` : scopeLabel}</span>
+            <span className="ai-scope-label">
+              {context ? `针对：${context.label}` : scopeLabel}
+            </span>
           </div>
           <button
             className="ai-console-icon-button"
@@ -109,9 +126,15 @@ export function GlobalAiComposer({
 
         {context && (
           <div className="ai-context-chip">
-            <span><Paperclip size={12} /> 已引用 {context.label}</span>
+            <span>
+              <Paperclip size={12} /> 已引用 {context.label}
+            </span>
             <span className="ai-context-preview">{context.text}</span>
-            <button type="button" aria-label="移除选中上下文" onClick={onClearContext}>
+            <button
+              type="button"
+              aria-label="移除选中上下文"
+              onClick={onClearContext}
+            >
               <X size={13} />
             </button>
           </div>
@@ -128,7 +151,6 @@ export function GlobalAiComposer({
                 event.currentTarget.form?.requestSubmit();
               }
             }}
-            onFocus={() => setExpanded(false)}
             placeholder="描述目标、提出修改，或把整个创作任务交给 AI……"
             rows={1}
           />
@@ -142,7 +164,9 @@ export function GlobalAiComposer({
           </button>
         </div>
         <div className="ai-composer-footer">
-          <span><AudioLines size={12} /> 项目上下文持续关联 · 可选中内容进行局部创作</span>
+          <span>
+            <AudioLines size={12} /> 项目上下文持续关联 · 可选中内容进行局部创作
+          </span>
           <span>Enter 发送 · Shift + Enter 换行</span>
         </div>
       </form>
