@@ -16,16 +16,19 @@ import { StageNavigation } from "./components/StageNavigation";
 import { ThesisWorkbench } from "./components/ThesisWorkbench";
 
 interface ScriptStudioProps {
-  onBack: () => void;
+  onBack?: () => void;
+  initialDocument?: ScriptDocument | null;
   onDocumentChange?: (document: ScriptDocument | null) => void;
 }
 
-export function ScriptStudio({ onBack, onDocumentChange }: ScriptStudioProps) {
-  const [brief, setBrief] = useState<CreativeBrief>(initialBrief);
-  const [stage, setStage] = useState<ScriptStage>("brief");
+export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: ScriptStudioProps) {
+  const [brief, setBrief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
+  const [stage, setStage] = useState<ScriptStage>(() => (initialDocument ? "script" : "brief"));
   const [thesis, setThesis] = useState<ThesisPlan | null>(null);
   const [beats, setBeats] = useState<NarrativeBeat[] | null>(null);
-  const [segments, setSegments] = useState<ScriptSegment[] | null>(null);
+  const [segments, setSegments] = useState<ScriptSegment[] | null>(
+    () => initialDocument?.segments ?? null,
+  );
 
   function updateBrief(nextBrief: CreativeBrief) {
     setBrief(nextBrief);
@@ -97,9 +100,11 @@ export function ScriptStudio({ onBack, onDocumentChange }: ScriptStudioProps) {
     <section className="script-studio">
       <div className="script-studio-heading">
         <div>
-          <button className="back-link" type="button" onClick={onBack}>
-            <ArrowLeft size={15} /> 返回工作台
-          </button>
+          {onBack && (
+            <button className="back-link" type="button" onClick={onBack}>
+              <ArrowLeft size={15} /> 返回工作台
+            </button>
+          )}
           <div className="script-eyebrow">
             <span className="script-eyebrow-line" /> SCRIPT & STORYBOARD STUDIO
           </div>

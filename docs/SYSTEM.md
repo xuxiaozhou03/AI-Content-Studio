@@ -41,7 +41,36 @@ flowchart TD
 
 采用模块化单体作为初期部署形态。客户端通过本地 API/IPC 与 Runtime 通信。耗时任务在后台执行并报告进度。Agent 是逻辑职责，不是七个独立服务或七个常驻模型进程。
 
-## 2. Client：生产工作台
+## 2. Client：项目中心与 AI 创作工作区
+
+客户端以项目为中心组织创作，不采用“独立 Creator/Script/Direction 工具首页”的结构。
+
+- 创作总览展示视频项目；创作者档案管理多个相互隔离的 CreatorProfile。
+- 打开项目后进入项目工作区，脚本与分镜、视听设计、素材理解、剪辑合成和质量交付作为项目内的创作阶段。
+- 工作区布局按阶段动态组织，主要区域用于呈现可编辑的脚本、镜头、素材、视听方案或合成结果。
+- 全局底部 AI 创作控制台始终可用；当前项目和当前阶段作为默认上下文。
+- 用户选中工作区中的文本、脚本段落、镜头或素材时，可将精确对象引用附加到 AI 请求，实现局部处理；清除选择后回到项目级或全局指令。
+- 复杂任务可展开为更大的 AI 执行空间，展示计划、任务状态、工具进度、产物、待确认事项和失败恢复。
+- AI 的结构化变更回写到工作区，并保留预览、确认、撤销和版本能力。对话不是唯一产物界面。
+
+客户端负责输入、预览、审核、反馈、任务状态、错误展示和版本管理。它不负责模型推理、媒体解析或最终渲染。页面与 Local Runtime 纵向切片交付：每个功能都必须连接真实数据和执行能力。
+
+## 2.1 AI Interaction Model
+
+```mermaid
+flowchart TD
+  U[Creator] --> W[Dynamic Project Workspace]
+  W --> S[Selected Object Context]
+  U --> G[Global Bottom AI Console]
+  S --> G
+  G --> A[Shared Agent Runtime]
+  A --> P[Task Plan and Structured Artifacts]
+  P --> R[Preview / Confirm / Undo]
+  R --> W
+  G --> X[Expandable Task Execution Space]
+```
+
+项目级指令、局部对象指令和复杂任务执行空间共享同一个项目上下文与 Agent Runtime，不得实现为彼此割裂的聊天机器人。
 
 主要区域：项目工作台、创作中心、素材中心、制作中心、成片中心和工具设置。
 
