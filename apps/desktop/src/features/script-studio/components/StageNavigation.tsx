@@ -10,9 +10,9 @@ interface StageNavigationProps {
 
 const stages: Array<{ id: ScriptStage; label: string; detail: string }> = [
   { id: "brief", label: "创作简报", detail: "明确主题与立场" },
-  { id: "thesis", label: "观点形成", detail: "命题、论点与证据" },
+  { id: "thesis", label: "观点", detail: "核心命题、论点与证据" },
   { id: "narrative", label: "叙事设计", detail: "Beat 顺序与情绪" },
-  { id: "script", label: "脚本与镜头", detail: "旁白与 Shot Request" },
+  { id: "script", label: "脚本与镜头", detail: "脚本、镜头、画面与声音" },
 ];
 
 export function StageNavigation({
