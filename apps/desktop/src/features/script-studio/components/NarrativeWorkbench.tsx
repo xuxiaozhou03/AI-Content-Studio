@@ -2,19 +2,15 @@ import type { NarrativeBeat } from "../model";
 
 interface NarrativeWorkbenchProps {
   beats: NarrativeBeat[];
-  onChange: (beats: NarrativeBeat[]) => void;
   onBack: () => void;
   onSelect: (label: string, text: string) => void;
 }
 
 export function NarrativeWorkbench({
   beats,
-  onChange,
   onBack,
   onSelect,
 }: NarrativeWorkbenchProps) {
-  void onChange;
-
   return (
     <section className="script-panel">
       <div className="script-panel-heading">
