@@ -125,7 +125,7 @@ export function ProjectOverview({
       <div className="workspace-section-heading">
         <div>
           <span className="studio-eyebrow">PROJECTS</span>
-          <h2>视频项目</h2>
+          <h2>全部项目</h2>
         </div>
         <span className="studio-muted">{projects.length} 个项目</span>
       </div>

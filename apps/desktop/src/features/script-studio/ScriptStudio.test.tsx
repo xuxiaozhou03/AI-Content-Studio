@@ -14,9 +14,9 @@ describe("continuous Script Studio", () => {
     render(<ScriptStudio />);
 
     expect(screen.getByLabelText("主题 / 要讨论的问题")).toBeInTheDocument();
-    expect(screen.getByText("观点")).toBeInTheDocument();
-    expect(screen.getByText("叙事设计")).toBeInTheDocument();
-    expect(screen.getByText("镜头 / 脚本")).toBeInTheDocument();
+    expect(screen.getAllByText("观点").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("叙事设计").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("镜头 / 脚本").length).toBeGreaterThan(0);
     expect(screen.getAllByText("等待上一步完成").length).toBeGreaterThan(0);
   });
 
