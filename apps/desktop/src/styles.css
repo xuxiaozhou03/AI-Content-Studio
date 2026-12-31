@@ -3692,7 +3692,9 @@ body {
 
 .project-stage-pending > span {
   color: #a995dc;
-  font:\n    12px ui-monospace,\n    monospace;
+  font:
+    12px ui-monospace,
+    monospace;
 }
 
 .project-stage-pending > div {
