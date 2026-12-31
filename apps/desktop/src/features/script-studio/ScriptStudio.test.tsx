@@ -30,7 +30,9 @@ describe("continuous Script Studio", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
 
-    expect(screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("主题 / 要讨论的问题")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));

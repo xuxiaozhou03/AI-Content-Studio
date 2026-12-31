@@ -53,7 +53,7 @@ export function ScriptWorkbench({
         const shots = segment.shots.map((shot) =>
           shot.id === shotId ? { ...shot, [field]: value } : shot,
         );
-        const narration = shots.map((shot) => shot.script).filter(Boolean).join("\n");
+        const narration = shots\n          .map((shot) => shot.script)\n          .filter(Boolean)\n          .join("\n");
         return { ...segment, shots, narration };
       }),
     );
@@ -88,15 +88,11 @@ export function ScriptWorkbench({
     );
   }
 
-  function updateTransition<Field extends keyof Omit<ShotTransition, "id" | "fromShotId" | "toShotId">>(
-    fromShotId: string,
-    toShotId: string,
-    field: Field,
-    value: ShotTransition[Field],
-  ) {
+  function updateTransition<
+    Field extends keyof Omit<ShotTransition, "id" | "fromShotId" | "toShotId">,
+  >(fromShotId: string, toShotId: string, field: Field, value: ShotTransition[Field]) {
     const existing = transitions.find(
-      (transition) =>
-        transition.fromShotId === fromShotId && transition.toShotId === toShotId,
+      (transition) => transition.fromShotId === fromShotId && transition.toShotId === toShotId,
     );
     const nextTransition: ShotTransition = {
       id: existing?.id ?? `transition-${fromShotId}-${toShotId}`,
@@ -110,8 +106,7 @@ export function ScriptWorkbench({
     };
     onTransitionsChange([
       ...transitions.filter(
-        (transition) =>
-          transition.fromShotId !== fromShotId || transition.toShotId !== toShotId,
+        (transition) => transition.fromShotId !== fromShotId || transition.toShotId !== toShotId,
       ),
       nextTransition,
     ]);
@@ -215,8 +210,7 @@ export function ScriptWorkbench({
                 const nextShot = flatShots[shotIndex + 1];
                 const transition = nextShot
                   ? transitions.find(
-                      (item) =>
-                        item.fromShotId === shot.id && item.toShotId === nextShot.id,
+                      (item) => item.fromShotId === shot.id && item.toShotId === nextShot.id,
                     )
                   : undefined;
 
@@ -294,7 +288,9 @@ export function ScriptWorkbench({
                       <section className="shot-transition-card" aria-label="镜头过渡">
                         <div className="shot-transition-heading">
                           <strong>Transition</strong>
-                          <span>{shot.title} → {nextShot.title}</span>
+                          <span>
+                            {shot.title} → {nextShot.title}
+                          </span>
                         </div>
                         <div className="shot-transition-fields">
                           <label className="script-field">
@@ -311,7 +307,9 @@ export function ScriptWorkbench({
                               }
                             >
                               {Object.entries(visualTransitionLabels).map(([value, label]) => (
-                                <option key={value} value={value}>{label}</option>
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
                               ))}
                             </select>
                           </label>
@@ -357,12 +355,7 @@ export function ScriptWorkbench({
                               value={transition?.note ?? ""}
                               placeholder="例如：延续动作，让情绪自然过渡"
                               onChange={(event) =>
-                                updateTransition(
-                                  shot.id,
-                                  nextShot.id,
-                                  "note",
-                                  event.target.value,
-                                )
+                                updateTransition(shot.id, nextShot.id, "note", event.target.value)
                               }
                             />
                           </label>

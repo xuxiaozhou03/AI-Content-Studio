@@ -208,14 +208,16 @@ export function createDefaultTransitions(segments: ScriptSegment[]): ShotTransit
     const nextShot = shots[index + 1];
     if (!nextShot) return [];
 
-    return [{
-      id: `transition-${shot.id}-${nextShot.id}`,
-      fromShotId: shot.id,
-      toShotId: nextShot.id,
-      visualType: "cut" as const,
-      durationSeconds: 0,
-      audioType: "continuous" as const,
-      note: "根据前后镜头的叙事关系决定是否需要更明显的衔接。",
-    }];
+    return [
+      {
+        id: `transition-${shot.id}-${nextShot.id}`,
+        fromShotId: shot.id,
+        toShotId: nextShot.id,
+        visualType: "cut" as const,
+        durationSeconds: 0,
+        audioType: "continuous" as const,
+        note: "根据前后镜头的叙事关系决定是否需要更明显的衔接。",
+      },
+    ];
   });
 }
