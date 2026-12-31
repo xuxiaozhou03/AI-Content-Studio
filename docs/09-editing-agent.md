@@ -290,23 +290,22 @@ Quality Agent performs the independent final review; Editing Agent's self-check 
 ## 15. MVP Scope
 
 ### Included
-- Canonical TimelineDocument schema.
+- Versioned EditingPlan and Studio timeline/creative-intent contract.
+- OpenCut integration spike and adapter prototype as the preferred editing-engine path.
 - Basic multi-track sequence: video, narration, music, SFX, subtitles.
-- Clip placement, trim, scale, crop, and simple fades.
-- Script block and asset reference links.
-- Basic audio alignment and subtitle placement.
-- FFmpeg-based preview / render prototype.
-- Timeline validation and render job tracking.
-- Creator review and locked clips.
+- Agent-generated shot order, clip timing, framing, transitions, and audio arrangement.
+- Script block, ShotRequest, asset, and rights reference links.
+- Preview, creator review, locked regions, and version history through verified OpenCut capabilities or a documented fallback.
+- FFmpeg / ffprobe for supporting media processing where needed.
 - Export to a common video format and retain source project data.
 
-### Deferred
-- Full professional nonlinear editor functionality.
-- Advanced motion graphics and compositing.
-- Complex keyframe animation and speed ramps.
-- Deep OpenCut automation until APIs are verified.
+### Deferred / Progressive Capability
+- Matching every feature of a mature professional nonlinear editor.
+- Advanced motion graphics, compositing, complex keyframe animation, and speed ramps until validated.
+- Fully autonomous aesthetic judgment without creator review.
 - Universal interchange with every professional editor.
-- Fully autonomous aesthetic editing.
+
+Advanced automatic editing is the accepted product target. It should be delivered progressively: first reliable end-to-end automated edits, then stronger narrative pacing and shot-language decisions, then richer visual/audio treatments and deeper automation.
 
 ### Acceptance criteria
 - OpenCut is the preferred engine direction, and the adapter can detect/report the selected version's supported capabilities.
@@ -314,8 +313,9 @@ Quality Agent performs the independent final review; Editing Agent's self-check 
 - Every clip links to a valid source and optional script block.
 - Missing or unsupported media/effects are surfaced.
 - Creator-locked clips are preserved.
-- Preview and final render are reproducible from recorded settings.\n- The Agent can produce a complete, reviewable edit rather than only a sequence of unrelated clips.\n- OpenCut integration limitations and fallback behavior are explicit; unsupported automation is never represented as available.
-- Render jobs can be monitored and cancelled.
+- Preview and final render are reproducible from recorded settings.
+- The Agent can produce a complete, reviewable edit rather than only a sequence of unrelated clips.
+- OpenCut integration limitations and fallback behavior are explicit; unsupported automation is never represented as available.
 - Quality Agent can inspect the timeline and rendered output.
 
 ## 16. Open Questions
