@@ -75,10 +75,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
   );
   const [transitions, setTransitions] = useState<ShotTransition[]>(() => {
     if (!initialDocument?.segments) return [];
-    return reconcileTransitions(
-      initialDocument.segments,
-      initialDocument.transitions ?? [],
-    );
+    return reconcileTransitions(initialDocument.segments, initialDocument.transitions ?? []);
   });
 
   function updateBrief(nextBrief: CreativeBrief) {

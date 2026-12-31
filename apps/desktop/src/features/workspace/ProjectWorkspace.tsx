@@ -31,7 +31,12 @@ const stages: {
   { id: "brief", label: "创作简报", detail: "明确主题与立场", icon: FileVideo },
   { id: "thesis", label: "观点", detail: "命题、论点与证据", icon: Clapperboard },
   { id: "narrative", label: "叙事设计", detail: "Beat 顺序与情绪", icon: Clapperboard },
-  { id: "script", label: "镜头 / 脚本", detail: "Script · Visual · Audio · Subtitle", icon: Clapperboard },
+  {
+    id: "script",
+    label: "镜头 / 脚本",
+    detail: "Script · Visual · Audio · Subtitle",
+    icon: Clapperboard,
+  },
   { id: "preview", label: "合成预览", detail: "生成完整视频", icon: Eye },
   { id: "delivery", label: "交付", detail: "确认并导出", icon: Download },
 ];
@@ -148,10 +153,7 @@ export function ProjectWorkspace({
       )}
 
       <div className="project-production-flow">
-        <ScriptStudio
-          initialDocument={scriptDocument}
-          onDocumentChange={onScriptDocumentChange}
-        />
+        <ScriptStudio initialDocument={scriptDocument} onDocumentChange={onScriptDocumentChange} />
 
         <section
           className="project-production-stage"
@@ -167,7 +169,9 @@ export function ProjectWorkspace({
             </div>
           </div>
           <div className="production-action-panel">
-            <div className="production-action-icon"><Eye size={22} /></div>
+            <div className="production-action-icon">
+              <Eye size={22} />
+            </div>
             <div>
               <h3>检查完整视频效果</h3>
               <p>系统自动编排 Shot、Transition、画面、声音与字幕，生成可播放预览。</p>
@@ -193,7 +197,9 @@ export function ProjectWorkspace({
             </div>
           </div>
           <div className="production-action-panel">
-            <div className="production-action-icon"><Download size={22} /></div>
+            <div className="production-action-icon">
+              <Download size={22} />
+            </div>
             <div>
               <h3>确认并保存成片</h3>
               <p>最终导出由本地媒体引擎执行，保留成片版本与项目来源记录。</p>
@@ -207,7 +213,9 @@ export function ProjectWorkspace({
       </div>
 
       <div className="project-workspace-footer">
-        <span><CheckCircle2 size={13} /> 项目创作流程 · 六个阶段连续展示</span>
+        <span>
+          <CheckCircle2 size={13} /> 项目创作流程 · 六个阶段连续展示
+        </span>
         <span>点击顶部流程导航可定位阶段；修改内容始终在原位置完成。</span>
       </div>
     </section>

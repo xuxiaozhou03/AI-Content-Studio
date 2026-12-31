@@ -53,7 +53,10 @@ export function ScriptWorkbench({
         const shots = segment.shots.map((shot) =>
           shot.id === shotId ? { ...shot, [field]: value } : shot,
         );
-        const narration = shots\n          .map((shot) => shot.script)\n          .filter(Boolean)\n          .join("\n");
+        const narration = shots
+          .map((shot) => shot.script)
+          .filter(Boolean)
+          .join("\n");
         return { ...segment, shots, narration };
       }),
     );
