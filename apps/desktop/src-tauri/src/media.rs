@@ -592,7 +592,7 @@ fn extract_scene_thumbnail(
             "-frames:v",
             "1",
             "-vf",
-            "scale=320:-1",
+            "scale=320:-2",
             "-q:v",
             "8",
             "-an",
@@ -617,6 +617,14 @@ fn extract_scene_thumbnail(
         return Err("FFmpeg 返回的关键帧不是有效 JPEG 图片。".into());
     }
     Ok(output.stdout)
+}
+
+
+fn is_safe_thumbnail_file_name(file_name: &str) -> bool {
+    file_name
+        .strip_prefix("frame-")
+        .and_then(|value| value.strip_suffix(".jpg"))
+        .is_some_and(|digits| digits.len() == 2 && digits.chars().all(|value| value.is_ascii_digit()))
 }
 
 fn encode_base64(bytes: &[u8]) -> String {
@@ -775,7 +783,7 @@ pub fn media_scene_thumbnails(
         let Some(file_name) = scene.thumbnail_file.as_deref() else {
             continue;
         };
-        if file_name.contains('/') || file_name.contains('\\') {
+        if !is_safe_thumbnail_file_name(file_name) {
             return Err("关键帧文件引用无效。".into());
         }
         let path = directory.join(file_name);
