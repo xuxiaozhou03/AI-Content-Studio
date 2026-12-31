@@ -169,7 +169,11 @@ export function GlobalAiComposer({
                     </span>
                   </div>
                   <p>{task.prompt}</p>
-                  <div className="mock-suggestion-summary">{task.suggestion.summary}</div>
+                  <div
+                    className={`mock-suggestion-summary ${task.suggestion.canApply ? "" : "mock-suggestion-warning"}`}
+                  >
+                    {task.suggestion.summary}
+                  </div>
                   <div className="mock-change-list">
                     {task.suggestion.changes.map((change) => (
                       <section className="mock-change-item" key={change.id}>
@@ -187,11 +191,6 @@ export function GlobalAiComposer({
                       </section>
                     ))}
                   </div>
-                  {!task.suggestion.canApply && task.status === "suggestion" && (
-                    <p className="mock-suggestion-warning" role="status">
-                      {task.suggestion.summary}
-                    </p>
-                  )}
                   <div className="mock-suggestion-disclaimer">
                     <span>MOCK DATA</span>
                     <p>
