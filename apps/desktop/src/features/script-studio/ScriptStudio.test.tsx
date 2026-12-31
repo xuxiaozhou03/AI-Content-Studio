@@ -8,7 +8,7 @@ import {
   initialProjectDirection,
 } from "./model";
 import { ScriptStudio } from "./ScriptStudio";
-import { createMockShotComposition } from "./shot-composition";
+import { createShotCompositionPlan } from "./shot-composition";
 
 describe("continuous Script Studio", () => {
   const thesis = createThesisPlan(initialBrief);
@@ -61,7 +61,7 @@ describe("continuous Script Studio", () => {
 
 
   it("renders structured production plans while clearly marking unresolved sources", () => {
-    const composition = createMockShotComposition({
+    const composition = createShotCompositionPlan({
       shotId: initialDocument.segments[0]!.shots[0]!.id,
       script: "一段旁白",
       visualSearchIntent: "人物在桌前被消息打断",
