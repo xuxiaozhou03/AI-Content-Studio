@@ -6,85 +6,55 @@ interface ThesisWorkbenchProps {
   onContinue: () => void;
 }
 
-export function ThesisWorkbench({ plan, onChange, onContinue }: ThesisWorkbenchProps) {
-  function updateArgument(id: string, field: "claim" | "evidence" | "counterpoint", value: string) {
-    onChange({
-      ...plan,
-      arguments: plan.arguments.map((argument) =>
-        argument.id === id ? { ...argument, [field]: value } : argument,
-      ),
-    });
-  }
-
+export function ThesisWorkbench({ plan, onContinue }: ThesisWorkbenchProps) {
   return (
-    <section className="script-panel">
+    <section className="script-panel ai-native-stage thesis-stage">
       <div className="script-panel-heading">
         <div>
-          <span className="script-eyebrow">STAGE 01 / THESIS & ARGUMENT</span>
-          <h2>先把观点讲清楚，再决定怎么讲</h2>
-          <p>检查核心命题、论点、证据缺口和可能的反例。</p>
+          <span className="script-eyebrow">02 / THESIS & EVIDENCE</span>
+          <h2>观点要站得住，也要经得起追问</h2>
+          <p>先看核心命题，再横向比较每条论点的表达、证据和边界。</p>
         </div>
         <span className="script-step-index">02</span>
       </div>
-
-      <label className="script-field">
-        <span>核心命题</span>
-        <textarea
-          rows={3}
-          value={plan.mainThesis}
-          onChange={(event) => onChange({ ...plan, mainThesis: event.target.value })}
-        />
-      </label>
-
-      <div className="argument-list">
+      <div className="thesis-main-card">
+        <span className="stage-card-kicker">CORE THESIS</span>
+        <p>{plan.mainThesis || "核心命题将在与 Agent 的讨论中形成。"}</p>
+      </div>
+      <div className="argument-board">
         {plan.arguments.map((argument, index) => (
-          <article className="argument-card" key={argument.id}>
+          <article className="argument-board-card" key={argument.id}>
             <div className="argument-card-heading">
-              <span>论点 0{index + 1}</span>
+              <span>论点 {String(index + 1).padStart(2, "0")}</span>
               <strong>{argument.title}</strong>
             </div>
-            <label className="script-field">
-              <span>论点表达</span>
-              <textarea
-                rows={2}
-                value={argument.claim}
-                onChange={(event) => updateArgument(argument.id, "claim", event.target.value)}
-              />
-            </label>
-            <div className="argument-support-grid">
-              <label className="script-field">
-                <span>证据 / 资料需求</span>
-                <textarea
-                  rows={2}
-                  value={argument.evidence}
-                  onChange={(event) => updateArgument(argument.id, "evidence", event.target.value)}
-                />
-              </label>
-              <label className="script-field">
-                <span>反例 / 边界</span>
-                <textarea
-                  rows={2}
-                  value={argument.counterpoint}
-                  onChange={(event) =>
-                    updateArgument(argument.id, "counterpoint", event.target.value)
-                  }
-                />
-              </label>
+            <div className="argument-board-claim">{argument.claim}</div>
+            <div className="argument-board-detail">
+              <div>
+                <span>证据与资料</span>
+                <p>{argument.evidence}</p>
+              </div>
+              <div>
+                <span>反例与边界</span>
+                <p>{argument.counterpoint}</p>
+              </div>
             </div>
-            <span className="evidence-pending">资料核验状态：待 Research 阶段完成</span>
+            <small className="evidence-pending">证据状态 · 待研究核验</small>
           </article>
         ))}
       </div>
-
+      <div className="stage-ai-hint">
+        <span className="stage-ai-hint-mark">✳</span>
+        <div>
+          <strong>想调整某条论点？</strong>
+          <p>选中论点内容，再在底部告诉 Agent：补强证据、换一种表达，或检查反方观点。</p>
+        </div>
+        <span className="stage-ai-hint-shortcut">选中内容 + 对话 ↗</span>
+      </div>
       <div className="script-panel-footer">
-        <p>当前输出是论证结构草稿，不代表事实已核验。</p>
-        <button
-          className="script-primary-action"
-          type="button"
-          onClick={onContinue}
-          disabled={!plan.mainThesis.trim()}
-        >
-          设计叙事结构 <span>→</span>
+        <p>证据目前是待研究的占位内容，不代表已完成事实核验。</p>
+        <button className="script-primary-action" type="button" onClick={onContinue}>
+          查看叙事设计草案 <span>→</span>
         </button>
       </div>
     </section>
