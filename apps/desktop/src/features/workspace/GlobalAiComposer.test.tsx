@@ -133,6 +133,43 @@ describe("GlobalAiComposer", () => {
     });
   });
 
+  it("includes prior turns in the next request for a continuous conversation", async () => {
+    render(
+      <GlobalAiComposer
+        scopeLabel="项目创作"
+        scopeKey="project-1"
+        context={null}
+        onClearContext={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue(
+        "openai",
+      );
+    });
+
+    const input = screen.getByRole("textbox", { name: "告诉 AI 你想做什么" });
+    fireEvent.change(input, { target: { value: "先帮我设计一个 Hook" } });
+    fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("建议从一个具体场景切入。")).toBeInTheDocument();
+    });
+
+    fireEvent.change(input, { target: { value: "再给我一个更有冲突感的版本" } });
+    fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
+
+    await waitFor(() => {
+      expect(runAgent).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          context: expect.stringContaining("用户：先帮我设计一个 Hook"),
+        }),
+      );
+    });
+  });
+
   it("does not enable submission when no provider is executable", async () => {
     vi.mocked(getAgentProviders).mockResolvedValue({ providers: [] });
 
