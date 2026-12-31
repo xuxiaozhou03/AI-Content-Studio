@@ -1,18 +1,18 @@
 # Editing Agent / 剪辑智能体
 
-> Version: V0.2  
+ > Version: V0.3  
 > Status: Product and behavior design; timeline interchange format, renderer, and editor integrations require validation.  
-> Role: Turn approved script, shot selections, and audio assets into an editable, reproducible timeline and reviewable video draft.
+> Role: Turn approved script, selected footage, and audio assets into an advanced, editable, reproducible video edit, using OpenCut as the preferred editing-engine direction.
 
 ## 1. Mission
 
-Editing Agent translates creative intent into a structured timeline. It coordinates shot order, narration, music, sound effects, subtitles, transitions, framing, and pacing, then produces a preview through a replaceable media engine.
+Editing Agent translates creative intent into a high-quality edit. It coordinates shot selection, narrative structure, pacing, camera-language continuity, narration, music, sound effects, subtitles, transitions, framing, and visual treatment. The product target is advanced automatic editing—not merely assembling a playable rough cut. OpenCut is the preferred editing-engine direction, subject to capability and integration validation.
 
 It is not an autonomous editor that silently makes irreversible decisions. It creates a proposal that the creator can inspect, revise, lock, and approve.
 
 ## 2. Core Principles
 
-- Engine independence: Agent outputs a canonical internal timeline, not editor-specific commands.
+- OpenCut-first, adapter-based integration: prioritize OpenCut for the editing experience and automation where its current version supports it; preserve a canonical Studio editing intent/timeline contract so the product is not hard-locked to undocumented or unstable APIs.
 - Non-destructive editing: source assets remain unchanged.
 - Script traceability: timeline clips link to script blocks and ShotRequests.
 - Human control: creators can lock clips, timing, and transitions.
@@ -307,12 +307,12 @@ Quality Agent performs the independent final review; Editing Agent's self-check 
 - Fully autonomous aesthetic editing.
 
 ### Acceptance criteria
-- Agent output is independent of a specific editor engine.
+- OpenCut is the preferred engine direction, and the adapter can detect/report the selected version's supported capabilities.
 - Timeline positions use a documented timebase.
 - Every clip links to a valid source and optional script block.
 - Missing or unsupported media/effects are surfaced.
 - Creator-locked clips are preserved.
-- Preview and final render are reproducible from recorded settings.
+- Preview and final render are reproducible from recorded settings.\n- The Agent can produce a complete, reviewable edit rather than only a sequence of unrelated clips.\n- OpenCut integration limitations and fallback behavior are explicit; unsupported automation is never represented as available.
 - Render jobs can be monitored and cancelled.
 - Quality Agent can inspect the timeline and rendered output.
 
