@@ -1,5 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, AudioLines, ChevronUp, Paperclip, Sparkles, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  AudioLines,
+  ChevronUp,
+  Paperclip,
+  Sparkles,
+  X,
+} from "lucide-react";
+import type { AgentProviderId } from "@studio/contracts";
+import { getAgentProviders, runAgent, startRuntime } from "../../services/runtime";
 import type { AiSelectionContext } from "./model";
 
 interface GlobalAiComposerProps {
@@ -14,6 +24,10 @@ interface LocalTask {
   prompt: string;
   contextLabel: string;
   contextText: string;
+  status: "running" | "completed" | "error";
+  assistantMessage?: string;
+  errorMessage?: string;
+  provider?: string;
 }
 
 export function GlobalAiComposer({
@@ -25,31 +39,125 @@ export function GlobalAiComposer({
   const [prompt, setPrompt] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [tasksByScope, setTasksByScope] = useState<Record<string, LocalTask[]>>({});
+  const [providers, setProviders] = useState<
+    { id: AgentProviderId; name: string; executable: boolean; model: string }[]
+  >([]);
+  const [selectedProvider, setSelectedProvider] = useState<AgentProviderId | "">("");
+  const [runtimeMessage, setRuntimeMessage] = useState("正在连接本地 Agent Runtime…");
   const tasks = tasksByScope[scopeKey] ?? [];
+
+  useEffect(() => {
+    let active = true;
+
+    async function connectRuntime() {
+      try {
+        const started = await startRuntime();
+        if (!started.success) {
+          throw new Error(started.status.message);
+        }
+        const result = await getAgentProviders();
+        if (!active) return;
+        const available = result.providers.filter((provider) => provider.executable);
+        setProviders(available);
+        setSelectedProvider((current) => {
+          if (current && available.some((provider) => provider.id === current)) {
+            return current;
+          }
+          return available[0]?.id ?? "";
+        });
+        setRuntimeMessage(
+          available.length > 0
+            ? "本地 Agent Runtime 已连接"
+            : "Runtime 已连接 · 请配置 Anthropic 或 OpenAI API Key",
+        );
+      } catch (error) {
+        if (!active) return;
+        setRuntimeMessage(
+          error instanceof Error ? error.message : "无法连接本地 Agent Runtime。",
+        );
+      }
+    }
+
+    void connectRuntime();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setPrompt("");
   }, [scopeKey]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = prompt.trim();
-    if (!value) return;
+    if (!value || !selectedProvider) return;
+
+    const taskId = Date.now();
+    const contextText = [
+      context?.projectTitle ? `项目：${context.projectTitle}` : scopeLabel,
+      context?.projectId ? `项目 ID：${context.projectId}` : "",
+      context?.creatorId ? `创作者 ID：${context.creatorId}` : "",
+      context?.stage ? `创作阶段：${context.stage}` : "",
+      context?.label ? `选中对象：${context.label}` : "",
+      context?.text ? `对象内容：\\n${context.text}` : "",
+    ]
+      .filter(Boolean)
+      .join("\\n");
+
+    const task: LocalTask = {
+      id: taskId,
+      prompt: value,
+      contextLabel: context?.label ?? scopeLabel,
+      contextText,
+      status: "running",
+      provider: selectedProvider,
+    };
 
     setTasksByScope((current) => ({
       ...current,
-      [scopeKey]: [
-        {
-          id: Date.now(),
-          prompt: value,
-          contextLabel: context?.label ?? scopeLabel,
-          contextText: context?.text ?? "",
-        },
-        ...(current[scopeKey] ?? []),
-      ],
+      [scopeKey]: [task, ...(current[scopeKey] ?? [])],
     }));
     setPrompt("");
     setExpanded(true);
+
+    try {
+      const response = await runAgent({
+        provider: selectedProvider,
+        prompt: value,
+        context: contextText,
+      });
+      if ("error" in response) {
+        throw new Error(response.error.message);
+      }
+      setTasksByScope((current) => ({
+        ...current,
+        [scopeKey]: (current[scopeKey] ?? []).map((item) =>
+          item.id === taskId
+            ? {
+                ...item,
+                status: "completed",
+                assistantMessage: response.assistantMessage,
+                provider: response.provider,
+              }
+            : item,
+        ),
+      }));
+    } catch (error) {
+      setTasksByScope((current) => ({
+        ...current,
+        [scopeKey]: (current[scopeKey] ?? []).map((item) =>
+          item.id === taskId
+            ? {
+                ...item,
+                status: "error",
+                errorMessage:
+                  error instanceof Error ? error.message : "Agent 请求失败，请稍后重试。",
+              }
+            : item,
+        ),
+      }));
+    }
   }
 
   return (
@@ -62,7 +170,7 @@ export function GlobalAiComposer({
           <div className="ai-console-expanded-heading">
             <div>
               <span className="studio-eyebrow">AI WORKSPACE</span>
-              <h2>对话记录</h2>
+              <h2>创作对话</h2>
             </div>
             <button
               className="ai-console-icon-button"
@@ -77,7 +185,7 @@ export function GlobalAiComposer({
             <div className="ai-console-empty">
               <Sparkles size={20} />
               <strong>把目标交给 AI，继续你的创作。</strong>
-              <span>复杂任务将在这里呈现计划、过程、产物和待确认事项。</span>
+              <span>Agent 会结合项目与选中内容给出建议；应用修改仍需后续审核确认。</span>
             </div>
           ) : (
             <div className="ai-task-list" aria-live="polite">
@@ -87,15 +195,34 @@ export function GlobalAiComposer({
                     <span>
                       <Sparkles size={14} /> 创作请求 · {task.contextLabel}
                     </span>
-                    <span className="ai-prototype-status">未接入 Agent</span>
+                    <span className={`ai-prototype-status ai-task-status-${task.status}`}>
+                      {task.status === "running"
+                        ? "正在思考"
+                        : task.status === "completed"
+                          ? "已生成建议 · 未应用"
+                          : "执行失败"}
+                    </span>
                   </div>
                   <p>{task.prompt}</p>
                   {task.contextText && (
-                    <div className="ai-task-context">引用内容：{task.contextText}</div>
+                    <div className="ai-task-context">项目上下文：{task.contextText}</div>
                   )}
-                  <div className="ai-task-notice">
-                    当前仍是交互原型：消息已记录，但尚未连接真实 Agent，不会自动整理简报或修改创作内容。
-                  </div>
+                  {task.status === "running" && (
+                    <div className="ai-task-notice">正在调用本地 Runtime 中已配置的 Provider…</div>
+                  )}
+                  {task.assistantMessage && (
+                    <div className="ai-task-response">{task.assistantMessage}</div>
+                  )}
+                  {task.errorMessage && (
+                    <div className="ai-task-error" role="alert">
+                      {task.errorMessage}
+                    </div>
+                  )}
+                  {task.status === "completed" && (
+                    <div className="ai-task-notice">
+                      当前返回的是创作建议，尚未写入项目。确认应用与版本记录将在后续闭环中接入。
+                    </div>
+                  )}
                 </article>
               ))}
             </div>
@@ -114,14 +241,33 @@ export function GlobalAiComposer({
               {context ? `针对：${context.label}` : scopeLabel}
             </span>
           </div>
-          <button
-            className="ai-console-icon-button"
-            type="button"
-            aria-label={expanded ? "收起 AI 工作空间" : "展开 AI 工作空间"}
-            onClick={() => setExpanded((current) => !current)}
-          >
-            {expanded ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
-          </button>
+          <div className="ai-composer-controls">
+            {providers.length > 0 ? (
+              <select
+                aria-label="选择 AI Provider"
+                value={selectedProvider}
+                onChange={(event) =>
+                  setSelectedProvider(event.target.value as AgentProviderId)
+                }
+              >
+                {providers.map((provider) => (
+                  <option key={provider.id} value={provider.id}>
+                    {provider.name} · {provider.model}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="ai-provider-unavailable">未配置 Provider</span>
+            )}
+            <button
+              className="ai-console-icon-button"
+              type="button"
+              aria-label={expanded ? "收起 AI 工作空间" : "展开 AI 工作空间"}
+              onClick={() => setExpanded((current) => !current)}
+            >
+              {expanded ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+            </button>
+          </div>
         </div>
 
         {context && (
@@ -153,7 +299,7 @@ export function GlobalAiComposer({
           <button
             className="ai-composer-submit"
             type="submit"
-            disabled={!prompt.trim()}
+            disabled={!prompt.trim() || !selectedProvider}
             aria-label="提交给 AI"
           >
             <ArrowUp size={17} />
@@ -161,7 +307,7 @@ export function GlobalAiComposer({
         </div>
         <div className="ai-composer-footer">
           <span>
-            <AudioLines size={12} /> 项目上下文持续关联 · 选中内容后可进行局部讨论
+            <AudioLines size={12} /> {runtimeMessage} · 选中内容后可进行局部讨论
           </span>
           <span>Enter 发送 · Shift + Enter 换行</span>
         </div>
