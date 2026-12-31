@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::{
+    fs::{self, File},
+    io::Write,
     net::{SocketAddr, TcpListener, TcpStream},
+    path::PathBuf,
     process::{Child, Command, Stdio},
     sync::Mutex,
     thread,
@@ -405,6 +408,89 @@ fn runtime_agent_run(
     runtime_request(port, &token, "POST", "/v1/agent/run", Some(payload))
 }
 
+const WORKSPACE_FILE: &str = "workspace.json";
+const MAX_WORKSPACE_BYTES: u64 = 25 * 1024 * 1024;
+
+fn workspace_file_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("无法定位本地项目数据目录：{error}"))?;
+    fs::create_dir_all(&directory).map_err(|error| format!("无法创建本地项目数据目录：{error}"))?;
+    Ok(directory.join(WORKSPACE_FILE))
+}
+
+#[tauri::command]
+fn workspace_load(app: tauri::AppHandle) -> Result<Option<serde_json::Value>, String> {
+    let path = workspace_file_path(&app)?;
+    if !path.exists() {
+        return Ok(None);
+    }
+
+    let metadata =
+        fs::metadata(&path).map_err(|error| format!("无法读取本地项目数据文件信息：{error}"))?;
+    if metadata.len() > MAX_WORKSPACE_BYTES {
+        return Err("本地项目数据超过 25 MB 安全限制，原始文件未被修改。".into());
+    }
+
+    let content = fs::read(&path).map_err(|error| format!("读取本地项目数据失败：{error}"))?;
+    let value: serde_json::Value = serde_json::from_slice(&content)
+        .map_err(|error| format!("本地项目数据损坏或格式无效：{error}"))?;
+    validate_workspace(&value)?;
+    Ok(Some(value))
+}
+
+fn validate_workspace(value: &serde_json::Value) -> Result<(), String> {
+    let valid = value.is_object()
+        && value
+            .get("schemaVersion")
+            .and_then(serde_json::Value::as_u64)
+            == Some(1)
+        && value
+            .get("projects")
+            .is_some_and(serde_json::Value::is_array)
+        && value
+            .get("scriptDocuments")
+            .is_some_and(serde_json::Value::is_object)
+        && value
+            .get("versionHistory")
+            .is_some_and(serde_json::Value::is_object);
+    if valid {
+        Ok(())
+    } else {
+        Err("本地项目数据版本不兼容或结构无效，原始文件未被修改。".into())
+    }
+}
+
+#[tauri::command]
+fn workspace_save(app: tauri::AppHandle, data: serde_json::Value) -> Result<(), String> {
+    validate_workspace(&data)?;
+    let content =
+        serde_json::to_vec(&data).map_err(|error| format!("无法序列化本地项目数据：{error}"))?;
+    if content.len() as u64 > MAX_WORKSPACE_BYTES {
+        return Err("本地项目数据超过 25 MB 安全限制，未写入文件。".into());
+    }
+
+    let path = workspace_file_path(&app)?;
+    let temporary = path.with_extension(format!("{}.tmp", Uuid::new_v4()));
+    let write_result = (|| -> Result<(), String> {
+        let mut file = File::create(&temporary)
+            .map_err(|error| format!("无法创建本地项目临时文件：{error}"))?;
+        file.write_all(&content)
+            .map_err(|error| format!("写入本地项目临时文件失败：{error}"))?;
+        file.sync_all()
+            .map_err(|error| format!("同步本地项目临时文件失败：{error}"))?;
+        fs::rename(&temporary, &path)
+            .map_err(|error| format!("替换本地项目数据文件失败：{error}"))?;
+        Ok(())
+    })();
+
+    if write_result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    write_result
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(RuntimeProcess::default())
@@ -413,7 +499,9 @@ pub fn run() {
             runtime_start,
             runtime_stop,
             runtime_agent_providers,
-            runtime_agent_run
+            runtime_agent_run,
+            workspace_load,
+            workspace_save
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")

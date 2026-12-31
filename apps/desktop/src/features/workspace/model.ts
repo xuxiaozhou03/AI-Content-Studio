@@ -1,3 +1,5 @@
+import type { ScriptDocument } from "../script-studio/model";
+
 export type WorkspaceStage = "brief" | "thesis" | "narrative" | "script" | "preview" | "delivery";
 
 export interface ProjectSummary {
@@ -29,6 +31,21 @@ export interface AiSelectionContext {
   projectTitle?: string;
   creatorId?: string;
   stage?: WorkspaceStage;
+}
+
+export interface ProjectVersion {
+  id: string;
+  projectId: string;
+  createdAt: string;
+  label: string;
+  document: ScriptDocument | null;
+}
+
+export interface WorkspaceSnapshot {
+  schemaVersion: 1;
+  projects: ProjectSummary[];
+  scriptDocuments: Record<string, ScriptDocument | null>;
+  versionHistory: Record<string, ProjectVersion[]>;
 }
 
 export const initialCreators: CreatorSummary[] = [

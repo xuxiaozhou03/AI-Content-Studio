@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { initialProjects } from "../features/workspace/model";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "./App";
 
 describe("continuous project production workspace", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
   it("opens directly into a simple project list without global product navigation", () => {
     render(<App />);
 
@@ -81,6 +85,48 @@ describe("continuous project production workspace", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "撤销本次应用" }));
     expect(screen.getAllByText("等待 Agent 讨论后形成结果").length).toBeGreaterThan(0);
+  });
+
+  it("shows and persists project versions after an approved Mock Agent change", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
+    fireEvent.click(screen.getByRole("button", { name: /观点/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "告诉 AI 你想做什么" }), {
+      target: { value: "完善观点结构" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
+    fireEvent.click(screen.getByRole("button", { name: "确认应用修改" }));
+
+    await waitFor(() => {
+      const stored = window.localStorage.getItem("ai-content-studio.workspace.v1");
+      expect(stored).not.toBeNull();
+      const persisted = JSON.parse(stored ?? "{}") as {
+        versionHistory: Record<string, unknown[]>;
+      };
+      expect(persisted.versionHistory["project-focus"]).toHaveLength(1);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "版本历史 · 1" }));
+    expect(screen.getByText(/应用建议 · Mock Agent/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "恢复此版本" }));
+    expect(screen.getByText("项目版本")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "版本历史 · 2" })).toBeInTheDocument();
+  });
+
+  it("restores the project list from the local browser workspace snapshot", () => {
+    const snapshot = {
+      schemaVersion: 1 as const,
+      projects: initialProjects.map((project, index) =>
+        index === 0 ? { ...project, title: "从本地恢复的项目" } : project,
+      ),
+      scriptDocuments: {},
+      versionHistory: {},
+    };
+    window.localStorage.setItem("ai-content-studio.workspace.v1", JSON.stringify(snapshot));
+
+    render(<App />);
+
+    expect(screen.getByRole("button", { name: /从本地恢复的项目/ })).toBeInTheDocument();
   });
 
   it("returns to the project list without losing the project draft", () => {
