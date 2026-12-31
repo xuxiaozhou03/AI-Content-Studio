@@ -3,12 +3,13 @@ import { ArrowLeft, FileText, ShieldCheck, Sparkles } from "lucide-react";
 import type {
   CreativeBrief,
   NarrativeBeat,
+  ProjectDirection,
   ScriptDocument,
   ScriptSegment,
   ScriptStage,
   ThesisPlan,
 } from "./model";
-import { createNarrativePlan, createScriptSegments, createThesisPlan, initialBrief } from "./model";
+import { createNarrativePlan, createScriptSegments, createThesisPlan, initialBrief, initialProjectDirection } from "./model";
 import { BriefEditor } from "./components/BriefEditor";
 import { NarrativeWorkbench } from "./components/NarrativeWorkbench";
 import { ScriptWorkbench } from "./components/ScriptWorkbench";
@@ -23,6 +24,9 @@ interface ScriptStudioProps {
 
 export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: ScriptStudioProps) {
   const [brief, setBrief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
+  const [direction, setDirection] = useState<ProjectDirection>(
+    () => initialDocument?.direction ?? initialProjectDirection,
+  );
   const [stage, setStage] = useState<ScriptStage>(() => (initialDocument ? "script" : "brief"));
   const [thesis, setThesis] = useState<ThesisPlan | null>(null);
   const [beats, setBeats] = useState<NarrativeBeat[] | null>(null);
@@ -37,6 +41,13 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
     setSegments(null);
     onDocumentChange?.(null);
     setStage("brief");
+  }
+
+  function updateDirection(nextDirection: ProjectDirection) {
+    setDirection(nextDirection);
+    if (segments) {
+      onDocumentChange?.({ brief, direction: nextDirection, segments });
+    }
   }
 
   function generateThesis() {
@@ -60,7 +71,7 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
     if (!beats) return;
     const nextSegments = createScriptSegments(beats, brief);
     setSegments(nextSegments);
-    onDocumentChange?.({ brief, segments: nextSegments });
+    onDocumentChange?.({ brief, direction, segments: nextSegments });
     setStage("script");
   }
 
@@ -79,7 +90,7 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
 
   function updateSegments(nextSegments: ScriptSegment[]) {
     setSegments(nextSegments);
-    onDocumentChange?.({ brief, segments: nextSegments });
+    onDocumentChange?.({ brief, direction, segments: nextSegments });
   }
 
   function selectStage(nextStage: ScriptStage) {
@@ -154,6 +165,8 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
       {stage === "script" && segments && (
         <ScriptWorkbench
           segments={segments}
+          direction={direction}
+          onDirectionChange={updateDirection}
           onChange={updateSegments}
           onBack={() => setStage("narrative")}
         />
