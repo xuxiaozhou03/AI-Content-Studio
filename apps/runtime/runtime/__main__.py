@@ -66,14 +66,18 @@ class RuntimeHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": {"code": "invalid_length", "message": "请求长度无效。"}})
             return
         if content_length <= 0 or content_length > MAX_REQUEST_BYTES:
-            self._send_json(413, {"error": {"code": "request_too_large", "message": "请求内容为空或过大。"}})
+            self._send_json(
+                413, {"error": {"code": "request_too_large", "message": "请求内容为空或过大。"}}
+            )
             return
 
         try:
             payload = json.loads(self.rfile.read(content_length).decode("utf-8"))
             result = run_agent(payload)
         except (UnicodeDecodeError, json.JSONDecodeError):
-            self._send_json(400, {"error": {"code": "invalid_json", "message": "请求不是有效 JSON。"}})
+            self._send_json(
+                400, {"error": {"code": "invalid_json", "message": "请求不是有效 JSON。"}}
+            )
             return
         except AgentError as error:
             self._send_json(
@@ -84,7 +88,12 @@ class RuntimeHandler(BaseHTTPRequestHandler):
         except Exception:
             self._send_json(
                 500,
-                {"error": {"code": "runtime_error", "message": "本地 Agent Runtime 发生内部错误。"}},
+                {
+                    "error": {
+                        "code": "runtime_error",
+                        "message": "本地 Agent Runtime 发生内部错误。",
+                    }
+                },
             )
             return
 
