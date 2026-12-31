@@ -100,7 +100,6 @@ describe("local media library service", () => {
     });
   });
 
-
   it("detects scene boundaries for one registered project video", async () => {
     isTauri.mockReturnValue(true);
     const asset = {
