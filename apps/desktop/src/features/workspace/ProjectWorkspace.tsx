@@ -11,9 +11,11 @@ import {
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
 import {
+  detectProjectMediaScenes,
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
+  isMediaSceneAnalysisAvailable,
   listProjectMedia,
   probeProjectMedia,
   type MediaAssetSummary,
@@ -101,11 +103,13 @@ export function ProjectWorkspace({
   const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
   const [mediaAssets, setMediaAssets] = useState<MediaAssetSummary[]>([]);
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
+  const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const mediaImportAvailable = isMediaImportAvailable();
   const mediaProbeAvailable = isMediaProbeAvailable();
+  const mediaSceneAnalysisAvailable = isMediaSceneAnalysisAvailable();
 
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
@@ -157,6 +161,28 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "解析媒体信息失败。");
     } finally {
       setMediaProbingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  async function analyzeScenes(mediaId: string) {
+    setMediaError(null);
+    setMediaMessage(null);
+    setSceneAnalyzingIds((current) =>
+      current.includes(mediaId) ? current : [...current, mediaId],
+    );
+
+    try {
+      const updatedAsset = await detectProjectMediaScenes(project.id, mediaId);
+      setMediaAssets((current) =>
+        current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
+      );
+      setMediaMessage(
+        `镜头变化检测完成：${updatedAsset.sceneAnalysis?.sceneChanges.length ?? 0} 处。`,
+      );
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "镜头变化检测失败。");
+    } finally {
+      setSceneAnalyzingIds((current) => current.filter((id) => id !== mediaId));
     }
   }
 
@@ -362,6 +388,22 @@ export function ProjectWorkspace({
                     <small>
                       {asset.probe ? describeMediaProbe(asset.probe) : "媒体信息尚未解析"}
                     </small>
+                    {asset.sceneAnalysis && (
+                      <div className="project-media-scene-analysis">
+                        <strong>镜头变化 · {asset.sceneAnalysis.sceneChanges.length} 处</strong>
+                        {asset.sceneAnalysis.sceneChanges.length === 0 ? (
+                          <span>未检测到明显画面切换</span>
+                        ) : (
+                          <div className="project-media-scene-times">
+                            {asset.sceneAnalysis.sceneChanges.map((scene, index) => (
+                              <span key={`${asset.id}-scene-${index}`}>
+                                {formatMediaDuration(scene.timestampMs)}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="project-media-asset-meta">
                     <span className={asset.availability === "available" ? "available" : "missing"}>
@@ -386,6 +428,25 @@ export function ProjectWorkspace({
                           ? "重新解析"
                           : "解析信息"}
                     </button>
+                    {asset.kind === "video" && (
+                      <button
+                        className="project-media-probe-button"
+                        type="button"
+                        disabled={
+                          !mediaSceneAnalysisAvailable ||
+                          asset.availability !== "available" ||
+                          !asset.probe?.hasVideo ||
+                          sceneAnalyzingIds.includes(asset.id)
+                        }
+                        onClick={() => analyzeScenes(asset.id)}
+                      >
+                        {sceneAnalyzingIds.includes(asset.id)
+                          ? "检测中…"
+                          : asset.sceneAnalysis
+                            ? "重新检测"
+                            : "检测镜头变化"}
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}

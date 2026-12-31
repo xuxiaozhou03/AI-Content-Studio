@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  detectProjectMediaScenes,
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
+  isMediaSceneAnalysisAvailable,
   listProjectMedia,
   probeProjectMedia,
 } from "./mediaLibrary";
@@ -31,8 +33,12 @@ describe("local media library service", () => {
       "本地素材导入当前仅支持 macOS 桌面应用",
     );
     expect(isMediaProbeAvailable()).toBe(false);
+    expect(isMediaSceneAnalysisAvailable()).toBe(false);
     await expect(probeProjectMedia("project-1", "media-1")).rejects.toThrow(
       "本地媒体信息解析仅在桌面应用中可用",
+    );
+    await expect(detectProjectMediaScenes("project-1", "media-1")).rejects.toThrow(
+      "本地镜头变化分析仅在桌面应用中可用",
     );
     expect(invoke).not.toHaveBeenCalled();
   });
@@ -91,6 +97,47 @@ describe("local media library service", () => {
     expect(invoke).toHaveBeenCalledWith("media_probe", {
       projectId: "project-1",
       mediaId: "media-3",
+    });
+  });
+
+  it("detects scene boundaries for one registered project video", async () => {
+    isTauri.mockReturnValue(true);
+    const asset = {
+      id: "media-4",
+      projectId: "project-1",
+      name: "interview.mov",
+      kind: "video" as const,
+      extension: "mov",
+      sizeBytes: 4_096,
+      importedAtMs: 1_800_000_000_000,
+      availability: "available" as const,
+      probe: {
+        durationMs: 12_500,
+        width: 1920,
+        height: 1080,
+        frameRate: 29.97,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        sampleRate: 48_000,
+        channels: 2,
+        hasVideo: true,
+        hasAudio: true,
+        formatName: "mov",
+        probedAtMs: 1_800_000_000_500,
+      },
+      sceneAnalysis: {
+        threshold: 0.35,
+        sceneChanges: [{ timestampMs: 2_400 }, { timestampMs: 8_100 }],
+        analyzedAtMs: 1_800_000_001_000,
+      },
+    };
+    invoke.mockResolvedValueOnce(asset);
+
+    expect(isMediaSceneAnalysisAvailable()).toBe(true);
+    await expect(detectProjectMediaScenes("project-1", "media-4")).resolves.toEqual(asset);
+    expect(invoke).toHaveBeenCalledWith("media_detect_scenes", {
+      projectId: "project-1",
+      mediaId: "media-4",
     });
   });
 

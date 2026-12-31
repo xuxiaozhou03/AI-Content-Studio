@@ -18,6 +18,16 @@ export interface MediaProbeSummary {
   probedAtMs: number;
 }
 
+export interface MediaSceneChange {
+  timestampMs: number;
+}
+
+export interface MediaSceneAnalysisSummary {
+  threshold: number;
+  sceneChanges: MediaSceneChange[];
+  analyzedAtMs: number;
+}
+
 export interface MediaAssetSummary {
   id: string;
   projectId: string;
@@ -28,6 +38,7 @@ export interface MediaAssetSummary {
   importedAtMs: number;
   availability: MediaAvailability;
   probe?: MediaProbeSummary | null;
+  sceneAnalysis?: MediaSceneAnalysisSummary | null;
 }
 
 export interface MediaImportResult {
@@ -58,6 +69,20 @@ export async function probeProjectMedia(
     throw new Error("本地媒体信息解析仅在桌面应用中可用。");
   }
   return invoke<MediaAssetSummary>("media_probe", { projectId, mediaId });
+}
+
+export function isMediaSceneAnalysisAvailable(): boolean {
+  return isTauri();
+}
+
+export async function detectProjectMediaScenes(
+  projectId: string,
+  mediaId: string,
+): Promise<MediaAssetSummary> {
+  if (!isMediaSceneAnalysisAvailable()) {
+    throw new Error("本地镜头变化分析仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("media_detect_scenes", { projectId, mediaId });
 }
 
 export async function importProjectMedia(projectId: string): Promise<MediaImportResult> {

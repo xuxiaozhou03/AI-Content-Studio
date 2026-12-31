@@ -4802,3 +4802,39 @@ body {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+.project-media-scene-analysis {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.project-media-scene-analysis strong {
+  color: #c7b5e8;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.project-media-scene-analysis > span {
+  color: #898391;
+  font-size: 9px;
+}
+
+.project-media-scene-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.project-media-scene-times span {
+  padding: 3px 6px;
+  border: 1px solid #484052;
+  border-radius: 5px;
+  color: #c5b7d8;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-media-asset-meta {
+  flex-wrap: wrap;
+}
