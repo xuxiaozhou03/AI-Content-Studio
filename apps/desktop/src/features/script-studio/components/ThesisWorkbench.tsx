@@ -2,13 +2,10 @@ import type { ThesisPlan } from "../model";
 
 interface ThesisWorkbenchProps {
   plan: ThesisPlan;
-  onChange: (plan: ThesisPlan) => void;
   onSelect: (label: string, text: string) => void;
 }
 
-export function ThesisWorkbench({ plan, onChange, onSelect }: ThesisWorkbenchProps) {
-  void onChange;
-
+export function ThesisWorkbench({ plan, onSelect }: ThesisWorkbenchProps) {
   return (
     <section className="script-panel">
       <div className="script-panel-heading">
