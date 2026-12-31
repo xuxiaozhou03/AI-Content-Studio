@@ -4,7 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 import type { ScriptDocument } from "../script-studio/model";
 import { GlobalAiComposer } from "./GlobalAiComposer";
 
-describe("GlobalAiComposer mock review flow", () => {
+const context = {
+  label: "观点阶段",
+  text: "请完善核心命题与论点",
+  projectId: "project-1",
+  projectTitle: "为什么越忙，越难专注？",
+  creatorId: "creator-a",
+  stage: "thesis" as const,
+};
+
 function ControlledComposer({
   onDocumentChange,
 }: {
@@ -28,15 +36,7 @@ function ControlledComposer({
   );
 }
 
-  const context = {
-    label: "观点阶段",
-    text: "请完善核心命题与论点",
-    projectId: "project-1",
-    projectTitle: "为什么越忙，越难专注？",
-    creatorId: "creator-a",
-    stage: "thesis" as const,
-  };
-
+describe("GlobalAiComposer mock review flow", () => {
   it("creates a structured mock suggestion without calling an external provider", () => {
     const onDocumentChange = vi.fn();
     render(
