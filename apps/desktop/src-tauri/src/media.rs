@@ -447,7 +447,10 @@ fn parse_scene_changes(log: &str) -> Vec<MediaSceneChange> {
     timestamps.dedup();
     timestamps
         .into_iter()
-        .map(|timestamp_ms| MediaSceneChange {\n            timestamp_ms,\n            thumbnail_file: None,\n        })
+        .map(|timestamp_ms| MediaSceneChange {
+            timestamp_ms,
+            thumbnail_file: None,
+        })
         .collect()
 }
 
