@@ -14,12 +14,12 @@ function createScriptDocument() {
     topic: "为什么越忙越难专注",
     viewpoint: "问题不只是任务太多，而是注意力被持续切碎。",
   };
-  const beats = createNarrativePlan(brief, {
-    mainThesis: brief.viewpoint,
-    arguments: [],
-  });
+  const thesis = { mainThesis: brief.viewpoint, arguments: [] };
+  const beats = createNarrativePlan(brief, thesis);
   return {
     brief,
+    thesis,
+    beats,
     direction: initialProjectDirection,
     segments: createScriptSegments(beats, brief),
   };
