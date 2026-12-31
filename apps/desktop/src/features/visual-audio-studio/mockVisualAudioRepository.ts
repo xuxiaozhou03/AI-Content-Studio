@@ -159,9 +159,7 @@ export function createMockVisualAudioRepository(
         if (
           snapshot.scenes.some(
             (scene) =>
-              !scene.visualTreatment.trim() ||
-              !scene.audioCue.trim() ||
-              !scene.timingNote.trim(),
+              !scene.visualTreatment.trim() || !scene.audioCue.trim() || !scene.timingNote.trim(),
           )
         ) {
           throw new Error("请补齐每个场景的画面处理、声音提示和节奏说明。");

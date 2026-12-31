@@ -8,13 +8,7 @@ interface DirectionFieldProps {
   onChange: (value: string) => void;
 }
 
-export function DirectionField({
-  id,
-  label,
-  value,
-  rows = 3,
-  onChange,
-}: DirectionFieldProps) {
+export function DirectionField({ id, label, value, rows = 3, onChange }: DirectionFieldProps) {
   function handleChange(event: ChangeEvent<HTMLTextAreaElement>) {
     onChange(event.target.value);
   }

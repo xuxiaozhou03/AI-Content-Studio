@@ -49,20 +49,18 @@ export function SceneMappingEditor({
                 }
                 onClick={() => onSelect(scene.id)}
               >
-                <span className="direction-scene-number">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
+                <span className="direction-scene-number">{String(index + 1).padStart(2, "0")}</span>
                 <span className="direction-scene-copy">
                   <strong>{scene.sourceSegmentTitle}</strong>
-                  <small>{scene.durationSeconds} 秒 · {scene.sourceSegmentId}</small>
+                  <small>
+                    {scene.durationSeconds} 秒 · {scene.sourceSegmentId}
+                  </small>
                 </span>
               </button>
             ))}
           </div>
         ) : (
-          <p className="direction-helper">
-            尚无脚本段落。请先在「脚本与分镜」完成脚本生成。
-          </p>
+          <p className="direction-helper">尚无脚本段落。请先在「脚本与分镜」完成脚本生成。</p>
         )}
       </section>
 

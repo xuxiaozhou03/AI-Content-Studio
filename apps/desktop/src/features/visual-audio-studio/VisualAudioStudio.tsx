@@ -106,11 +106,7 @@ export function VisualAudioStudio({ scriptDocument, repository }: VisualAudioStu
 
   const currentLayer = layers.find((item) => item.id === layer);
   const approvalLabel =
-    layer === "visual"
-      ? "确认视觉方向"
-      : layer === "audio"
-        ? "确认声音方向"
-        : "确认场景视听映射";
+    layer === "visual" ? "确认视觉方向" : layer === "audio" ? "确认声音方向" : "确认场景视听映射";
 
   return (
     <div className="visual-audio-studio">
@@ -129,9 +125,7 @@ export function VisualAudioStudio({ scriptDocument, repository }: VisualAudioStu
         <Clapperboard size={17} />
         <div>
           <strong>从叙事任务反推视听选择</strong>
-          <p>
-            每个镜头处理和声音提示都要说明它帮助观众理解什么、建立什么情绪，以及需要核验什么。
-          </p>
+          <p>每个镜头处理和声音提示都要说明它帮助观众理解什么、建立什么情绪，以及需要核验什么。</p>
         </div>
       </section>
 
@@ -222,7 +216,11 @@ export function VisualAudioStudio({ scriptDocument, repository }: VisualAudioStu
             <ShieldCheck size={15} /> {approvalLabel}
           </button>
         </div>
-        {error && <p className="direction-error" role="alert">{error}</p>}
+        {error && (
+          <p className="direction-error" role="alert">
+            {error}
+          </p>
+        )}
       </section>
 
       <DirectionHistory history={snapshot.history} />

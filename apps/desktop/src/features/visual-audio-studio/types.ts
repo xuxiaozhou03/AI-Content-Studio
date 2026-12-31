@@ -73,12 +73,9 @@ export function createSceneDirection(segment: ScriptSegment): SceneDirection {
     narration: segment.narration,
     durationSeconds: segment.durationSeconds,
     shotRequest: segment.shotRequest,
-    visualTreatment:
-      "围绕镜头需求规划画面：" + segment.shotRequest + " 待选择并核验真实素材。",
-    audioCue:
-      "旁白：" + segment.narration + " 音乐与环境声需服务本段表达，当前尚未绑定音频资产。",
+    visualTreatment: "围绕镜头需求规划画面：" + segment.shotRequest + " 待选择并核验真实素材。",
+    audioCue: "旁白：" + segment.narration + " 音乐与环境声需服务本段表达，当前尚未绑定音频资产。",
     timingNote:
-      "脚本预估时长 " + segment.durationSeconds +
-      " 秒；需根据实际素材和旁白录制重新校准。",
+      "脚本预估时长 " + segment.durationSeconds + " 秒；需根据实际素材和旁白录制重新校准。",
   };
 }
