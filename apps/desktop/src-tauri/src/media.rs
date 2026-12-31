@@ -81,6 +81,13 @@ pub struct MediaAssetSummary {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaSceneThumbnailSummary {
+    timestamp_ms: u64,
+    data_url: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaImportResult {
     assets: Vec<MediaAssetSummary>,
     imported_count: usize,
@@ -88,7 +95,7 @@ pub struct MediaImportResult {
     cancelled: bool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct MediaLibrarySnapshot {
     schema_version: u64,
@@ -440,7 +447,7 @@ fn parse_scene_changes(log: &str) -> Vec<MediaSceneChange> {
     timestamps.dedup();
     timestamps
         .into_iter()
-        .map(|timestamp_ms| MediaSceneChange { timestamp_ms })
+        .map(|timestamp_ms| MediaSceneChange {\n            timestamp_ms,\n            thumbnail_file: None,\n        })
         .collect()
 }
 
