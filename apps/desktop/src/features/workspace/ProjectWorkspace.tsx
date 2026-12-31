@@ -167,9 +167,7 @@ export function ProjectWorkspace({
   async function analyzeScenes(mediaId: string) {
     setMediaError(null);
     setMediaMessage(null);
-    setSceneAnalyzingIds((current) =>
-      current.includes(mediaId) ? current : [...current, mediaId],
-    );
+    setSceneAnalyzingIds((current) => (current.includes(mediaId) ? current : [...current, mediaId]));
 
     try {
       const updatedAsset = await detectProjectMediaScenes(project.id, mediaId);
