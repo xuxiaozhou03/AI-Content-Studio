@@ -4185,3 +4185,69 @@ body {
     margin-left: 0;
   }
 }
+
+
+/* Read-only review surfaces keep creation in the conversation, not in field forms. */
+.continuous-script-studio .thesis-main-card,
+.continuous-script-studio .thesis-review-block {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--studio-border, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
+  background: var(--studio-surface, rgba(255, 255, 255, 0.025));
+}
+
+.continuous-script-studio .thesis-main-card > span,
+.continuous-script-studio .thesis-review-block > span,
+.continuous-script-studio .beat-review-label {
+  color: var(--studio-muted, #9696a3);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.continuous-script-studio .thesis-main-card > p,
+.continuous-script-studio .thesis-review-block > p {
+  margin: 9px 0 0;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.continuous-script-studio .thesis-main-card {
+  margin-bottom: 18px;
+}
+
+.continuous-script-studio .thesis-main-card > p {
+  max-width: 1100px;
+  font-size: 18px;
+}
+
+.continuous-script-studio .beat-review-card .beat-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.continuous-script-studio .beat-review-card h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.continuous-script-studio .beat-review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  color: var(--studio-muted, #9696a3);
+  font-size: 12px;
+}
+
+.continuous-script-studio .project-stage-pending-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.continuous-script-studio .brief-stage-discuss {
+  margin: 0 0 8px;
+}
