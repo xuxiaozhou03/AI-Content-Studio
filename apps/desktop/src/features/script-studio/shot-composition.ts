@@ -231,8 +231,7 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     }
     if (
       clip.source.kind === "media" &&
-      (clip.source.sourceStartMs < 0 ||
-        clip.source.sourceEndMs <= clip.source.sourceStartMs)
+      (clip.source.sourceStartMs < 0 || clip.source.sourceEndMs <= clip.source.sourceStartMs)
     ) {
       issues.push("画面素材源时间范围无效");
     }
