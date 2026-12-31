@@ -4014,3 +4014,121 @@ body {
     justify-self: start;
   }
 }
+
+
+/* Conversation-first brief: the canvas presents a reviewed result, never an input form. */
+.continuous-script-studio .brief-conversation-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.continuous-script-studio .brief-review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+  gap: 22px;
+  align-items: stretch;
+}
+
+.continuous-script-studio .brief-review-primary {
+  min-width: 0;
+  padding: clamp(24px, 3vw, 42px);
+  border: 1px solid var(--studio-border, rgba(255, 255, 255, 0.1));
+  border-radius: 18px;
+  background: var(--studio-surface, rgba(255, 255, 255, 0.035));
+}
+
+.continuous-script-studio .brief-review-kicker,
+.continuous-script-studio .brief-review-item > span,
+.continuous-script-studio .brief-review-viewpoint > span {
+  display: block;
+  color: var(--studio-muted, #9696a3);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.continuous-script-studio .brief-review-primary h3 {
+  margin: 14px 0 10px;
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.2;
+}
+
+.continuous-script-studio .brief-review-primary > p {
+  max-width: 760px;
+  color: var(--studio-muted, #9696a3);
+  line-height: 1.75;
+}
+
+.continuous-script-studio .brief-review-viewpoint {
+  margin-top: 34px;
+  padding-top: 22px;
+  border-top: 1px solid var(--studio-border, rgba(255, 255, 255, 0.1));
+}
+
+.continuous-script-studio .brief-review-viewpoint strong {
+  display: block;
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.7;
+}
+
+.continuous-script-studio .brief-review-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.continuous-script-studio .brief-review-item {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--studio-border, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
+  background: var(--studio-surface, rgba(255, 255, 255, 0.025));
+}
+
+.continuous-script-studio .brief-review-item strong {
+  display: block;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.continuous-script-studio .brief-conversation-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 22px;
+  border: 1px dashed var(--studio-border, rgba(255, 255, 255, 0.16));
+  border-radius: 14px;
+}
+
+.continuous-script-studio .brief-conversation-indicator {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--studio-accent, #9b8cff);
+  box-shadow: 0 0 0 5px rgba(155, 140, 255, 0.12);
+}
+
+.continuous-script-studio .brief-conversation-hint strong {
+  font-size: 14px;
+}
+
+.continuous-script-studio .brief-conversation-hint p {
+  margin: 6px 0 0;
+  color: var(--studio-muted, #9696a3);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+@media (max-width: 760px) {
+  .continuous-script-studio .brief-review-layout,
+  .continuous-script-studio .brief-review-details {
+    grid-template-columns: 1fr;
+  }
+}
