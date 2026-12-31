@@ -173,18 +173,26 @@ export function App() {
             ? "创作者目录选区"
             : "创作总览选区";
 
-    setSelectionContext({
+    const nextContext: AiSelectionContext = {
       label,
       text: selectedText.slice(0, 600),
-      projectId: view === "project" ? activeProject?.id : undefined,
-      projectTitle: view === "project" ? activeProject?.title : undefined,
-      creatorId: view === "creator-detail" ? activeCreator?.id : undefined,
-      stage: view === "project" ? stage : undefined,
-    });
+    };
+
+    if (view === "project" && activeProject) {
+      nextContext.projectId = activeProject.id;
+      nextContext.projectTitle = activeProject.title;
+      nextContext.stage = stage;
+    }
+
+    if (view === "creator-detail" && activeCreator) {
+      nextContext.creatorId = activeCreator.id;
+    }
+
+    setSelectionContext(nextContext);
   }
 
   let scopeLabel = "全局创作空间";
-  let scopeKey = view;
+  let scopeKey: string = view;
   if (view === "project" && activeProject) {
     scopeLabel = aiScopeLabel;
     scopeKey = `project:${activeProject.id}`;
