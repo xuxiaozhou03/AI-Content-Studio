@@ -408,7 +408,6 @@ fn runtime_agent_run(
     runtime_request(port, &token, "POST", "/v1/agent/run", Some(payload))
 }
 
-
 const WORKSPACE_FILE: &str = "workspace.json";
 const MAX_WORKSPACE_BYTES: u64 = 25 * 1024 * 1024;
 
@@ -417,8 +416,7 @@ fn workspace_file_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .path()
         .app_data_dir()
         .map_err(|error| format!("无法定位本地项目数据目录：{error}"))?;
-    fs::create_dir_all(&directory)
-        .map_err(|error| format!("无法创建本地项目数据目录：{error}"))?;
+    fs::create_dir_all(&directory).map_err(|error| format!("无法创建本地项目数据目录：{error}"))?;
     Ok(directory.join(WORKSPACE_FILE))
 }
 
@@ -429,8 +427,8 @@ fn workspace_load(app: tauri::AppHandle) -> Result<Option<serde_json::Value>, St
         return Ok(None);
     }
 
-    let metadata = fs::metadata(&path)
-        .map_err(|error| format!("无法读取本地项目数据文件信息：{error}"))?;
+    let metadata =
+        fs::metadata(&path).map_err(|error| format!("无法读取本地项目数据文件信息：{error}"))?;
     if metadata.len() > MAX_WORKSPACE_BYTES {
         return Err("本地项目数据超过 25 MB 安全限制，原始文件未被修改。".into());
     }
@@ -444,8 +442,13 @@ fn workspace_load(app: tauri::AppHandle) -> Result<Option<serde_json::Value>, St
 
 fn validate_workspace(value: &serde_json::Value) -> Result<(), String> {
     let valid = value.is_object()
-        && value.get("schemaVersion").and_then(serde_json::Value::as_u64) == Some(1)
-        && value.get("projects").is_some_and(serde_json::Value::is_array)
+        && value
+            .get("schemaVersion")
+            .and_then(serde_json::Value::as_u64)
+            == Some(1)
+        && value
+            .get("projects")
+            .is_some_and(serde_json::Value::is_array)
         && value
             .get("scriptDocuments")
             .is_some_and(serde_json::Value::is_object)
@@ -462,8 +465,8 @@ fn validate_workspace(value: &serde_json::Value) -> Result<(), String> {
 #[tauri::command]
 fn workspace_save(app: tauri::AppHandle, data: serde_json::Value) -> Result<(), String> {
     validate_workspace(&data)?;
-    let content = serde_json::to_vec(&data)
-        .map_err(|error| format!("无法序列化本地项目数据：{error}"))?;
+    let content =
+        serde_json::to_vec(&data).map_err(|error| format!("无法序列化本地项目数据：{error}"))?;
     if content.len() as u64 > MAX_WORKSPACE_BYTES {
         return Err("本地项目数据超过 25 MB 安全限制，未写入文件。".into());
     }
