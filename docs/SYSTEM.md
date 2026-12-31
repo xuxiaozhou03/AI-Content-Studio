@@ -49,7 +49,6 @@ flowchart TD
 
 ## 3. Local Runtime
 
-
 Local Runtime 是桌面应用在用户本机启动和管理的本地执行层，不是远程服务器或云端业务后端。项目数据、SQLite（如采用）、任务队列、Agent 调度、素材处理、缓存和 FFmpeg 渲染默认在本机执行。Client 与 Local Runtime 通过本机 IPC 或仅监听回环地址的本地 API 通信；云端模型 API 和在线素材站点只是可选外部 Provider/数据来源，不承载 Studio 的核心项目状态。Runtime 生命周期由桌面应用管理；需要长任务在应用窗口关闭后继续时，应提供明确的后台运行/托盘选项。
 
 - **Project Manager**：项目配置、工作目录、产物和状态。
@@ -100,6 +99,7 @@ Creator Identity Engine 是 Studio 的核心长期智能资产。它从两类来
 ### 多模态分析与学习资源
 
 通过可替换的 Local Model Runtime 能力接口组合传统算法和模型，不绑定单一供应商：
+
 - 视频/镜头：场景切分、关键帧、镜头时长、景别/构图/运动/光线/色彩/画面质量特征。
 - 视觉语义：图文 Embedding、视觉描述、素材类型和叙事用途候选。
 - 语音/音频：ASR、说话人/语音特征、语速/停顿/能量/响度、音乐节奏/情绪/频谱、音源分离和音画对齐。
@@ -111,6 +111,7 @@ Creator Identity Engine 是 Studio 的核心长期智能资产。它从两类来
 ### Agent 使用方式
 
 Creator Identity 为 Topic、Research、Script、Asset、Audio、Editing 和 Quality 提供按任务检索的上下文：
+
 - Topic/Research：辅助选择符合创作者思考方式的切入角度和论证深度。
 - Script：分离观点、叙事和语言风格，按三阶段生成与审核。
 - Asset：结合 Beat 的叙事目的检索素材并排序镜头，不把视觉精彩度等同于适配度。
@@ -134,6 +135,7 @@ Claude Code、Codex 等按各自正式支持的 CLI/SDK 接口接入。ChatGPT �
 ### Agent 路由配置
 
 每个 Agent 可独立设置：
+
 - Auto：按能力、可用性和策略选择。
 - Pinned：固定使用指定 Provider。
 - Primary / Fallback：主工具失败后按策略切换。
@@ -144,15 +146,15 @@ Claude Code、Codex 等按各自正式支持的 CLI/SDK 接口接入。ChatGPT �
 
 所有 Agent 使用统一任务协议、上下文接口、工具权限和产物版本管理。
 
-| Agent | 职责 | 结构化产物 |
-|---|---|---|
-| Topic | 选题、受众价值、差异化观点 | TopicBrief |
-| Research | 搜集资料、核验事实、证据和来源 | ResearchPack |
-| Script | 论证、叙事、旁白、情绪和镜头规划 | ScriptDocument |
-| Asset | 素材理解、镜头检索和匹配 | ShotCatalog / AssetMatchSet |
-| Audio | 配音、对齐、音乐/音效和混音 | AudioPlan |
-| Editing | 镜头顺序、时长、加工和节奏 | EditingPlan / Composition |
-| Quality | 内容、画面、声音、技术和权利检查 | QualityReport |
+| Agent    | 职责                             | 结构化产物                  |
+| -------- | -------------------------------- | --------------------------- |
+| Topic    | 选题、受众价值、差异化观点       | TopicBrief                  |
+| Research | 搜集资料、核验事实、证据和来源   | ResearchPack                |
+| Script   | 论证、叙事、旁白、情绪和镜头规划 | ScriptDocument              |
+| Asset    | 素材理解、镜头检索和匹配         | ShotCatalog / AssetMatchSet |
+| Audio    | 配音、对齐、音乐/音效和混音      | AudioPlan                   |
+| Editing  | 镜头顺序、时长、加工和节奏       | EditingPlan / Composition   |
+| Quality  | 内容、画面、声音、技术和权利检查 | QualityReport               |
 
 Agent 可以由同一个 Provider 执行，也可以按任务路由给不同 Provider。Agent 不直接管理自己的数据库或任意执行宿主命令。
 
@@ -161,6 +163,7 @@ Agent 可以由同一个 Provider 执行，也可以按任务路由给不同 Pro
 Captae 是本地素材基础设施的首选研究与复用对象。目标是复用成熟模块，而不是把 Captae 整个产品当作 Studio 的创作流程。
 
 优先拆解：
+
 1. 素材下载/导入、来源记录、资产管理和去重。
 2. 媒体探测、代理文件、音轨与字幕/转录。
 3. 场景切分、关键帧抽取和镜头时间码。
@@ -168,6 +171,7 @@ Captae 是本地素材基础设施的首选研究与复用对象。目标是复�
 5. 后台索引任务、Agent/MCP 检索接口和本地持久化。
 
 Studio 侧补充：
+
 - 统一 Asset / Shot 数据契约和项目关联。
 - 按需多模态理解，记录模型版本、置信度和证据。
 - 结合 Script Beat / ShotRequest 判断叙事功能、情绪、构图、动作、可用区间和匹配理由。
@@ -189,6 +193,7 @@ Asset 表示原始媒体文件及来源、技术元数据和许可。Shot 表示
 ### Composition
 
 Studio 自己定义有版本的中间表示，至少包括：
+
 - Sequence：画幅、分辨率、帧率、timebase、采样率和色彩空间。
 - Tracks：画面、旁白、音乐、音效、环境声、字幕和图形。
 - Clip：资产/镜头 ID、源入出点、时间线位置、速度、变换、音量和效果。
@@ -259,7 +264,6 @@ Local Model Runtime 是 Local Runtime 内的统一模型执行模块，不是另
 
 每个阶段均同步交付客户端交互、Local Runtime 本地执行能力和可重复验证，不先做完整空壳 UI。
 
-
 ## 14. 任务执行、验证与恢复契约
 
 ### 任务定义
@@ -282,18 +286,17 @@ Local Model Runtime 是 Local Runtime 内的统一模型执行模块，不是另
 
 任务只有在交付物可复现、验证已执行且通过、验收标准全部满足、失败/边界处理符合要求、相关接口文档同步、剩余风险已披露后才能标记成功。更详细的阶段任务和验收门槛见 [MVP 路线图](../roadmap/MVP.md)。
 
-
 ## 15. 桌面客户端工程基线：Tauri 2 + React + TypeScript
 
 ### 分层职责
 
-| 层 | 技术/形态 | 职责 | 不负责 |
-|---|---|---|---|
-| Desktop Shell | Tauri 2 / Rust | 窗口、生命周期、托盘、系统文件对话框、受控 IPC 和桌面权限 | Agent、业务规则、媒体编排 |
-| Frontend | React + TypeScript + Vite | 页面、组件、交互、审核、状态呈现 | 模型推理、媒体处理、长期任务执行 |
-| Local Runtime | 本地独立进程，初期可用 Python | 项目/领域服务、工作流、Agent Runtime、任务队列、数据库、Provider/模型适配 | 桌面 UI |
-| Media Engine | FFmpeg 及受控 Worker | 转码、裁剪、滤镜、混音、渲染 | 自主创作决策 |
-| Contracts | 版本化 API/事件 Schema | 前后端请求响应、任务事件、错误和领域 DTO | 业务状态的第二份事实来源 |
+| 层            | 技术/形态                     | 职责                                                                      | 不负责                           |
+| ------------- | ----------------------------- | ------------------------------------------------------------------------- | -------------------------------- |
+| Desktop Shell | Tauri 2 / Rust                | 窗口、生命周期、托盘、系统文件对话框、受控 IPC 和桌面权限                 | Agent、业务规则、媒体编排        |
+| Frontend      | React + TypeScript + Vite     | 页面、组件、交互、审核、状态呈现                                          | 模型推理、媒体处理、长期任务执行 |
+| Local Runtime | 本地独立进程，初期可用 Python | 项目/领域服务、工作流、Agent Runtime、任务队列、数据库、Provider/模型适配 | 桌面 UI                          |
+| Media Engine  | FFmpeg 及受控 Worker          | 转码、裁剪、滤镜、混音、渲染                                              | 自主创作决策                     |
+| Contracts     | 版本化 API/事件 Schema        | 前后端请求响应、任务事件、错误和领域 DTO                                  | 业务状态的第二份事实来源         |
 
 ### 通信和安全
 

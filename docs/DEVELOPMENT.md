@@ -13,6 +13,7 @@
 macOS、Xcode Command Line Tools、Rust stable、Node.js 22、pnpm 10.12.1、Python 3.11+。Tauri 系统依赖参见 https://v2.tauri.app/start/prerequisites/
 
 记录本机环境：
+
 ```sh
 sw_vers
 uname -m
@@ -22,6 +23,7 @@ node --version
 pnpm --version
 python3 --version
 ```
+
 M4 机器预期 uname -m 为 arm64。CI macOS runner 结果不能代替用户 M4 设备上的最终验收。
 
 ## 安装与启动
@@ -30,6 +32,7 @@ M4 机器预期 uname -m 为 arm64。CI macOS runner 结果不能代替用户 M4
 pnpm install
 pnpm dev
 ```
+
 前端浏览器调试使用 pnpm dev:web。Python Runtime 使用标准库。桌面端会自动生成会话 token 并注入子进程；手动调试时需显式提供 token：
 
 ```sh

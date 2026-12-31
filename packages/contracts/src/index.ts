@@ -1,9 +1,32 @@
 export const CONTRACT_VERSION = "1.0.0" as const;
-export interface RuntimeHealth { status:"ok"; service:"ai-content-studio-runtime"; version:string; contractVersion:typeof CONTRACT_VERSION; platform:string; architecture:string; processId:number; }
-export interface RuntimeStatus { state:"stopped"|"starting"|"running"|"error"|"unavailable"; message:string; health?:RuntimeHealth; }
-export interface RuntimeCommandResult { success:boolean; status:RuntimeStatus; }
-export function isRuntimeHealth(value:unknown):value is RuntimeHealth {
- if(typeof value!=="object"||value===null)return false;
- const v=value as Record<string,unknown>;
- return v.status==="ok"&&v.service==="ai-content-studio-runtime"&&typeof v.version==="string"&&v.contractVersion===CONTRACT_VERSION&&typeof v.platform==="string"&&typeof v.architecture==="string"&&typeof v.processId==="number";
+export interface RuntimeHealth {
+  status: "ok";
+  service: "ai-content-studio-runtime";
+  version: string;
+  contractVersion: typeof CONTRACT_VERSION;
+  platform: string;
+  architecture: string;
+  processId: number;
+}
+export interface RuntimeStatus {
+  state: "stopped" | "starting" | "running" | "error" | "unavailable";
+  message: string;
+  health?: RuntimeHealth;
+}
+export interface RuntimeCommandResult {
+  success: boolean;
+  status: RuntimeStatus;
+}
+export function isRuntimeHealth(value: unknown): value is RuntimeHealth {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    v.status === "ok" &&
+    v.service === "ai-content-studio-runtime" &&
+    typeof v.version === "string" &&
+    v.contractVersion === CONTRACT_VERSION &&
+    typeof v.platform === "string" &&
+    typeof v.architecture === "string" &&
+    typeof v.processId === "number"
+  );
 }

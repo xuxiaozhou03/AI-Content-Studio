@@ -1,1 +1,33 @@
-{"$schema":"https://schema.tauri.app/config/2","productName":"AI Content Studio","version":"0.1.0","identifier":"com.aicontentstudio.desktop","build":{"beforeDevCommand":"pnpm dev:web","devUrl":"http://127.0.0.1:1420","beforeBuildCommand":"pnpm build","frontendDist":"../dist"},"app":{"windows":[{"title":"AI Content Studio","width":1440,"height":960,"minWidth":1024,"minHeight":720,"backgroundColor":"#101114"}],"security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost http://127.0.0.1:8765; img-src 'self' asset: http://asset.localhost data:; style-src 'self' 'unsafe-inline'; font-src 'self'"}},"bundle":{"active":true,"targets":["dmg","app"],"category":"Productivity","shortDescription":"Local-first AI video creation studio"}}
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AI Content Studio",
+  "version": "0.1.0",
+  "identifier": "com.aicontentstudio.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm dev:web",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "AI Content Studio",
+        "width": 1440,
+        "height": 960,
+        "minWidth": 1024,
+        "minHeight": 720,
+        "backgroundColor": "#101114"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost http://127.0.0.1:8765; img-src 'self' asset: http://asset.localhost data:; style-src 'self' 'unsafe-inline'; font-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["dmg", "app"],
+    "category": "Productivity",
+    "shortDescription": "Local-first AI video creation studio"
+  }
+}
