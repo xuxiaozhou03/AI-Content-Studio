@@ -16,6 +16,7 @@ interface ScriptWorkbenchProps {
   onChange: (segments: ScriptSegment[]) => void;
   onTransitionsChange: (transitions: ShotTransition[]) => void;
   onBack: () => void;
+  onSelect: (label: string, text: string) => void;
 }
 
 const visualTransitionLabels: Record<VisualTransitionType, string> = {
@@ -40,6 +41,7 @@ export function ScriptWorkbench({
   onChange,
   onTransitionsChange,
   onBack,
+  onSelect,
 }: ScriptWorkbenchProps) {
   function updateShot(
     segmentId: string,
@@ -136,7 +138,7 @@ export function ScriptWorkbench({
           <div>
             <span className="script-eyebrow">PROJECT-WIDE DIRECTION</span>
             <h3>全片统一创作约束</h3>
-            <p>全局视觉、叙事、声音和制作规范会共同约束每个 Shot 与 Shot 间的衔接。</p>
+            <p>全局视觉、叙事、声音和制作规范会共同约束每个 Shot。选中镜头后，可在底部对话中讨论画面、脚本与声音。</p>
           </div>
         </div>
         <div className="segment-shot-grid project-direction-grid">
@@ -224,6 +226,7 @@ export function ScriptWorkbench({
                         <div>
                           <span>SHOT {String(shotIndex + 1).padStart(2, "0")}</span>
                           <strong>{shot.title}</strong>
+                          <button className="ai-discuss-selection" type="button" onClick={() => onSelect(`${shot.title} · ${segment.title}`, `Script：${shot.script}\nVisual：${shot.visual}\nAudio：${shot.audio}\nSubtitle：${shot.subtitle}`)}>与 Agent 讨论此 Shot</button>
                         </div>
                         {segment.shots.length > 1 && (
                           <button
