@@ -1,8 +1,0 @@
-node_modules
-**/node_modules
-**/dist
-**/target
-**/coverage
-pnpm-lock.yaml
-**/Cargo.lock
-apps/desktop/src-tauri/icons/**
