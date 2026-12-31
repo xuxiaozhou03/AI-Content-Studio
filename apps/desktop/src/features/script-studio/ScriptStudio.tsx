@@ -92,30 +92,6 @@ export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionCha
     }
   }
 
-  function generateNarrative() {
-    if (!thesis) return;
-    setBeats(createNarrativePlan(brief, thesis));
-    setSegments(null);
-    setTransitions([]);
-    onDocumentChange?.(null);
-  }
-
-  function generateScript() {
-    if (!thesis || !beats) return;
-    const nextSegments = createScriptSegments(beats, brief);
-    const nextTransitions = createDefaultTransitions(nextSegments);
-    setSegments(nextSegments);
-    setTransitions(nextTransitions);
-    onDocumentChange?.({
-      brief,
-      thesis,
-      beats,
-      direction,
-      segments: nextSegments,
-      transitions: nextTransitions,
-    });
-  }
-
   function updateThesis(nextThesis: ThesisPlan) {
     setThesis(nextThesis);
     setBeats(null);
@@ -173,7 +149,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionCha
 
       <section className="project-production-stage" id="project-stage-thesis">
         {thesis ? (
-          <ThesisWorkbench plan={thesis} onChange={updateThesis} onContinue={generateNarrative} onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "thesis" })} />
+          <ThesisWorkbench plan={thesis} onChange={updateThesis} onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "thesis" })} />
         ) : (
           <PendingStage
             number="02"
@@ -188,7 +164,6 @@ export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionCha
           <NarrativeWorkbench
             beats={beats}
             onChange={updateBeats}
-            onContinue={generateScript}
             onBack={() => scrollToStage("project-stage-thesis")}
             onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "narrative" })}
           />
