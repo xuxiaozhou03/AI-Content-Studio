@@ -334,19 +334,19 @@ fn runtime_request(
 
     write!(
         stream,
-        "{method} {path} HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nAuthorization: Bearer {token}\\r\\nConnection: close\\r\\n"
+        "{method} {path} HTTP/1.0\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {token}\r\nConnection: close\r\n"
     )
     .map_err(|error| format!("无法写入 Runtime 请求：{error}"))?;
     if has_payload {
         write!(
             stream,
-            "Content-Type: application/json\\r\\nContent-Length: {}\\r\\n",
+            "Content-Type: application/json\r\nContent-Length: {}\r\n",
             body.len()
         )
         .map_err(|error| format!("无法写入 Runtime 请求头：{error}"))?;
     }
     stream
-        .write_all(b"\\r\\n")
+        .write_all(b"\r\n")
         .and_then(|_| stream.write_all(&body))
         .map_err(|error| format!("无法发送 Runtime 请求：{error}"))?;
 
@@ -357,7 +357,7 @@ fn runtime_request(
     let response = String::from_utf8(response)
         .map_err(|error| format!("Runtime 响应不是有效 UTF-8：{error}"))?;
     let response_body = response
-        .split_once("\\r\\n\\r\\n")
+        .split_once("\r\n\r\n")
         .map(|(_, body)| body)
         .ok_or_else(|| "Runtime 响应缺少 HTTP 正文。".to_string())?;
     serde_json::from_str(response_body)
@@ -405,7 +405,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             runtime_status,
             runtime_start,
-            runtime_stop
+            runtime_stop,
+            runtime_agent_providers,
+            runtime_agent_run
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")
