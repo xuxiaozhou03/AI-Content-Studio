@@ -128,7 +128,9 @@ export function ProjectWorkspace({
       if (result.cancelled) {
         setMediaMessage("已取消导入。");
       } else {
-        setMediaMessage(`导入完成：新增 ${result.importedCount} 项，跳过 ${result.skippedCount} 项。`);
+        setMediaMessage(
+          `导入完成：新增 ${result.importedCount} 项，跳过 ${result.skippedCount} 项。`,
+        );
       }
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "导入项目素材失败。");
@@ -300,7 +302,9 @@ export function ProjectWorkspace({
                   ? "导入视频、音频或图片后，这些素材可以被 Shot 的 Visual 与 Audio 引用。"
                   : "请在 macOS 桌面应用中导入本地视频、音频或图片。"}
               </span>
-              <small>导入只登记原始文件引用，不复制或移动源文件；原文件被移动后会标记为缺失。</small>
+              <small>
+                导入只登记原始文件引用，不复制或移动源文件；原文件被移动后会标记为缺失。
+              </small>
             </div>
           ) : (
             <ul className="project-media-asset-list">
@@ -326,7 +330,7 @@ export function ProjectWorkspace({
             </ul>
           )}
           <p className="project-media-library-note">
-            当前完成本地素材登记与引用；时长、分辨率、关键帧、ASR 和语义索引将在后续 Media Intelligence 阶段接入。
+            当前完成本地素材登记与引用；时长、分辨率、关键帧、ASR 和语义索引将在后续 Media\n            Intelligence 阶段接入。
           </p>
         </section>
       )}
