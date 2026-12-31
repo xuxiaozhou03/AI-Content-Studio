@@ -1,61 +1,172 @@
 # MVP 开发路线图
 
-> 状态：初步建议，尚未排期。
+> Version: V0.2  
+> Status: Proposed sequence; target platform, first creator segment, and release scope still require product acceptance.  
+> Guiding principle: validate one complete, observable, recoverable creator workflow before expanding Agent autonomy.
 
-## MVP 目标
+## 1. MVP Goal
 
-验证一个创作者能否在桌面端，从一个选题出发，借助 AI 完成资料整理、脚本、素材匹配和可预览的视频初稿，并能在关键节点进行人工控制。
+Validate whether a creator can start from a topic idea, use AI to research and draft a script, find relevant local assets, generate an editable video draft, and review it before export.
 
-## 不建议首版做什么
+The MVP is not intended to replace a professional nonlinear editor or autonomously publish content. It should prove that project context, structured artifacts, asset references, and creator decisions can flow through one desktop workflow.
 
-- 不做全自动无人审核发布。
-- 不同时支持所有视频垂类和所有平台。
-- 不先造完整专业级非线性编辑器。
-- 不在未经验证前深度绑定 OpenCut 或某个模型供应商。
-- 不把所有研究型 Agent 一次性做成复杂自主系统。
+## 2. Scope Guardrails
 
-## 阶段建议
+Do not make the first release depend on:
+- Fully autonomous multi-Agent conversations.
+- A professional-grade nonlinear editor.
+- Deep integration with an unverified OpenCut automation API.
+- Direct reuse of Captae internals before license and integration review.
+- Every TTS model, every video platform, or every media format.
+- Automatic copyright clearance or legal certification.
+- Automated publishing without creator confirmation.
 
-### Phase 0：产品与技术验证
-- 明确首发用户、内容类型和目标操作系统
-- 完成项目数据模型和创作流程原型
-- 验证 Tauri/Rust、媒体处理和模型调用链路
-- 核查关键开源项目许可证与集成边界
+Prefer one target creator segment, one primary operating system if necessary, a small set of media formats, one text-model provider adapter, and one reliable rendering path.
 
-### Phase 1：桌面工作台与项目
-- 项目创建、保存和恢复
-- 三栏布局：流程导航、工作区、Agent 助手
-- 本地素材导入和基础资产管理
-- 任务状态、日志和人工确认
+## 3. Phase 0: Product and Technical Validation
 
-### Phase 2：研究与脚本闭环
-- Topic Agent：用户输入想法，输出选题角度
-- Research Agent：来源可追溯的资料包
-- Script Agent：结构化脚本和镜头需求
-- 版本比较与段落级编辑
+### Product validation
+- Select the first creator segment and representative video format.
+- Confirm the minimum useful workflow and expected output.
+- Test the three-column desktop workspace with clickable prototypes.
+- Define what counts as a useful first-draft video and what can be delegated to an external editor.
 
-### Phase 3：素材与音频
-- 视频元数据、缩略图、转录和搜索
-- 基础语义画面检索/镜头标签
-- 旁白生成或导入、字幕对齐
-- 素材与脚本段落关联
+### Technical validation
+- Validate desktop shell, local file permissions, and packaging.
+- Prove background task persistence, cancellation, restart recovery, and error reporting.
+- Test one model call through Model Gateway.
+- Test one media indexing path and one FFmpeg preview render.
+- Define initial Project, Asset, Task, AgentRun, and Artifact persistence.
+- Review third-party code and model licenses before adoption.
 
-### Phase 4：剪辑初稿与审核
-- 统一时间线/EDL 格式
-- 自动生成基础剪辑初稿
-- FFmpeg 预览/渲染
-- Quality Agent 检查并定位问题
-- 导出到外部剪辑器继续精修
+**Exit criteria:** a thin end-to-end prototype can create a project, persist a task, call a model, process a local media file, and render a short preview without losing state.
 
-## MVP 成功指标（待设数值）
+## 4. Phase 1: Desktop Workspace and Agent Runtime Foundation
 
-- 从想法到可审阅脚本的完成率和耗时
-- 研究主张的来源覆盖率与错误率
-- 素材检索命中率和人工挑选时间
-- 初稿中可保留镜头/片段比例
-- Agent 建议被接受、修改和驳回的比例
-- 创作者完成一条视频所需总时间
+### Desktop and project
+- Project create / open / rename / archive.
+- Three-column workspace: flow navigation, work area, Agent assistant.
+- Local project database and file-reference conventions.
+- Basic asset import and metadata probing.
+- Task center with progress, logs, failure states, and recovery prompts.
 
-## 发布前门槛
+### Runtime and safety
+- Agent Contract and versioned Artifact envelope.
+- WorkflowRun, AgentRun, ToolCall, ApprovalRequest, and Task persistence.
+- Model Gateway with one text model adapter.
+- Tool Registry with typed input/output schemas.
+- Context Builder for project brief and selected artifact references.
+- Permission checks, risk levels, approval, cancellation, retry, and execution limits.
+- Event-driven UI updates and idempotent task start commands.
 
-隐私与文件安全、任务可恢复、数据备份、模型/工具许可证、素材授权提示和导出稳定性。
+**Exit criteria:** a single Agent can run through the Runtime, call an authorized tool, save a structured artifact, survive application restart, and show an inspectable run history.
+
+## 5. Phase 2: Topic, Research, and Script Workflow
+
+- Topic Agent accepts a creator idea and returns several distinct angles with explainable evaluation.
+- Research Agent returns a source catalog, claim ledger, evidence references, disputes, and unknowns.
+- Script Agent generates an argument map, beat sheet, block-based narration, and ShotRequests.
+- TopicBrief, ResearchPack, and ScriptDocument use versioned schemas.
+- Creator can edit, approve, reject, lock, compare versions, and rerun individual steps.
+- Upstream changes mark dependent artifacts as needing review.
+
+**Exit criteria:** a creator can move from idea to an approved, source-traceable script and visual plan without copying chat history between Agents.
+
+## 6. Phase 3: Asset Indexing and Matching
+
+- Local video / audio / image import with stable asset IDs.
+- Technical metadata, thumbnails, proxies, and preview generation.
+- ASR / subtitle extraction for the first target language.
+- Transcript full-text search with timecodes.
+- Keyframe sampling and one replaceable visual embedding pipeline.
+- Basic shot segmentation and searchable shot records.
+- ShotRequest-to-asset matching with preview, time range, reason, and rights status.
+- Manual tagging, correction, and match approval.
+
+**Exit criteria:** a creator can find and approve useful, correctly timed local footage for a meaningful portion of script ShotRequests.
+
+## 7. Phase 4: Audio and Timeline Draft
+
+### Audio
+- Creator recording import and/or one selected TTS provider.
+- Block-level audio generation or import.
+- Basic pronunciation controls and alignment.
+- Music / SFX cue references and basic stem handling.
+- Voice and media rights metadata.
+
+### Editing
+- Canonical TimelineDocument with documented timebase.
+- Basic video, narration, music, SFX, and subtitle tracks.
+- Clip trim / placement, crop / scale, and simple fades.
+- FFmpeg-based preview and export prototype.
+- Section-level preview and render task tracking.
+- Exportable media and retained project/timeline data.
+
+**Exit criteria:** approved script, shots, and audio can produce a playable, editable first-draft video. Unsupported features and missing assets are visible rather than silently omitted.
+
+## 8. Phase 5: Quality Review and Delivery
+
+- Pre-render checks for missing references, invalid timeline, and rights warnings.
+- Post-render checks for decode, duration, resolution, frame rate, black frames, silence, clipping, and synchronization where feasible.
+- Claim-to-source traceability checks.
+- Basic shot-to-script and subtitle review.
+- Structured QualityReport with severity, confidence, location, and recommended action.
+- Creator can accept, reject, or mark findings intentional.
+- Recheck affected regions after changes.
+- Final export confirmation remains with the creator.
+
+**Exit criteria:** a creator can inspect a complete draft, understand its factual / technical / rights warnings, fix or explicitly override findings, and export a deliverable.
+
+## 9. Cross-Phase Non-Functional Requirements
+
+These requirements apply throughout MVP development:
+- Non-destructive handling of original media.
+- Versioned schemas and artifacts.
+- Traceability from output to input, model, tool, and human edits.
+- Background tasks do not block the UI.
+- Task states persist across application restart.
+- Explicit file and cloud-data permissions.
+- API keys and sensitive data are not written to ordinary logs.
+- Tool calls have timeouts, limits, and auditable outcomes.
+- High-impact actions require approval.
+- Backup, restore, and database migration are tested.
+- License and usage-rights uncertainty remains visible.
+
+## 10. MVP Success Metrics
+
+Set numeric targets only after baseline testing. Measure:
+- Idea-to-approved-script completion rate and elapsed time.
+- Research claim traceability and factual correction rate.
+- Asset search success / acceptance rate and manual selection time.
+- Share of ShotRequests with usable candidate footage.
+- Percentage of first-draft timeline segments retained by the creator.
+- Time from approved script to playable preview.
+- Agent result acceptance, edit, and rejection rates.
+- Total creator time to complete a video.
+- Repeat usage across subsequent projects.
+
+Do not use views alone as a measure of topic or Agent quality; distribution, packaging, and platform conditions also affect performance.
+
+## 11. Release Gates
+
+Before external release:
+- Privacy and local file security review.
+- Task persistence, cancellation, and recovery tests.
+- Backup / restore and migration tests.
+- Model, code, and model-weight license review.
+- Voice authorization and media-rights workflow.
+- Export stability and media compatibility.
+- Clear limitations for automated factual, aesthetic, and rights checks.
+
+## 12. Decisions Required Before Implementation Commitment
+
+- First target operating system.
+- First creator segment and video format.
+- Local-only versus optional cloud model policy.
+- First supported media formats and languages.
+- Whether MVP requires a playable render or may initially hand off to an external editor.
+- Initial TTS strategy: creator recording, generic TTS, or authorized creator voice.
+- Which Captae capabilities, if any, can be reused.
+- Which external editor interchange path is realistic.
+
+Keep these decisions explicit. Do not treat candidate technologies or research prototypes as selected dependencies until validated.
