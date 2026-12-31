@@ -9,106 +9,101 @@ import {
 } from "./model";
 import { ScriptStudio } from "./ScriptStudio";
 
-function requireFirst<T>(items: readonly T[], label: string): T {
-  const first = items[0];
-  if (!first) {
-    throw new Error(`Expected a ${label} field.`);
-  }
-  return first;
-}
-
 describe("continuous Script Studio", () => {
+  const thesis = createThesisPlan(initialBrief);
+  const beats = createNarrativePlan(initialBrief, thesis);
+  const initialDocument = {
+    brief: initialBrief,
+    thesis,
+    beats,
+    direction: initialProjectDirection,
+    segments: createScriptSegments(beats, initialBrief),
+  };
+
   it("renders all four creative stages in sequence without stage switching", () => {
     render(<ScriptStudio />);
 
-    expect(screen.getByLabelText("主题 / 要讨论的问题")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "先聊清楚想做什么" })).toBeInTheDocument();
+    expect(screen.getByText("从底部 AI 对话框开始")).toBeInTheDocument();
+    expect(screen.queryByLabelText("主题 / 要讨论的问题")).not.toBeInTheDocument();
     expect(screen.getAllByText("观点").length).toBeGreaterThan(0);
     expect(screen.getAllByText("叙事设计").length).toBeGreaterThan(0);
     expect(screen.getAllByText("镜头 / 脚本").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("等待上一步完成").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("等待 Agent 讨论后形成结果").length).toBeGreaterThan(0);
   });
 
-  it("generates the next stage inline and keeps previous stages visible", () => {
+  it("keeps the brief as a conversation-led review surface instead of a form", () => {
     render(<ScriptStudio />);
-    fireEvent.change(screen.getByLabelText("主题 / 要讨论的问题"), {
-      target: { value: "为什么越忙越难专注" },
-    });
-    fireEvent.change(screen.getByLabelText("你的核心观点 / 立场"), {
-      target: { value: "问题不只是任务太多，而是注意力被持续切碎。" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
 
-    expect(
-      screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("主题 / 要讨论的问题")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
-    expect(screen.getByRole("heading", { name: "把论证组织成有推进感的故事" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
-    expect(screen.getByRole("heading", { name: "以镜头为单位完成视频表达" })).toBeInTheDocument();
-    expect(screen.getAllByLabelText("Script · 脚本 / 旁白 / 台词")).toHaveLength(4);
+    expect(screen.getByText(/不需要填写简报/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("目标受众")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("发布平台")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /生成观点结构/ })).not.toBeInTheDocument();
+    expect(screen.getByText("等待与 Agent 讨论后整理")).toBeInTheDocument();
   });
 
-  it("preserves project-wide visual and sound direction and per-shot edits", () => {
-    const thesis = createThesisPlan(initialBrief);
-    const beats = createNarrativePlan(initialBrief, thesis);
-    const initialDocument = {
-      brief: initialBrief,
-      thesis,
-      beats,
-      direction: initialProjectDirection,
-      segments: createScriptSegments(beats, initialBrief),
-    };
+  it("renders Shot, direction, and Transition as review content rather than edit forms", () => {
     render(<ScriptStudio initialDocument={initialDocument} />);
 
-    fireEvent.change(screen.getByLabelText("全局视觉风格"), {
-      target: { value: "全片采用冷静的观察视角。" },
-    });
-    fireEvent.change(screen.getByLabelText("整体声音风格"), {
-      target: { value: "整体保持克制，音乐只在转折处进入。" },
-    });
-    fireEvent.change(requireFirst(screen.getAllByLabelText("Visual · 镜头画面"), "visual"), {
-      target: { value: "人物近景，缓慢推进。" },
-    });
-    fireEvent.change(
-      requireFirst(screen.getAllByLabelText("Subtitle · 字幕 / 屏幕文字"), "subtitle"),
-      {
-        target: { value: "注意力正在被切碎" },
-      },
-    );
-    fireEvent.change(requireFirst(screen.getAllByLabelText("画面衔接"), "transition"), {
-      target: { value: "dissolve" },
-    });
+    expect(screen.getByText(initialProjectDirection.visualStyle)).toBeInTheDocument();
+    expect(screen.getByText(initialProjectDirection.soundStyle)).toBeInTheDocument();
+    expect(screen.getAllByText("Script · 脚本 / 旁白 / 台词").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Visual · 镜头画面").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Audio · 配音 / 音乐 / 环境音 / 音效").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Subtitle · 字幕 / 屏幕文字").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("画面衔接").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("textbox", { name: "全局视觉风格" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Visual · 镜头画面" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /新增 Shot/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /删除主镜头/ })).not.toBeInTheDocument();
+  });
 
-    expect(screen.getByDisplayValue("全片采用冷静的观察视角。")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("整体保持克制，音乐只在转折处进入。")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("人物近景，缓慢推进。")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("注意力正在被切碎")).toBeInTheDocument();
-    expect(requireFirst(screen.getAllByLabelText("画面衔接"), "transition")).toHaveValue(
-      "dissolve",
+  it("sends selected argument context to the global AI composer", () => {
+    const onSelectionChange = vi.fn();
+    render(
+      <ScriptStudio initialDocument={initialDocument} onSelectionChange={onSelectionChange} />,
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "与 Agent 讨论此论点" })[0]!);
+
+    expect(onSelectionChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: expect.stringContaining("论点 01"),
+        stage: "thesis",
+        text: expect.stringContaining("证据需求"),
+      }),
     );
   });
 
-  it("invalidates downstream artifacts when an upstream decision changes", () => {
-    const thesis = createThesisPlan(initialBrief);
-    const beats = createNarrativePlan(initialBrief, thesis);
-    const initialDocument = {
-      brief: initialBrief,
-      thesis,
-      beats,
-      direction: initialProjectDirection,
-      segments: createScriptSegments(beats, initialBrief),
-    };
-    const onDocumentChange = vi.fn();
-    render(<ScriptStudio initialDocument={initialDocument} onDocumentChange={onDocumentChange} />);
+  it("sends a selected Shot with all four creative dimensions to the composer", () => {
+    const onSelectionChange = vi.fn();
+    render(
+      <ScriptStudio initialDocument={initialDocument} onSelectionChange={onSelectionChange} />,
+    );
 
-    fireEvent.change(screen.getByLabelText("核心命题"), {
-      target: { value: "新的核心命题。" },
-    });
+    fireEvent.click(screen.getAllByRole("button", { name: "与 Agent 讨论此 Shot" })[0]!);
 
-    expect(screen.getAllByText("等待上一步完成").length).toBeGreaterThan(0);
-    expect(onDocumentChange).toHaveBeenLastCalledWith(null);
+    expect(onSelectionChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stage: "script",
+        label: expect.stringContaining("主镜头"),
+        text: expect.stringContaining("Visual："),
+      }),
+    );
+  });
+
+  it("sends a stage-level brief request to the global AI context", () => {
+    const onSelectionChange = vi.fn();
+    render(<ScriptStudio onSelectionChange={onSelectionChange} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "从这里开始与 Agent 讨论" }));
+
+    expect(onSelectionChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: "创作简报",
+        stage: "brief",
+        text: expect.stringContaining("澄清主题"),
+      }),
+    );
   });
 });
