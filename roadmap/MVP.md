@@ -72,18 +72,22 @@ Prefer one target creator segment, one primary operating system if necessary, a 
 
 **Exit criteria:** a creator can move from idea to an approved, source-traceable script and visual plan without copying chat history between Agents.
 
-## 6. Phase 3: Asset Indexing and Matching
+## 6. Phase 3: External Acquisition, Local Asset Indexing, and Matching
 
+- One approved external-source discovery/download adapter; record provider, source URL, retrieval time, and acquisition provenance.
+- Download inbox / managed local library and manual import of already downloaded media.
+- Validate provider rules, URL safety, source authorization, and rights status before acquisition where possible.
 - Local video / audio / image import with stable asset IDs.
 - Technical metadata, thumbnails, proxies, and preview generation.
 - ASR / subtitle extraction for the first target language.
 - Transcript full-text search with timecodes.
 - Keyframe sampling and one replaceable visual embedding pipeline.
 - Basic shot segmentation and searchable shot records.
+- Basic multi-dimensional shot evaluation (technical quality, visual signals, event/highlight cues, and script relevance) with confidence and evidence; do not collapse into one universal score.
 - ShotRequest-to-asset matching with preview, time range, reason, and rights status.
 - Manual tagging, correction, and match approval.
 
-**Exit criteria:** a creator can find and approve useful, correctly timed local footage for a meaningful portion of script ShotRequests.
+**Exit criteria:** a creator can acquire approved external media into the local library, index it, and find/approve useful, correctly timed shots for a meaningful portion of script ShotRequests.
 
 ## 7. Phase 4: Audio and OpenCut-First Advanced Automatic Editing
 
