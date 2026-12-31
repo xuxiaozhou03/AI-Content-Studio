@@ -1,11 +1,11 @@
 name: CI
 
 on:
-  # Run once when a PR is opened or explicitly moved out of draft.
-  # Subsequent commits are validated at deliberate stage checkpoints.
+  # Draft PRs do not run CI. Create PRs as Draft and validate only at an explicit checkpoint.
+  # Reopened PRs are also guarded at the job level so reopening a Draft does not consume runners.
   pull_request:
     branches: [main, feature/p0-00-desktop-foundation]
-    types: [opened, reopened, ready_for_review]
+    types: [reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       run_native:
@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   frontend:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     name: Frontend quality gates
     runs-on: ubuntu-latest
     steps:
@@ -62,6 +63,7 @@ jobs:
       - run: pnpm build
 
   runtime:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     name: Python runtime tests
     runs-on: ubuntu-latest
     steps:
