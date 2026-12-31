@@ -4379,3 +4379,111 @@ body {
     max-width: 120px;
   }
 }
+
+
+/* Mock Agent structured suggestion review */
+.mock-mode-indicator {
+  padding: 5px 8px;
+  border: 1px solid #65528d;
+  border-radius: 999px;
+  color: #d5c5fa;
+  background: #30283f;
+  font-size: 9px;
+}
+.mock-ai-task-card {
+  display: grid;
+  gap: 12px;
+}
+.mock-suggestion-summary {
+  color: #b9b2c5;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.mock-change-list {
+  display: grid;
+  gap: 10px;
+}
+.mock-change-item {
+  padding: 11px;
+  border: 1px solid #403a4b;
+  border-radius: 8px;
+  background: #1b1921;
+}
+.mock-change-item > strong {
+  display: block;
+  margin-bottom: 9px;
+  color: #e5def2;
+  font-size: 10px;
+}
+.mock-change-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.mock-change-columns > div {
+  min-width: 0;
+}
+.mock-change-columns > div + div {
+  padding-left: 10px;
+  border-left: 1px solid #3d3747;
+}
+.mock-change-columns span {
+  color: #8f8999;
+  font-size: 9px;
+}
+.mock-change-columns p {
+  margin: 5px 0 0;
+  color: #c8c1d1;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.mock-change-columns > div + div p {
+  color: #e0d3ff;
+}
+.mock-suggestion-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid #393541;
+}
+.mock-suggestion-disclaimer > span {
+  flex: none;
+  padding: 3px 5px;
+  border-radius: 4px;
+  color: #d3bd8e;
+  background: #403827;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+.mock-suggestion-disclaimer p {
+  margin: 0;
+  color: #96909e;
+  font-size: 9px;
+  line-height: 1.55;
+}
+.mock-suggestion-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.ai-task-status-suggestion {
+  color: #e0c18a;
+}
+.ai-task-status-applied {
+  color: #9ac6a6;
+}
+.ai-task-status-undone {
+  color: #a49baa;
+}
+@media (max-width: 760px) {
+  .mock-change-columns {
+    grid-template-columns: 1fr;
+  }
+  .mock-change-columns > div + div {
+    padding: 9px 0 0;
+    border-top: 1px solid #3d3747;
+    border-left: 0;
+  }
+}
