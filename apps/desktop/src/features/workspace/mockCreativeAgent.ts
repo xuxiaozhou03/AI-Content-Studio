@@ -229,7 +229,17 @@ export function createMockCreativeSuggestion(
         shotId: targetShot.id,
         script: nextValues.script,
         visualSearchIntent: nextValues.visual,
-        audioDescription: nextValues.audio,
+        audioDescription: "",
+        audioLayers: [
+          {
+            kind: "sound-effect",
+            searchIntent: "近距离键盘声与消息提示音逐渐叠加。",
+          },
+          {
+            kind: "music",
+            searchIntent: "克制的背景音乐，旁白进入后降低音量。",
+          },
+        ],
         subtitleText: nextValues.subtitle,
         durationMs:
           ((targetSegment?.durationSeconds ?? 8) * 1000) /
@@ -241,7 +251,7 @@ export function createMockCreativeSuggestion(
         before: previousComposition
           ? `画面 ${previousComposition.visual.length} 段 · 声音 ${previousComposition.audio.length} 段 · 字幕 ${previousComposition.subtitle.length} 条`
           : "尚未建立结构化制作计划",
-        after: `画面 ${composition.visual.length} 段（待素材匹配）· 声音 ${composition.audio.length} 段（配音待生成 / 音效待匹配）· 字幕 ${composition.subtitle.length} 条`,
+        after: `画面 ${composition.visual.length} 段（待素材匹配）· 声音 ${composition.audio.length} 段（配音待生成 / 音效与音乐待匹配）· 字幕 ${composition.subtitle.length} 条`,
       });
       targetShot.composition = composition;
       if (targetSegment) {
