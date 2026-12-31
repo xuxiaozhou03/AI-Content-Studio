@@ -31,8 +31,8 @@ export async function listProjectMedia(projectId: string): Promise<MediaAssetSum
 }
 
 export async function importProjectMedia(projectId: string): Promise<MediaImportResult> {
-  if (!isTauri()) {
-    throw new Error("本地素材导入仅在桌面应用中可用。");
+  if (!isMediaImportAvailable()) {
+    throw new Error("本地素材导入当前仅支持 macOS 桌面应用。");
   }
   return invoke<MediaImportResult>("media_import_files", { projectId });
 }
