@@ -4677,3 +4677,10 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+.mock-suggestion-warning {
+  border-left: 2px solid #c08c52;
+  padding-left: 10px;
+  color: #d9b58d;
+}
