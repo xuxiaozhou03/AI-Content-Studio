@@ -52,6 +52,8 @@ pub struct MediaProbeSummary {
 #[serde(rename_all = "camelCase")]
 pub struct MediaSceneChange {
     timestamp_ms: u64,
+    #[serde(default)]
+    thumbnail_file: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
