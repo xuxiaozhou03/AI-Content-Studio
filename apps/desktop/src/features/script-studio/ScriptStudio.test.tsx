@@ -59,7 +59,6 @@ describe("continuous Script Studio", () => {
     expect(screen.queryByRole("button", { name: /删除主镜头/ })).not.toBeInTheDocument();
   });
 
-
   it("renders structured production plans while clearly marking unresolved sources", () => {
     const composition = createShotCompositionPlan({
       shotId: initialDocument.segments[0]!.shots[0]!.id,
