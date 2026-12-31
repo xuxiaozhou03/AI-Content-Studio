@@ -4,9 +4,10 @@ interface ThesisWorkbenchProps {
   plan: ThesisPlan;
   onChange: (plan: ThesisPlan) => void;
   onContinue: () => void;
+  onSelect: (label: string, text: string) => void;
 }
 
-export function ThesisWorkbench({ plan, onChange, onContinue }: ThesisWorkbenchProps) {
+export function ThesisWorkbench({ plan, onChange, onContinue, onSelect }: ThesisWorkbenchProps) {
   function updateArgument(id: string, field: "claim" | "evidence" | "counterpoint", value: string) {
     onChange({
       ...plan,
@@ -22,7 +23,7 @@ export function ThesisWorkbench({ plan, onChange, onContinue }: ThesisWorkbenchP
         <div>
           <span className="script-eyebrow">STAGE 01 / THESIS & ARGUMENT</span>
           <h2>先把观点讲清楚，再决定怎么讲</h2>
-          <p>检查核心命题、论点、证据缺口和可能的反例。</p>
+          <p>检查核心命题、论点、证据缺口和可能的反例。选中任一论点，可在底部对话中继续研究或修改。</p>
         </div>
         <span className="script-step-index">02</span>
       </div>
@@ -42,6 +43,7 @@ export function ThesisWorkbench({ plan, onChange, onContinue }: ThesisWorkbenchP
             <div className="argument-card-heading">
               <span>论点 0{index + 1}</span>
               <strong>{argument.title}</strong>
+              <button className="ai-discuss-selection" type="button" onClick={() => onSelect(`论点 0${index + 1} · ${argument.title}`, `${argument.claim}\n证据需求：${argument.evidence}\n反方边界：${argument.counterpoint}`)}>与 Agent 讨论此论点</button>
             </div>
             <label className="script-field">
               <span>论点表达</span>
