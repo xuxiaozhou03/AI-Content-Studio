@@ -99,12 +99,13 @@ Prefer one target creator segment, one primary operating system if necessary, a 
 - Voice and media rights metadata.
 
 ### Editing
-- Canonical TimelineDocument with documented timebase.
-- Basic video, narration, music, SFX, and subtitle tracks.
-- Clip trim / placement, crop / scale, and simple fades.
-- FFmpeg-based preview and export prototype.
-- Section-level preview and render task tracking.
-- Exportable media and retained project/timeline data.
+- Versioned Studio EditingPlan / TimelineDocument with documented timebase and creative-intent references.
+- OpenCut-first integration spike and adapter prototype; verify project format, editing APIs, scripting / Headless / MCP support, preview and export path.
+- Agent-generated shot order, timing, framing, transitions, narration, music, SFX, and subtitles.
+- Progressive automatic-editing capabilities: reliable full-sequence assembly first, then narrative pacing and shot-language decisions, then richer visual/audio treatments.
+- FFmpeg / ffprobe for supporting media operations, not as the primary editing experience.
+- Section-level preview, creator review, locked regions, version tracking, and render task monitoring.
+- Exportable media and retained Studio/OpenCut project data where supported.
 
 **Exit criteria:** approved script, downloaded/approved shots, and audio can produce a complete, playable, editable video version through the verified OpenCut-first path or an explicitly documented fallback. Unsupported features and missing assets are visible rather than silently omitted.
 
