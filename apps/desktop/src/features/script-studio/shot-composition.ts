@@ -142,7 +142,15 @@ export function createMockShotComposition({
   return {
     schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
     script: script.trim()
-      ? [{ id: `${shotId}-line-01`, kind: "voiceover", text: script.trim() }]
+      ? [
+          {
+            id: `${shotId}-line-01`,
+            kind: "voiceover",
+            text: script.trim(),
+            startMs: 0,
+            endMs: safeDurationMs,
+          },
+        ]
       : [],
     visual: [
       {
@@ -180,12 +188,32 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     issues.push("缺少画面片段");
   }
 
+  for (const line of composition.script) {
+    if (
+      line.startMs !== undefined &&
+      line.endMs !== undefined &&
+      (line.startMs < 0 || line.endMs <= line.startMs)
+    ) {
+      issues.push("脚本时间范围无效");
+    }
+  }
+
   for (const clip of composition.visual) {
     if (clip.source.kind === "unresolved") {
       issues.push(`画面素材待匹配：${clip.source.searchIntent}`);
     }
-    if (clip.durationMs <= 0 || clip.playbackRate <= 0) {
-      issues.push("画面片段时长或播放速度无效");
+    if (clip.timelineStartMs < 0 || clip.durationMs <= 0 || clip.playbackRate <= 0) {
+      issues.push("画面片段时间或播放速度无效");
+    }
+    if (
+      clip.crop.x < 0 ||
+      clip.crop.y < 0 ||
+      clip.crop.width <= 0 ||
+      clip.crop.height <= 0 ||
+      clip.crop.x + clip.crop.width > 1 ||
+      clip.crop.y + clip.crop.height > 1
+    ) {
+      issues.push("画面裁切范围无效");
     }
     if (
       clip.source.kind === "media" &&
@@ -203,8 +231,20 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
           : `声音素材待匹配：${clip.source.searchIntent}`,
       );
     }
-    if (clip.durationMs <= 0) {
-      issues.push("声音片段时长无效");
+    if (clip.timelineStartMs < 0 || clip.durationMs <= 0) {
+      issues.push("声音片段时间无效");
+    }
+    if (
+      clip.source.kind === "media" &&
+      clip.source.sourceEndMs <= clip.source.sourceStartMs
+    ) {
+      issues.push("声音素材源时间范围无效");
+    }
+  }
+
+  for (const cue of composition.subtitle) {
+    if (cue.startMs < 0 || cue.endMs <= cue.startMs) {
+      issues.push("字幕时间范围无效");
     }
   }
 
