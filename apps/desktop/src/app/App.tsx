@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   AudioLines,
+  Fingerprint,
   Clapperboard,
   FolderOpen,
   Gauge,
@@ -14,13 +15,14 @@ import {
   WandSparkles,
 } from "lucide-react";
 import type { RuntimeStatus } from "@studio/contracts";
+import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
 import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
 const navigation = [
-  { label: "创作总览", icon: LayoutDashboard, active: true },
-  { label: "创作者档案", icon: Sparkles, active: false },
-  { label: "脚本与分镜", icon: Clapperboard, active: false },
-  { label: "视听方案", icon: AudioLines, active: false },
-  { label: "素材库", icon: FolderOpen, active: false },
+  { label: "创作总览", icon: LayoutDashboard, view: "dashboard" },
+  { label: "创作者档案", icon: Fingerprint, view: "creator" },
+  { label: "脚本与分镜", icon: Clapperboard, view: "disabled" },
+  { label: "视听方案", icon: AudioLines, view: "disabled" },
+  { label: "素材库", icon: FolderOpen, view: "disabled" },
 ];
 function StatusPill({ state }: { state: RuntimeStatus["state"] }) {
   const labels: Record<RuntimeStatus["state"], string> = {
@@ -43,6 +45,7 @@ export function App() {
     message: "正在检查本地运行时…",
   });
   const [busy, setBusy] = useState(false);
+  const [activeView, setActiveView] = useState<"dashboard" | "creator">("dashboard");
   async function refresh() {
     setRuntime(await getRuntimeStatus());
   }
@@ -83,18 +86,25 @@ export function App() {
         </div>
         <div className="workspace-label">WORKSPACE</div>
         <nav aria-label="主导航">
-          {navigation.map(({ label, icon: Icon, active }) => (
-            <button
-              className={active ? "nav-item active" : "nav-item"}
-              key={label}
-              type="button"
-              disabled={!active}
-            >
-              <Icon size={17} />
-              <span>{label}</span>
-              {active && <span className="nav-indicator" />}
-            </button>
-          ))}
+          {navigation.map(({ label, icon: Icon, view }) => {
+            const active = view === activeView;
+            const disabled = view === "disabled";
+            return (
+              <button
+                className={active ? "nav-item active" : "nav-item"}
+                key={label}
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  if (!disabled) setActiveView(view);
+                }}
+              >
+                <Icon size={17} />
+                <span>{label}</span>
+                {active && <span className="nav-indicator" />}
+              </button>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
           <button className="nav-item" type="button" disabled>
@@ -107,7 +117,11 @@ export function App() {
           </div>
         </div>
       </aside>
-      <main className="main-content">
+      <main className={activeView === "creator" ? "main-content creator-main-content" : "main-content"}>
+        {activeView === "creator" ? (
+          <CreatorStudio />
+        ) : (
+          <>
         <header className="topbar">
           <div className="breadcrumb">
             工作空间 <span>/</span> <strong>创作总览</strong>
@@ -264,6 +278,8 @@ export function App() {
           <span>AI CONTENT STUDIO</span>
           <span>FOUNDATION BUILD · 0.1.0</span>
         </footer>
+          </>
+        )}
       </main>
     </div>
   );
