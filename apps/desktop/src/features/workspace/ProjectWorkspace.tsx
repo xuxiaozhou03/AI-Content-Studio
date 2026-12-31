@@ -507,6 +507,8 @@ export function ProjectWorkspace({
                                   !asset.sceneAnalysis.sceneChanges.some(
                                     (scene) => scene.thumbnailFile,
                                   )) ||
+                                mediaProbingIds.includes(asset.id) ||
+                                sceneAnalyzingIds.includes(asset.id) ||
                                 thumbnailLoadingIds.includes(asset.id) ||
                                 thumbnailGeneratingIds.includes(asset.id)
                               }
@@ -564,7 +566,10 @@ export function ProjectWorkspace({
                       disabled={
                         !mediaProbeAvailable ||
                         asset.availability !== "available" ||
-                        mediaProbingIds.includes(asset.id)
+                        mediaProbingIds.includes(asset.id) ||
+                        sceneAnalyzingIds.includes(asset.id) ||
+                        thumbnailLoadingIds.includes(asset.id) ||
+                        thumbnailGeneratingIds.includes(asset.id)
                       }
                       onClick={() => probeMedia(asset.id)}
                     >
@@ -582,7 +587,10 @@ export function ProjectWorkspace({
                           !mediaSceneAnalysisAvailable ||
                           asset.availability !== "available" ||
                           !asset.probe?.hasVideo ||
-                          sceneAnalyzingIds.includes(asset.id)
+                          sceneAnalyzingIds.includes(asset.id) ||
+                          mediaProbingIds.includes(asset.id) ||
+                          thumbnailLoadingIds.includes(asset.id) ||
+                          thumbnailGeneratingIds.includes(asset.id)
                         }
                         onClick={() => analyzeScenes(asset.id)}
                       >
