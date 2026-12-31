@@ -45,9 +45,7 @@ describe("Script Studio prototype", () => {
     expect(screen.getByRole("heading", { name: "把论证组织成有推进感的故事" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
-    expect(
-      screen.getByRole("heading", { name: "把最终视频拆成段落和镜头" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "把最终视频拆成段落和镜头" })).toBeInTheDocument();
     expect(screen.getAllByLabelText("旁白草稿")).toHaveLength(4);
 
     const firstNarration = screen.getAllByLabelText("旁白草稿")[0];
@@ -129,7 +127,9 @@ describe("Script Studio prototype", () => {
     expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: /观点.*(待完成|已生成)/ }));
-    expect(screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps later stages unavailable until their inputs exist", () => {
