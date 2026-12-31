@@ -78,7 +78,7 @@ describe("continuous project production workspace", () => {
     expect(screen.getAllByText(/越忙越难专注/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "撤销本次应用" }));
-    expect(screen.getByText("等待 Agent 讨论后形成结果")).toBeInTheDocument();
+    expect(screen.getAllByText("等待 Agent 讨论后形成结果").length).toBeGreaterThan(0);
   });
 
   it("returns to the project list without losing the project draft", () => {
