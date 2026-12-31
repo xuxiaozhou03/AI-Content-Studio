@@ -46,7 +46,8 @@ cd apps/runtime && python3 -m unittest discover -s tests -v
 ## 当前边界与已知限制
 
 - P0-00 只实现 Runtime 生命周期最小闭环和健康检查，不包含 Agent、项目数据库、Provider 或媒体处理。
-- 浏览器开发模式只探测已运行的 Runtime；启动/停止由 Tauri 桌面命令负责。
+- 浏览器预览模式不连接或启动 Runtime；Runtime 的状态、启动和停止仅通过 Tauri 桌面命令进行。
+- Runtime 仅绑定 127.0.0.1；桌面宿主为每次会话生成随机 Bearer token，通过子进程环境变量注入，健康检查必须携带该 token。
 - Runtime 当前以 Python 源码方式运行，开发环境需安装 Python 3。独立打包 Python Runtime、签名、公证和 DMG 安装验收属于后续发布工程任务，不能视为已完成。
 - 创作模块是工程工作台入口，不宣称 P0-01/P0-02/P0-03 已实现。
 - macOS CI 提供自动化门禁；实际 M4 机器的启动、停止、退出清理和架构记录仍需设备验收。
