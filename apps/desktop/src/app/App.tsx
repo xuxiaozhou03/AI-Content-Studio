@@ -16,15 +16,17 @@ import {
 import type { RuntimeStatus } from "@studio/contracts";
 import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
 import { ScriptStudio } from "../features/script-studio/ScriptStudio";
+import type { ScriptDocument } from "../features/script-studio/model";
+import { VisualAudioStudio } from "../features/visual-audio-studio/VisualAudioStudio";
 import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
 
-type Page = "overview" | "creator" | "script";
+type Page = "overview" | "creator" | "script" | "direction";
 
 const navigation = [
   { label: "创作总览", icon: LayoutDashboard, page: "overview" as const, enabled: true },
   { label: "创作者档案", icon: Sparkles, page: "creator" as const, enabled: true },
   { label: "脚本与分镜", icon: Clapperboard, page: "script" as const, enabled: true },
-  { label: "视听方案", icon: AudioLines, page: "overview" as const, enabled: false },
+  { label: "视听方案", icon: AudioLines, page: "direction" as const, enabled: true },
   { label: "素材库", icon: FolderOpen, page: "overview" as const, enabled: false },
 ] as const;
 
@@ -53,6 +55,7 @@ export function App() {
   });
   const [busy, setBusy] = useState(false);
   const [activePage, setActivePage] = useState<Page>("overview");
+  const [scriptDocument, setScriptDocument] = useState<ScriptDocument | null>(null);
 
   async function refresh() {
     setRuntime(await getRuntimeStatus());
@@ -138,9 +141,17 @@ export function App() {
       <main className="main-content">
         {activePage === "creator" ? (
           <CreatorStudio onBack={() => setActivePage("overview")} />
-        ) : activePage === "script" ? (
-          <ScriptStudio onBack={() => setActivePage("overview")} />
-        ) : (
+        ) : null}
+        <div hidden={activePage !== "script"}>
+          <ScriptStudio
+            onBack={() => setActivePage("overview")}
+            onDocumentChange={setScriptDocument}
+          />
+        </div>
+        <div hidden={activePage !== "direction"}>
+          <VisualAudioStudio scriptDocument={scriptDocument} />
+        </div>
+        {activePage === "overview" && (
           <>
             <header className="topbar">
               <div className="breadcrumb">
@@ -258,7 +269,7 @@ export function App() {
                 <p>把镜头、旁白、音乐与音效放进同一条可审核的表达时间线。</p>
                 <div className="card-footer">
                   <span className="status-dot pending" />
-                  P0-03 · 待开发
+                  P0-03 · 原型已接入，待验收
                 </div>
               </article>
             </section>
