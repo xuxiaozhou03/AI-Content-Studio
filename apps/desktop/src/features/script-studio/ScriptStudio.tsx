@@ -186,7 +186,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
   return (
     <div className="script-studio continuous-script-studio">
       <section className="project-production-stage" id="project-stage-brief">
-        <BriefEditor brief={brief} onChange={updateBrief} onGenerate={generateThesis} />
+        <BriefEditor brief={brief} />
       </section>
 
       <section className="project-production-stage" id="project-stage-thesis">
