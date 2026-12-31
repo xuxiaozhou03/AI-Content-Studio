@@ -333,10 +333,12 @@ fn runtime_request(
         .map_err(|error| format!("无法设置 Runtime 写入超时：{error}"))?;
 
     let request_head = format!(
-        "{method} {path} HTTP/1.0\r\n\\
-         Host: 127.0.0.1\r\n\\
-         Authorization: Bearer {token}\r\n\\
-         Connection: close\r\n"
+        concat!(
+            "{method} {path} HTTP/1.0\r\n",
+            "Host: 127.0.0.1\r\n",
+            "Authorization: Bearer {token}\r\n",
+            "Connection: close\r\n"
+        )
     );
     stream
         .write_all(request_head.as_bytes())
