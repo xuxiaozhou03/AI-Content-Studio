@@ -55,9 +55,7 @@ def list_providers() -> list[dict[str, Any]]:
             id="openai",
             name="OpenAI API",
             model=os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-6.2-sol"),
-            authenticated=_authentication_status(
-                "openai", bool(os.environ.get("OPENAI_API_KEY"))
-            ),
+            authenticated=_authentication_status("openai", bool(os.environ.get("OPENAI_API_KEY"))),
             credential_configured=bool(os.environ.get("OPENAI_API_KEY")),
             executable=bool(os.environ.get("OPENAI_API_KEY")),
         ),
@@ -117,7 +115,12 @@ def _request_anthropic(prompt: str, context: str) -> tuple[str, str]:
     model = os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-5-5")
     user_content = prompt
     if context:
-        user_content = "以下是当前项目与选中内容上下文，请将其作为创作背景：\n" + context + "\n\n用户请求：\n" + prompt
+        user_content = (
+            "以下是当前项目与选中内容上下文，请将其作为创作背景：\n"
+            + context
+            + "\n\n用户请求：\n"
+            + prompt
+        )
 
     body = json.dumps(
         {
@@ -152,10 +155,16 @@ def _request_anthropic(prompt: str, context: str) -> tuple[str, str]:
                 401,
             ) from error
         if error.code == 429:
-            raise AgentError("provider_rate_limited", "Anthropic 请求频率受限，请稍后重试。", 429) from error
-        raise AgentError("provider_request_failed", "Anthropic 服务暂时无法完成请求。", 502) from error
+            raise AgentError(
+                "provider_rate_limited", "Anthropic 请求频率受限，请稍后重试。", 429
+            ) from error
+        raise AgentError(
+            "provider_request_failed", "Anthropic 服务暂时无法完成请求。", 502
+        ) from error
     except (urllib.error.URLError, TimeoutError):
-        raise AgentError("provider_unreachable", "无法连接 Anthropic 服务，请检查网络后重试。", 502) from None
+        raise AgentError(
+            "provider_unreachable", "无法连接 Anthropic 服务，请检查网络后重试。", 502
+        ) from None
 
     text = "\n".join(
         block.get("text", "")
@@ -207,9 +216,7 @@ def _request_openai(prompt: str, context: str) -> tuple[str, str]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(
-            request, timeout=REQUEST_TIMEOUT_SECONDS
-        ) as response:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         if error.code in {401, 403}:
@@ -219,10 +226,14 @@ def _request_openai(prompt: str, context: str) -> tuple[str, str]:
                 401,
             ) from error
         if error.code == 429:
-            raise AgentError("provider_rate_limited", "OpenAI 请求频率受限，请稍后重试。", 429) from error
+            raise AgentError(
+                "provider_rate_limited", "OpenAI 请求频率受限，请稍后重试。", 429
+            ) from error
         raise AgentError("provider_request_failed", "OpenAI 服务暂时无法完成请求。", 502) from error
     except (urllib.error.URLError, TimeoutError):
-        raise AgentError("provider_unreachable", "无法连接 OpenAI 服务，请检查网络后重试。", 502) from None
+        raise AgentError(
+            "provider_unreachable", "无法连接 OpenAI 服务，请检查网络后重试。", 502
+        ) from None
 
     choices = result.get("choices", [])
     message = choices[0].get("message", {}) if choices else {}
