@@ -218,14 +218,16 @@ export function createMockCreativeSuggestion(
       );
       Object.assign(targetShot, nextValues);
       if (targetSegment) {
-        targetSegment.narration = targetSegment.shots.map((shot) => shot.script).join("\\n");
+        targetSegment.narration = targetSegment.shots.map((shot) => shot.script).join("\n");
       }
     }
     document.segments = segments;
   }
 
   return {
-    id: globalThis.crypto?.randomUUID?.() ?? `mock-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    id:
+      globalThis.crypto?.randomUUID?.() ??
+      `mock-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     stage,
     title: `Mock Agent · ${describeStage(stage)}修改建议`,
     summary: `根据“${prompt}”生成一份本地模拟方案。内容仅用于验证审核与应用流程，不包含真实研究或素材分析。`,
