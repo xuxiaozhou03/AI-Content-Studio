@@ -61,6 +61,7 @@ describe("mock creative suggestion builder", () => {
       current,
       {
         label: `主镜头 · ${current.segments[0]!.title}`,
+        targetId: secondShot.id,
         text: "",
         projectTitle: current.brief.title,
         stage: "script",
@@ -69,11 +70,21 @@ describe("mock creative suggestion builder", () => {
     );
 
     expect(suggestion.changes).toHaveLength(4);
-    expect(suggestion.proposedDocument.segments[0]!.shots[0]!.visual).toContain("消息提示");
-    expect(suggestion.proposedDocument.segments[1]!.shots[0]!.script).toBe(
+    expect(suggestion.proposedDocument.segments[0]!.shots[0]!.visual).not.toContain("消息提示");
+    expect(suggestion.proposedDocument.segments[1]!.shots[0]!.visual).toContain("消息提示");
+    expect(suggestion.proposedDocument.segments[1]!.shots[0]!.script).not.toBe(
       "第二个 Shot 的原始脚本",
     );
-    expect(current.segments[0]!.shots[0]!.visual).not.toContain("消息提示");
+    expect(suggestion.proposedDocument.segments[1]!.shots[0]!.composition).toMatchObject({
+      schemaVersion: 1,
+      visual: [{ source: { kind: "unresolved" } }],
+      audio: [
+        { kind: "voiceover", source: { kind: "pending-generation" } },
+        { kind: "sound-effect", source: { kind: "unresolved" } },
+      ],
+      subtitle: [{ text: "忙了一整天，重要的事却没推进？" }],
+    });
+    expect(current.segments[1]!.shots[0]!.visual).not.toContain("消息提示");
   });
 
   it("creates narrative beats as a typed proposal", () => {
