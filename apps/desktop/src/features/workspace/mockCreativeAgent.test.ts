@@ -88,7 +88,6 @@ describe("mock creative suggestion builder", () => {
     expect(current.segments[1]!.shots[0]!.visual).not.toContain("消息提示");
   });
 
-
   it("does not fall back to another Shot when an explicit target id is missing", () => {
     const current = createDocument();
     const suggestion = createMockCreativeSuggestion(
