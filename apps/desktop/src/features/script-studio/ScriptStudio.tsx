@@ -78,15 +78,6 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
     return reconcileTransitions(initialDocument.segments, initialDocument.transitions ?? []);
   });
 
-  function updateBrief(nextBrief: CreativeBrief) {
-    setBrief(nextBrief);
-    setThesis(null);
-    setBeats(null);
-    setSegments(null);
-    setTransitions([]);
-    onDocumentChange?.(null);
-  }
-
   function updateDirection(nextDirection: ProjectDirection) {
     setDirection(nextDirection);
     if (thesis && beats && segments) {
@@ -99,15 +90,6 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
         transitions,
       });
     }
-  }
-
-  function generateThesis() {
-    if (!brief.topic.trim() || !brief.viewpoint.trim()) return;
-    setThesis(createThesisPlan(brief));
-    setBeats(null);
-    setSegments(null);
-    setTransitions([]);
-    onDocumentChange?.(null);
   }
 
   function generateNarrative() {
