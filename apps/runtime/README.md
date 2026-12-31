@@ -1,0 +1,38 @@
+# Local Agent Runtime
+
+The desktop application starts this runtime as a local child process. The runtime binds
+only to `127.0.0.1` and requires the per-launch bearer token supplied by the Tauri host.
+
+## Configure a text provider
+
+The first implementation supports direct API adapters for Anthropic and OpenAI. Configure
+at least one key in the environment inherited by the desktop application, then launch it
+from the same terminal:
+
+```bash
+export ANTHROPIC_API_KEY="..."
+# or
+export OPENAI_API_KEY="..."
+
+pnpm dev
+```
+
+If both providers are configured, choose one in the bottom AI composer. Optional model
+overrides are `AI_CONTENT_STUDIO_ANTHROPIC_MODEL` and `AI_CONTENT_STUDIO_OPENAI_MODEL`.
+When both providers are present, `AI_CONTENT_STUDIO_PROVIDER` may set the default to
+`anthropic` or `openai`.
+
+API keys are read by the local Python runtime and are never sent to the React frontend.
+They are not persisted by this implementation. Restart the desktop application after
+changing environment variables.
+
+## Current execution boundary
+
+The runtime exposes authenticated provider discovery and text-generation endpoints.
+Provider authentication is reported as unverified until a real request succeeds; the
+presence of a key means only that the adapter is configured and can be attempted.
+
+Agent responses are suggestions only. They are not automatically applied to the project,
+and this version does not provide structured artifact patches, research browsing, local
+media access, or FFmpeg execution. Those capabilities require separate, explicit
+contracts and review steps.
