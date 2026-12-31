@@ -8,6 +8,7 @@ import {
   initialProjectDirection,
 } from "./model";
 import { ScriptStudio } from "./ScriptStudio";
+import { createMockShotComposition } from "./shot-composition";
 
 describe("continuous Script Studio", () => {
   const thesis = createThesisPlan(initialBrief);
@@ -56,6 +57,42 @@ describe("continuous Script Studio", () => {
     expect(screen.queryByRole("textbox", { name: "Visual · 镜头画面" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /新增 Shot/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /删除主镜头/ })).not.toBeInTheDocument();
+  });
+
+
+  it("renders structured production plans while clearly marking unresolved sources", () => {
+    const composition = createMockShotComposition({
+      shotId: initialDocument.segments[0]!.shots[0]!.id,
+      script: "一段旁白",
+      visualSearchIntent: "人物在桌前被消息打断",
+      audioDescription: "键盘声和消息提示音",
+      subtitleText: "重要的事却没推进？",
+      durationMs: 6000,
+    });
+    const documentWithComposition = {
+      ...initialDocument,
+      segments: initialDocument.segments.map((segment, segmentIndex) =>
+        segmentIndex === 0
+          ? {
+              ...segment,
+              shots: segment.shots.map((shot, shotIndex) =>
+                shotIndex === 0 ? { ...shot, composition } : shot,
+              ),
+            }
+          : segment,
+      ),
+    };
+
+    render(<ScriptStudio initialDocument={documentWithComposition} />);
+
+    expect(screen.getByText("结构化制作计划")).toBeInTheDocument();
+    expect(screen.getByText("人物在桌前被消息打断")).toBeInTheDocument();
+    expect(screen.getAllByText("待素材匹配").length).toBeGreaterThan(0);
+    expect(screen.getByText("待生成")).toBeInTheDocument();
+    expect(screen.getByText("重要的事却没推进？")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Mock 只生成制作计划；未匹配素材、未生成音频/),
+    ).toBeInTheDocument();
   });
 
   it("sends selected argument context to the global AI composer", () => {
