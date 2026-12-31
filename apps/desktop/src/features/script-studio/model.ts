@@ -85,7 +85,7 @@ export function createNarrativePlan(brief: CreativeBrief, thesis: ThesisPlan): N
     {
       id: "beat-hook",
       title: "Hook：具体问题",
-      purpose: `用一个可感知的场景引出「${brief.topic}」，建立观看动机。`,
+      purpose: `用一个可感知的场景引出「${brief.topic}」，让${brief.audience.trim() || "目标受众"}建立观看动机。`,
       emotion: "好奇 / 共鸣",
       durationSeconds: segmentDuration,
       shotRequest: "寻找能体现具体处境的人物或环境镜头；避免用无关的装饰性空镜。",

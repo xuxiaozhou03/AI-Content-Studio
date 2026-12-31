@@ -43,10 +43,21 @@ describe("Script Studio prototype", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByLabelText("旁白草稿")).toHaveLength(4);
 
-    fireEvent.change(screen.getAllByLabelText("旁白草稿")[0], {
+    const firstNarration = screen.getAllByLabelText("旁白草稿")[0];
+    if (!firstNarration) throw new Error("The first narration field was not rendered.");
+
+    fireEvent.change(firstNarration, {
       target: { value: "这是创作者修改后的开场旁白。" },
     });
     expect(screen.getByDisplayValue("这是创作者修改后的开场旁白。")).toBeInTheDocument();
+
+    const firstShotRequest = screen.getAllByLabelText("镜头需求 / Shot Request")[0];
+    if (!firstShotRequest) throw new Error("The first shot request field was not rendered.");
+
+    fireEvent.change(firstShotRequest, {
+      target: { value: "补充一个能表现具体处境的近景镜头。" },
+    });
+    expect(screen.getByDisplayValue("补充一个能表现具体处境的近景镜头。")).toBeInTheDocument();
   });
 
   it("keeps later stages unavailable until their inputs exist", () => {
