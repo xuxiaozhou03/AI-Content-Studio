@@ -54,6 +54,7 @@ export function GlobalAiComposer({
       ...(projectId ? { projectId } : {}),
       ...(projectTitle ? { projectTitle } : {}),
       ...(context?.creatorId ? { creatorId: context.creatorId } : {}),
+      ...(context?.targetId ? { targetId: context.targetId } : {}),
     };
     const suggestion = createMockCreativeSuggestion(scriptDocument, requestContext, value);
     const task: LocalTask = {
