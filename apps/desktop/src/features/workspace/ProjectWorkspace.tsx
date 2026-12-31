@@ -136,7 +136,7 @@ export function ProjectWorkspace({
             <div>
               <span className="studio-eyebrow">LOCAL VERSION HISTORY</span>
               <h2>项目版本</h2>
-              <p>每次确认应用、撤销或恢复都会留下完整快照。恢复历史版本会新增一条记录，不会删除后续版本。</p>
+              <p>\n                每次确认应用、撤销或恢复都会留下完整快照。恢复历史版本会新增一条记录，不会删除后续版本。\n              </p>
             </div>
           </div>
           {versions.length === 0 ? (
