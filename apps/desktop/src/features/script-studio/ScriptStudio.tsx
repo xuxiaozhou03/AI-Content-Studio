@@ -140,7 +140,12 @@ export function ScriptStudio({ initialDocument, onSelectionChange }: ScriptStudi
             transitions={transitions}
             onBack={() => scrollToStage("project-stage-narrative")}
             onSelect={(label, text, targetId) =>
-              onSelectionChange?.({ label, text, stage: "script", ...(targetId ? { targetId } : {}) })
+              onSelectionChange?.({
+                label,
+                text,
+                stage: "script",
+                ...(targetId ? { targetId } : {}),
+              })
             }
           />
         ) : (
