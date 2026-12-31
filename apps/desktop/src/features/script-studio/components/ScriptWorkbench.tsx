@@ -7,10 +7,10 @@ interface ScriptWorkbenchProps {
 }
 
 export function ScriptWorkbench({ segments, onChange, onBack }: ScriptWorkbenchProps) {
-  function updateSegment(
+  function updateSegment<Field extends "narration" | "shotRequest" | "durationSeconds">(
     id: string,
-    field: "narration" | "shotRequest" | "durationSeconds",
-    value: string | number,
+    field: Field,
+    value: ScriptSegment[Field],
   ) {
     onChange(
       segments.map((segment) =>

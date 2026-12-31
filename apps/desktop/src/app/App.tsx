@@ -244,7 +244,7 @@ export function App() {
                 <p>从创作简报到观点、叙事结构、脚本段落与镜头需求。</p>
                 <div className="card-footer">
                   <span className="status-dot pending" />
-                  P0-02 · 待开发
+                  P0-02 · 原型开发中
                 </div>
               </article>
               <article className="workflow-card">

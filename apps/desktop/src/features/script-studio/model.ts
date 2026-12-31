@@ -120,7 +120,10 @@ export function createNarrativePlan(
   ];
 }
 
-export function createScriptSegments(beats: NarrativeBeat[], brief: CreativeBrief): ScriptSegment[] {
+export function createScriptSegments(
+  beats: NarrativeBeat[],
+  brief: CreativeBrief,
+): ScriptSegment[] {
   const narrationTemplates = [
     `你有没有认真想过，${brief.topic}？我们每天都能遇到它，却很少停下来问一句：问题到底出在哪里？`,
     "先把熟悉的现象放在眼前。看起来，每个人都能给出一个简单解释，但这些解释未必触及真正的原因。",

@@ -49,7 +49,7 @@ export function StageNavigation({
               <small>{stage.detail}</small>
             </span>
             <span className={available ? "script-stage-state ready" : "script-stage-state"}>
-              {available ? "已生成" : "待完成"}
+              {stage.id === "brief" ? "可编辑" : available ? "已生成" : "待完成"}
             </span>
           </button>
         );

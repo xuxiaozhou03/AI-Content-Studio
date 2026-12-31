@@ -13,10 +13,10 @@ export function NarrativeWorkbench({
   onContinue,
   onBack,
 }: NarrativeWorkbenchProps) {
-  function updateBeat(
+  function updateBeat<Field extends keyof NarrativeBeat>(
     id: string,
-    field: keyof NarrativeBeat,
-    value: string | number,
+    field: Field,
+    value: NarrativeBeat[Field],
   ) {
     onChange(
       beats.map((beat) => (beat.id === id ? { ...beat, [field]: value } : beat)),
