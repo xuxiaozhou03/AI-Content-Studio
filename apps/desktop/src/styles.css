@@ -3838,3 +3838,179 @@ body {
     flex-direction: column;
   }
 }
+
+
+/* AI-first canvas: use the desktop viewport instead of a narrow centered column. */
+.studio-project-first .studio-main {
+  width: min(100% - 80px, 1760px);
+  max-width: 1760px;
+  margin-inline: auto;
+}
+
+.project-workspace-heading,
+.project-workspace-header {
+  width: 100%;
+}
+
+.project-production-flow,
+.continuous-script-studio {
+  width: 100%;
+  min-width: 0;
+}
+
+.continuous-script-studio > .project-production-stage {
+  width: 100%;
+  min-width: 0;
+  padding: 34px 0 40px;
+}
+
+.continuous-script-studio .script-panel {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.continuous-script-studio .script-panel-heading {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.72fr) minmax(0, 1.28fr);
+  align-items: end;
+  gap: 36px;
+  margin-bottom: 26px;
+}
+
+.continuous-script-studio .script-panel-heading > div {
+  min-width: 0;
+}
+
+.continuous-script-studio .script-panel-heading p {
+  max-width: 560px;
+}
+
+.continuous-script-studio .script-step-index {
+  justify-self: end;
+}
+
+.continuous-script-studio .brief-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  gap: 14px 28px;
+  align-items: start;
+}
+
+.continuous-script-studio .brief-wide-field {
+  grid-column: 1 / -1;
+}
+
+.continuous-script-studio .argument-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.continuous-script-studio .argument-card {
+  min-width: 0;
+  height: 100%;
+}
+
+.continuous-script-studio .argument-support-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.continuous-script-studio .beat-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.continuous-script-studio .beat-card {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.continuous-script-studio .beat-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.continuous-script-studio .beat-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 0.7fr;
+  gap: 10px;
+}
+
+.continuous-script-studio .script-segment {
+  width: 100%;
+}
+
+.continuous-script-studio .segment-shot-card {
+  width: 100%;
+}
+
+.continuous-script-studio .shot-creative-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 18px 28px;
+}
+
+.continuous-script-studio .script-project-direction {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.62fr) minmax(0, 1.38fr);
+  align-items: start;
+  gap: 24px;
+  padding: 22px;
+}
+
+.continuous-script-studio .project-direction-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.project-workspace-footer {
+  width: 100%;
+}
+
+@media (max-width: 1180px) {
+  .studio-project-first .studio-main {
+    width: calc(100% - 48px);
+  }
+
+  .continuous-script-studio .argument-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .continuous-script-studio .beat-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .studio-project-first .studio-main {
+    width: calc(100% - 32px);
+  }
+
+  .continuous-script-studio .script-panel-heading,
+  .continuous-script-studio .brief-grid,
+  .continuous-script-studio .argument-list,
+  .continuous-script-studio .beat-list,
+  .continuous-script-studio .shot-creative-grid,
+  .continuous-script-studio .script-project-direction,
+  .continuous-script-studio .project-direction-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .continuous-script-studio .brief-wide-field {
+    grid-column: auto;
+  }
+
+  .continuous-script-studio .script-step-index {
+    justify-self: start;
+  }
+}
