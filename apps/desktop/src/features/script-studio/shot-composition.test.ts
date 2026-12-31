@@ -52,7 +52,6 @@ describe("Shot composition", () => {
     expect(getShotCompositionIssues(composition)).toHaveLength(1);
   });
 
-
   it("rejects invalid timing and crop geometry", () => {
     const composition = createShotCompositionPlan({
       shotId: "shot-invalid",
