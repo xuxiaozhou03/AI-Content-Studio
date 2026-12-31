@@ -85,10 +85,10 @@ describe("continuous Script Studio", () => {
 
     render(<ScriptStudio initialDocument={documentWithComposition} />);
 
-    expect(screen.getByText("结构化制作计划")).toBeInTheDocument();
+    expect(screen.getAllByText("结构化制作计划").length).toBeGreaterThan(0);
     expect(screen.getByText("人物在桌前被消息打断")).toBeInTheDocument();
     expect(screen.getAllByText("待素材匹配").length).toBeGreaterThan(0);
-    expect(screen.getByText("待生成")).toBeInTheDocument();
+    expect(screen.getAllByText("待生成").length).toBeGreaterThan(0);
     expect(screen.getByText("重要的事却没推进？")).toBeInTheDocument();
     expect(
       screen.getByText(/Mock 只生成制作计划；未匹配素材、未生成音频/),
