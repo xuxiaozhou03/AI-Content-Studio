@@ -21,6 +21,15 @@ describe("desktop workspace", () => {
     expect(screen.getByRole("button", { name: "创作者档案" })).toBeEnabled();
   });
 
+  it("opens Script Studio from the primary navigation", () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "脚本与分镜" }));
+
+    expect(screen.getByRole("heading", { name: "脚本与分镜" })).toBeInTheDocument();
+    expect(screen.getByText(/生成内容为确定性 Mock 模板/)).toBeInTheDocument();
+  });
+
   it("opens Creator Studio from the primary navigation", () => {
     render(<App />);
 
