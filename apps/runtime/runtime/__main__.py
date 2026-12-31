@@ -1,5 +1,8 @@
 from __future__ import annotations
-import json, os, platform
+
+import json
+import os
+import platform
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.1.0"
