@@ -10,7 +10,7 @@ interface GlobalAiComposerProps {
   context: AiSelectionContext | null;
   activeStage: WorkspaceStage;
   scriptDocument: ScriptDocument | null;
-  onDocumentChange: (document: ScriptDocument | null) => void;
+  onDocumentChange: (document: ScriptDocument | null, label?: string) => void;
   onClearContext: () => void;
 }
 
@@ -76,9 +76,9 @@ export function GlobalAiComposer({
     if (!task) return;
 
     if (status === "applied") {
-      onDocumentChange(task.suggestion.proposedDocument);
+      onDocumentChange(task.suggestion.proposedDocument, `应用建议 · ${task.suggestion.title}`);
     } else if (status === "undone") {
-      onDocumentChange(task.suggestion.beforeDocument);
+      onDocumentChange(task.suggestion.beforeDocument, `撤销建议 · ${task.suggestion.title}`);
     }
 
     setTasksByScope((current) => ({
