@@ -1,13 +1,21 @@
 import { Plus, Trash2 } from "lucide-react";
-import type { ScriptSegment, ScriptShot } from "../model";
+import type { ProjectDirection, ScriptSegment, ScriptShot } from "../model";
 
 interface ScriptWorkbenchProps {
   segments: ScriptSegment[];
+  direction: ProjectDirection;
+  onDirectionChange: (direction: ProjectDirection) => void;
   onChange: (segments: ScriptSegment[]) => void;
   onBack: () => void;
 }
 
-export function ScriptWorkbench({ segments, onChange, onBack }: ScriptWorkbenchProps) {
+export function ScriptWorkbench({
+  segments,
+  direction,
+  onDirectionChange,
+  onChange,
+  onBack,
+}: ScriptWorkbenchProps) {
   function updateSegment<Field extends "narration" | "shotRequest" | "durationSeconds">(
     id: string,
     field: Field,
@@ -78,6 +86,38 @@ export function ScriptWorkbench({ segments, onChange, onBack }: ScriptWorkbenchP
         </div>
         <span className="script-step-index">04</span>
       </div>
+
+      <section className="script-project-direction">
+        <div className="script-project-direction-heading">
+          <div>
+            <span className="script-eyebrow">PROJECT-WIDE DIRECTION</span>
+            <h3>全片统一视听基调</h3>
+            <p>这是所有镜头默认遵循的创作约束；具体镜头可以补充更细的画面和声音处理。</p>
+          </div>
+        </div>
+        <div className="segment-shot-grid">
+          <label className="script-field">
+            <span>整体画面基调</span>
+            <textarea
+              rows={2}
+              value={direction.visualStyle}
+              onChange={(event) =>
+                onDirectionChange({ ...direction, visualStyle: event.target.value })
+              }
+            />
+          </label>
+          <label className="script-field">
+            <span>整体声音基调</span>
+            <textarea
+              rows={2}
+              value={direction.soundStyle}
+              onChange={(event) =>
+                onDirectionChange({ ...direction, soundStyle: event.target.value })
+              }
+            />
+          </label>
+        </div>
+      </section>
 
       <div className="script-output-summary">
         <div>
