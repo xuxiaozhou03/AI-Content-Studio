@@ -332,11 +332,15 @@ fn runtime_request(
         .set_write_timeout(Some(Duration::from_secs(5)))
         .map_err(|error| format!("无法设置 Runtime 写入超时：{error}"))?;
 
-    write!(
-        stream,
-        "{method} {path} HTTP/1.0\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {token}\r\nConnection: close\r\n"
-    )
-    .map_err(|error| format!("无法写入 Runtime 请求：{error}"))?;
+    let request_head = format!(
+        "{method} {path} HTTP/1.0\r\n\\
+         Host: 127.0.0.1\r\n\\
+         Authorization: Bearer {token}\r\n\\
+         Connection: close\r\n"
+    );
+    stream
+        .write_all(request_head.as_bytes())
+        .map_err(|error| format!("无法写入 Runtime 请求：{error}"))?;
     if has_payload {
         write!(
             stream,
@@ -380,7 +384,9 @@ fn runtime_connection(process: &RuntimeProcess) -> Result<(u16, String), String>
 }
 
 #[tauri::command]
-fn runtime_agent_providers(process: State<'_, RuntimeProcess>) -> Result<serde_json::Value, String> {
+fn runtime_agent_providers(
+    process: State<'_, RuntimeProcess>,
+) -> Result<serde_json::Value, String> {
     let (port, token) = runtime_connection(&process)?;
     runtime_request(port, &token, "GET", "/v1/agent/providers", None)
 }
