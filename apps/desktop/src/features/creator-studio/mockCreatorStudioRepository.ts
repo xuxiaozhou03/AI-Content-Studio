@@ -242,8 +242,9 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
             if (!candidateIds.has(item.id)) return [item];
             const acceptedEvidence = item.evidenceIds.filter((id) =>
               snapshot.evidence.some(
-              (candidate) => candidate.id === id && candidate.reviewStatus === "accepted",
-            ),
+                (candidate) =>
+                  candidate.id === id && candidate.reviewStatus === "accepted",
+              ),
             );
             if (acceptedEvidence.length === 0) return [];
             const sourceAssetIds = acceptedEvidence
@@ -254,12 +255,14 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
             const remainingEvidence = snapshot.evidence.find(
               (candidate) => candidate.id === acceptedEvidence[0],
             );
-            return [{
-              ...item,
-              statement: remainingEvidence?.summary ?? item.statement,
-              evidenceIds: acceptedEvidence,
-              sourceAssetIds: [...new Set(sourceAssetIds)],
-            }];
+            return [
+              {
+                ...item,
+                statement: remainingEvidence?.summary ?? item.statement,
+                evidenceIds: acceptedEvidence,
+                sourceAssetIds: [...new Set(sourceAssetIds)],
+              },
+            ];
           }),
         };
       }
@@ -269,12 +272,14 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
     async promoteHypothesis(hypothesisId) {
       const hypothesis = snapshot.hypotheses.find((item) => item.id === hypothesisId);
       if (!hypothesis) throw new Error("找不到对应的风格假设。");
-      const supportingEvidence = hypothesis.evidenceIds
-        .map((id) => snapshot.evidence.find((item) => item.id === id))
-        .filter((item): item is NonNullable<typeof item> => Boolean(item));
-      const supportingAssets = supportingEvidence
-        .map((item) => snapshot.assets.find((asset) => asset.id === item.sourceAssetId))
-        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+      const supportingEvidence = hypothesis.evidenceIds.flatMap((id) => {
+        const evidence = snapshot.evidence.find((item) => item.id === id);
+        return evidence ? [evidence] : [];
+      });
+      const supportingAssets = supportingEvidence.flatMap((item) => {
+        const asset = snapshot.assets.find((candidate) => candidate.id === item.sourceAssetId);
+        return asset ? [asset] : [];
+      });
       const distinctPracticeAssets = new Set(
         supportingAssets.filter((asset) => asset.kind === "practice").map((asset) => asset.id),
       );
