@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "AI Content Studio desktop application"
 authors = ["AI Content Studio"]
 edition = "2021"
+rust-version = "1.94.1"
 [lib]
 name = "ai_content_studio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]

@@ -10,7 +10,7 @@
 
 ## 环境要求
 
-macOS、Xcode Command Line Tools、Rust stable、Node.js 22、pnpm 10.12.1、Python 3.11+。Tauri 系统依赖参见 https://v2.tauri.app/start/prerequisites/
+macOS、Xcode Command Line Tools、Rust 1.94.1（由仓库根目录 `rust-toolchain.toml` 固定）、Node.js 22、pnpm 10.12.1、Python 3.11+。Cargo 按 crate 的 `rust-version` 选择兼容依赖，避免无锁文件解析时引入要求更高编译器的 SemVer 兼容版本。Tauri 系统依赖参见 https://v2.tauri.app/start/prerequisites/
 
 记录本机环境：
 
