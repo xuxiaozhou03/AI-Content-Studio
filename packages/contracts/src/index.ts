@@ -30,3 +30,41 @@ export function isRuntimeHealth(value: unknown): value is RuntimeHealth {
     typeof v.processId === "number"
   );
 }
+
+export type AgentProviderId = "anthropic" | "openai";
+
+export interface AgentProvider {
+  id: AgentProviderId;
+  name: string;
+  installed: boolean;
+  authenticated: boolean;
+  capabilities: string[];
+  executable: boolean;
+  model: string;
+}
+
+export interface AgentProvidersResponse {
+  providers: AgentProvider[];
+}
+
+export interface AgentRunRequest {
+  provider: AgentProviderId;
+  prompt: string;
+  context: string;
+}
+
+export interface AgentRunResponse {
+  requestId: string;
+  status: "completed";
+  provider: AgentProviderId;
+  model: string;
+  assistantMessage: string;
+  applied: false;
+}
+
+export interface AgentRuntimeError {
+  error: {
+    code: string;
+    message: string;
+  };
+}
