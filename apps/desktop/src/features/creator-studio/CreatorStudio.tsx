@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowDownToLine,
   Check,
@@ -74,11 +74,24 @@ export function CreatorStudio({
     });
   }, [filter, snapshot]);
 
+  function updateFilter(nextFilter: "all" | CreatorSourceKind) {
+    setFilter(nextFilter);
+    const nextEvidence = snapshot?.evidence.find((evidence) => {
+      if (nextFilter === "all") return true;
+      const asset = snapshot.assets.find((item) => item.id === evidence.sourceAssetId);
+      return asset?.kind === nextFilter;
+    });
+    if (nextEvidence) {
+      setSelectedEvidenceId(nextEvidence.id);
+      setReviewReason(nextEvidence.reviewNote ?? "");
+    }
+  }
+
   async function refresh() {
     setSnapshot(await repository.getSnapshot());
   }
 
-  async function submitImport(event: React.FormEvent<HTMLFormElement>) {
+  async function submitImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || !selectedFile || !rightsNote.trim()) {
       setError("请填写作品名称、选择文件并说明来源或授权范围。");
@@ -250,9 +263,9 @@ export function CreatorStudio({
               <h2>风格证据</h2>
             </div>
             <div className="creator-filter" role="group" aria-label="证据来源筛选">
-              <button type="button" className={filter === "all" ? "selected" : ""} onClick={() => setFilter("all")}>全部</button>
-              <button type="button" className={filter === "reference" ? "selected" : ""} onClick={() => setFilter("reference")}>参考</button>
-              <button type="button" className={filter === "practice" ? "selected" : ""} onClick={() => setFilter("practice")}>个人</button>
+              <button type="button" className={filter === "all" ? "selected" : ""} onClick={() => updateFilter("all")}>全部</button>
+              <button type="button" className={filter === "reference" ? "selected" : ""} onClick={() => updateFilter("reference")}>参考</button>
+              <button type="button" className={filter === "practice" ? "selected" : ""} onClick={() => updateFilter("practice")}>个人</button>
             </div>
           </div>
           <div className="evidence-list">

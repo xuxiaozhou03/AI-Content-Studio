@@ -247,8 +247,12 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
             const sourceAssetIds = acceptedEvidence
               .map((id) => snapshot.evidence.find((candidate) => candidate.id === id)?.sourceAssetId)
               .filter((id): id is string => Boolean(id));
+            const remainingEvidence = snapshot.evidence.find(
+              (candidate) => candidate.id === acceptedEvidence[0],
+            );
             return [{
               ...item,
+              statement: remainingEvidence?.summary ?? item.statement,
               evidenceIds: acceptedEvidence,
               sourceAssetIds: [...new Set(sourceAssetIds)],
             }];

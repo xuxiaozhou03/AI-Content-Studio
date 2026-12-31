@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   AudioLines,
@@ -23,7 +23,7 @@ const navigation = [
   { label: "脚本与分镜", icon: Clapperboard, view: "disabled" },
   { label: "视听方案", icon: AudioLines, view: "disabled" },
   { label: "素材库", icon: FolderOpen, view: "disabled" },
-];
+] as const;
 function StatusPill({ state }: { state: RuntimeStatus["state"] }) {
   const labels: Record<RuntimeStatus["state"], string> = {
     stopped: "已停止",
@@ -96,7 +96,9 @@ export function App() {
                 type="button"
                 disabled={disabled}
                 onClick={() => {
-                  if (!disabled) setActiveView(view);
+                  if (view === "dashboard" || view === "creator") {
+                    setActiveView(view);
+                  }
                 }}
               >
                 <Icon size={17} />
@@ -117,7 +119,11 @@ export function App() {
           </div>
         </div>
       </aside>
-      <main className={activeView === "creator" ? "main-content creator-main-content" : "main-content"}>
+      <main
+        className={
+          activeView === "creator" ? "main-content creator-main-content" : "main-content"
+        }
+      >
         {activeView === "creator" ? (
           <CreatorStudio />
         ) : (
