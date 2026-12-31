@@ -1,50 +1,50 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
-  AudioLines,
-  Clapperboard,
-  FolderOpen,
-  Gauge,
   LayoutDashboard,
-  Play,
-  Plus,
   Settings2,
   Sparkles,
-  Square,
   WandSparkles,
 } from "lucide-react";
 import type { RuntimeStatus } from "@studio/contracts";
 import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
-import { ScriptStudio } from "../features/script-studio/ScriptStudio";
+import { CreatorDirectory } from "../features/workspace/CreatorDirectory";
+import { GlobalAiComposer } from "../features/workspace/GlobalAiComposer";
+import { ProjectOverview } from "../features/workspace/ProjectOverview";
+import { ProjectWorkspace } from "../features/workspace/ProjectWorkspace";
+import {
+  initialCreators,
+  initialProjects,
+  type AiSelectionContext,
+  type CreatorSummary,
+  type ProjectSummary,
+  type WorkspaceStage,
+} from "../features/workspace/model";
 import type { ScriptDocument } from "../features/script-studio/model";
-import { VisualAudioStudio } from "../features/visual-audio-studio/VisualAudioStudio";
 import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
 
-type Page = "overview" | "creator" | "script" | "direction";
+type AppView = "overview" | "creators" | "creator-detail" | "project";
 
-const navigation = [
-  { label: "创作总览", icon: LayoutDashboard, page: "overview" as const, enabled: true },
-  { label: "创作者档案", icon: Sparkles, page: "creator" as const, enabled: true },
-  { label: "脚本与分镜", icon: Clapperboard, page: "script" as const, enabled: true },
-  { label: "视听方案", icon: AudioLines, page: "direction" as const, enabled: true },
-  { label: "素材库", icon: FolderOpen, page: "overview" as const, enabled: false },
-] as const;
+const runtimeLabels: Record<RuntimeStatus["state"], string> = {
+  stopped: "Runtime 已停止",
+  starting: "Runtime 启动中",
+  running: "Runtime 运行中",
+  error: "Runtime 异常",
+  unavailable: "Runtime 未连接",
+};
 
-function StatusPill({ state }: { state: RuntimeStatus["state"] }) {
-  const labels: Record<RuntimeStatus["state"], string> = {
-    stopped: "已停止",
-    starting: "启动中",
-    running: "运行中",
-    error: "异常",
-    unavailable: "未连接",
-  };
-  const className = `status-pill ${state}`;
-
+function RuntimeControl({
+  status,
+  onToggle,
+}: {
+  status: RuntimeStatus;
+  onToggle: () => void;
+}) {
   return (
-    <span className={className}>
-      <span />
-      {labels[state]}
-    </span>
+    <button className="runtime-control" type="button" onClick={onToggle}>
+      <Activity size={14} />
+      <span>{runtimeLabels[status.state]}</span>
+    </button>
   );
 }
 
@@ -53,13 +53,26 @@ export function App() {
     state: "unavailable",
     message: "正在检查本地运行时…",
   });
-  const [busy, setBusy] = useState(false);
-  const [activePage, setActivePage] = useState<Page>("overview");
-  const [scriptDocument, setScriptDocument] = useState<ScriptDocument | null>(null);
+  const [runtimeBusy, setRuntimeBusy] = useState(false);
+  const [view, setView] = useState<AppView>("overview");
+  const [projects, setProjects] = useState(initialProjects);
+  const [creators, setCreators] = useState(initialCreators);
+  const [activeProject, setActiveProject] = useState<ProjectSummary | null>(null);
+  const [activeCreator, setActiveCreator] = useState<CreatorSummary | null>(null);
+  const [stage, setStage] = useState<WorkspaceStage>("script");
+  const [scriptDocuments, setScriptDocuments] = useState<
+    Record<string, ScriptDocument | null>
+  >({});
+  const [selectionContext, setSelectionContext] =
+    useState<AiSelectionContext | null>(null);
 
-  async function refresh() {
-    setRuntime(await getRuntimeStatus());
-  }
+  const activeScriptDocument = activeProject
+    ? scriptDocuments[activeProject.id] ?? null
+    : null;
+  const aiScopeLabel = useMemo(
+    () => (activeProject ? `项目：${activeProject.title}` : "全局创作空间"),
+    [activeProject],
+  );
 
   useEffect(() => {
     let active = true;
@@ -79,10 +92,13 @@ export function App() {
     };
   }, []);
 
-  async function handleRuntime(action: "start" | "stop") {
-    setBusy(true);
+  async function toggleRuntime() {
+    if (runtimeBusy) return;
+
+    setRuntimeBusy(true);
     try {
-      const result = action === "start" ? await startRuntime() : await stopRuntime();
+      const result =
+        runtime.state === "running" ? await stopRuntime() : await startRuntime();
       setRuntime(result.status);
     } catch (error) {
       setRuntime({
@@ -90,232 +106,182 @@ export function App() {
         message: error instanceof Error ? error.message : "运行时操作失败",
       });
     } finally {
-      setBusy(false);
+      setRuntimeBusy(false);
     }
   }
 
-  const running = runtime.state === "running";
+  function openProject(project: ProjectSummary) {
+    setActiveProject(project);
+    setActiveCreator(null);
+    setStage("script");
+    setSelectionContext(null);
+    setView("project");
+  }
+
+  function createProject(title: string, creator: CreatorSummary) {
+    const nextProject: ProjectSummary = {
+      id: `project-${Date.now()}`,
+      title,
+      description: "从一个创作意图开始，逐步形成观点、叙事和视听表达。",
+      creatorId: creator.id,
+      creatorName: creator.name,
+      status: "创作中",
+      progress: 0,
+      updatedAt: "刚刚创建",
+      accent: "violet",
+    };
+
+    setProjects((current) => [nextProject, ...current]);
+    openProject(nextProject);
+  }
+
+  function createCreator() {
+    const nextCreator: CreatorSummary = {
+      id: `creator-${Date.now()}`,
+      name: `新创作者 ${creators.length + 1}`,
+      tagline: "待建立风格画像",
+      focus: "通过作品、创作选择和反馈逐步形成独立的创作者身份。",
+      works: 0,
+      rules: 0,
+      accent: "violet",
+    };
+
+    setCreators((current) => [...current, nextCreator]);
+    setActiveCreator(nextCreator);
+    setView("creator-detail");
+  }
+
+  function updateScriptDocument(document: ScriptDocument | null) {
+    if (!activeProject) return;
+    setScriptDocuments((current) => ({
+      ...current,
+      [activeProject.id]: document,
+    }));
+  }
+
+  function selectCreator(creator: CreatorSummary) {
+    setActiveCreator(creator);
+    setView("creator-detail");
+  }
+
+  let scopeLabel = "全局创作空间";
+  if (view === "project" && activeProject) {
+    scopeLabel = aiScopeLabel;
+  } else if (view === "creator-detail" && activeCreator) {
+    scopeLabel = `创作者档案：${activeCreator.name}`;
+  }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">
-            <WandSparkles size={19} />
-          </div>
-          <div>
-            <strong>CONTENT STUDIO</strong>
-            <span>LOCAL CREATIVE SYSTEM</span>
-          </div>
-        </div>
+    <div className="studio-v2">
+      <header className="studio-topbar">
+        <button
+          className="studio-brand"
+          type="button"
+          onClick={() => {
+            setView("overview");
+            setSelectionContext(null);
+          }}
+        >
+          <span className="studio-brand-mark">
+            <WandSparkles size={18} />
+          </span>
+          <span>
+            <strong>AI CONTENT STUDIO</strong>
+            <small>CREATIVE PRODUCTION SYSTEM</small>
+          </span>
+        </button>
 
-        <div className="workspace-label">WORKSPACE</div>
-        <nav aria-label="主导航">
-          {navigation.map(({ label, icon: Icon, page, enabled }) => (
-            <button
-              className={activePage === page && enabled ? "nav-item active" : "nav-item"}
-              key={label}
-              type="button"
-              disabled={!enabled}
-              onClick={() => setActivePage(page)}
-            >
-              <Icon size={17} />
-              <span>{label}</span>
-              {activePage === page && enabled && <span className="nav-indicator" />}
-            </button>
-          ))}
+        <nav className="studio-primary-nav" aria-label="主导航">
+          <button
+            className={view === "overview" || view === "project" ? "active" : ""}
+            type="button"
+            onClick={() => {
+              setView("overview");
+              setSelectionContext(null);
+            }}
+          >
+            <LayoutDashboard size={15} />
+            创作总览
+          </button>
+          <button
+            className={view === "creators" || view === "creator-detail" ? "active" : ""}
+            type="button"
+            onClick={() => {
+              setView("creators");
+              setActiveProject(null);
+              setSelectionContext(null);
+            }}
+          >
+            <Sparkles size={15} />
+            创作者档案
+          </button>
         </nav>
 
-        <div className="sidebar-bottom">
-          <button className="nav-item" type="button" disabled>
-            <Settings2 size={17} />
-            <span>设置</span>
-          </button>
-          <div className="local-note">
-            <span className="local-dot" />
-            本地优先 · 数据留在设备
-          </div>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        {activePage === "creator" ? (
-          <CreatorStudio onBack={() => setActivePage("overview")} />
-        ) : null}
-        <div hidden={activePage !== "script"}>
-          <ScriptStudio
-            onBack={() => setActivePage("overview")}
-            onDocumentChange={setScriptDocument}
+        <div className="studio-topbar-actions">
+          <RuntimeControl
+            status={runtime}
+            onToggle={() => void toggleRuntime()}
           />
+          <button
+            className="studio-icon-button"
+            type="button"
+            aria-label="设置"
+            disabled
+          >
+            <Settings2 size={16} />
+          </button>
         </div>
-        <div hidden={activePage !== "direction"}>
-          <VisualAudioStudio scriptDocument={scriptDocument} />
-        </div>
-        {activePage === "overview" && (
-          <>
-            <header className="topbar">
-              <div className="breadcrumb">
-                工作空间 <span>/</span> <strong>创作总览</strong>
-              </div>
-              <div className="topbar-right">
-                <span className="device-label">MACOS · APPLE SILICON</span>
-                <div className="avatar">AC</div>
-              </div>
-            </header>
+      </header>
 
-            <section className="welcome">
-              <div>
-                <div className="eyebrow">
-                  <span className="eyebrow-line" /> YOUR CREATIVE WORKSPACE
-                </div>
-                <h1>让观点，成为作品。</h1>
-                <p>从创作意图出发，把素材、叙事与个人表达组织成完整作品。</p>
-              </div>
-              <button className="primary-button" type="button" disabled>
-                <Plus size={17} />
-                新建创作项目 <span className="soon">即将开放</span>
-              </button>
-            </section>
+      <main className="studio-main">
+        {view === "overview" && (
+          <ProjectOverview
+            projects={projects}
+            creators={creators}
+            onOpenProject={openProject}
+            onCreateProject={createProject}
+          />
+        )}
 
-            <section className="runtime-panel" aria-label="本地运行时状态">
-              <div className="runtime-copy">
-                <div className="runtime-icon">
-                  <Activity size={19} />
-                </div>
-                <div>
-                  <div className="panel-title">
-                    Local Runtime <StatusPill state={runtime.state} />
-                  </div>
-                  <p>{runtime.message}</p>
-                </div>
-              </div>
-              <div className="runtime-actions">
-                <button
-                  className="ghost-button"
-                  type="button"
-                  onClick={() => void refresh()}
-                  disabled={busy}
-                >
-                  刷新状态
-                </button>
-                {running ? (
-                  <button
-                    className="danger-button"
-                    type="button"
-                    onClick={() => void handleRuntime("stop")}
-                    disabled={busy}
-                  >
-                    <Square size={14} />
-                    停止运行时
-                  </button>
-                ) : (
-                  <button
-                    className="primary-button compact"
-                    type="button"
-                    onClick={() => void handleRuntime("start")}
-                    disabled={busy}
-                  >
-                    <Play size={14} />
-                    启动运行时
-                  </button>
-                )}
-              </div>
-            </section>
+        {view === "creators" && (
+          <CreatorDirectory
+            creators={creators}
+            onSelectCreator={selectCreator}
+            onCreateCreator={createCreator}
+          />
+        )}
 
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">FOUNDATION</span>
-                <h2>创作工作流</h2>
-              </div>
-              <span className="muted-label">逐步解锁 · P0 FOUNDATION</span>
-            </div>
-            <section className="workflow-grid">
-              <article className="workflow-card featured">
-                <div className="card-top">
-                  <span className="card-icon purple">
-                    <Sparkles size={18} />
-                  </span>
-                  <span className="card-index">01 / IDENTITY</span>
-                </div>
-                <h3>创作者档案</h3>
-                <p>理解你的观点、叙事方式与视听表达，建立有证据、可修正的个人风格档案。</p>
-                <div className="card-footer">
-                  <span className="status-dot pending" />
-                  P0-01 · 原型开发中
-                </div>
-              </article>
-              <article className="workflow-card">
-                <div className="card-top">
-                  <span className="card-icon blue">
-                    <Clapperboard size={18} />
-                  </span>
-                  <span className="card-index">02 / STORY</span>
-                </div>
-                <h3>脚本与分镜</h3>
-                <p>从创作简报到观点、叙事结构、脚本段落与镜头需求。</p>
-                <div className="card-footer">
-                  <span className="status-dot pending" />
-                  P0-02 · 原型开发中
-                </div>
-              </article>
-              <article className="workflow-card">
-                <div className="card-top">
-                  <span className="card-icon orange">
-                    <AudioLines size={18} />
-                  </span>
-                  <span className="card-index">03 / DIRECTION</span>
-                </div>
-                <h3>视听方案</h3>
-                <p>把镜头、旁白、音乐与音效放进同一条可审核的表达时间线。</p>
-                <div className="card-footer">
-                  <span className="status-dot pending" />
-                  P0-03 · 原型已接入，待验收
-                </div>
-              </article>
-            </section>
+        {creators.map((creator) => (
+          <div
+            className="workspace-page creator-detail-page"
+            hidden={view !== "creator-detail" || activeCreator?.id !== creator.id}
+            key={creator.id}
+          >
+            <CreatorStudio
+              creatorName={creator.name}
+              onBack={() => setView("creators")}
+            />
+          </div>
+        ))}
 
-            <section className="bottom-grid">
-              <div className="info-card">
-                <div className="info-heading">
-                  <Gauge size={16} />
-                  <strong>工程状态</strong>
-                </div>
-                <div className="metric-row">
-                  <span>桌面宿主</span>
-                  <strong>Tauri 2</strong>
-                </div>
-                <div className="metric-row">
-                  <span>前端应用</span>
-                  <strong>React · TypeScript</strong>
-                </div>
-                <div className="metric-row">
-                  <span>本地运行时</span>
-                  <strong>Python · HTTP loopback</strong>
-                </div>
-                <div className="metric-row">
-                  <span>契约版本</span>
-                  <strong>v1.0.0</strong>
-                </div>
-              </div>
-              <div className="info-card note-card">
-                <div className="info-heading">
-                  <WandSparkles size={16} />
-                  <strong>产品原则</strong>
-                </div>
-                <blockquote>
-                  素材是表达的载体，观点是作品的核心。AI
-                  负责理解与执行，创作者始终掌握方向和最终决定权。
-                </blockquote>
-                <span className="note-caption">MATERIALS · PERSPECTIVE · PERSONAL VOICE</span>
-              </div>
-            </section>
-            <footer className="app-footer">
-              <span>AI CONTENT STUDIO</span>
-              <span>FOUNDATION BUILD · 0.1.0</span>
-            </footer>
-          </>
+        {view === "project" && activeProject && (
+          <ProjectWorkspace
+            key={activeProject.id}
+            project={activeProject}
+            stage={stage}
+            scriptDocument={activeScriptDocument}
+            onStageChange={setStage}
+            onScriptDocumentChange={updateScriptDocument}
+            onSelectionChange={setSelectionContext}
+          />
         )}
       </main>
+
+      <GlobalAiComposer
+        scopeLabel={scopeLabel}
+        context={selectionContext}
+        onClearContext={() => setSelectionContext(null)}
+      />
     </div>
   );
 }

@@ -15,9 +15,10 @@ import { StyleMap } from "./components/StyleMap";
 
 interface CreatorStudioProps {
   onBack: () => void;
+  creatorName?: string;
 }
 
-export function CreatorStudio({ onBack }: CreatorStudioProps) {
+export function CreatorStudio({ onBack, creatorName = "我的创作者档案" }: CreatorStudioProps) {
   const [sources, setSources] = useState(initialSources);
   const [hypotheses, setHypotheses] = useState(initialHypotheses);
   const [sourceKind, setSourceKind] = useState<SourceKind>("practice");
@@ -82,7 +83,7 @@ export function CreatorStudio({ onBack }: CreatorStudioProps) {
     const added = Array.from(files).map((file, index) => ({
       id: `import-${Date.now()}-${index}`,
       title: file.name,
-      creator: kind === "reference" ? "导入的参考作品" : "我的作品",
+      creator: kind === "reference" ? "导入的参考作品" : creatorName,
       kind,
       format: getImportedFileFormat(file),
       note: "已加入本次原型会话；文件内容尚未上传或分析。",
@@ -107,7 +108,7 @@ export function CreatorStudio({ onBack }: CreatorStudioProps) {
           <div className="eyebrow identity-eyebrow">
             <span className="eyebrow-line" /> CREATOR IDENTITY ENGINE
           </div>
-          <h1>创作者档案</h1>
+          <h1>{creatorName} · 创作者档案</h1>
           <p>让系统理解你的表达方式，但每一条判断都由你掌控。</p>
         </div>
         <div className="profile-version">
