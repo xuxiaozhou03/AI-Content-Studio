@@ -35,15 +35,31 @@ export interface ScriptShot {
   id: string;
   title: string;
   shotRequest: string;
-  visualTreatment: string;
-  soundDesign: string;
+  script: string;
+  visual: string;
+  audio: string;
+  subtitle: string;
   assetRequest: string;
+}
+
+export type VisualTransitionType = "cut" | "dissolve" | "fade" | "match-cut";
+export type AudioTransitionType = "continuous" | "crossfade" | "hard-cut" | "silence";
+
+export interface ShotTransition {
+  id: string;
+  fromShotId: string;
+  toShotId: string;
+  visualType: VisualTransitionType;
+  durationSeconds: number;
+  audioType: AudioTransitionType;
+  note: string;
 }
 
 export interface ScriptSegment {
   id: string;
   beatId: string;
   title: string;
+  /** Aggregate projection retained for existing scene-analysis adapters; Shot.script is authoritative. */
   narration: string;
   durationSeconds: number;
   shotRequest: string;
@@ -52,12 +68,16 @@ export interface ScriptSegment {
 
 export interface ProjectDirection {
   visualStyle: string;
+  narrativeStructure: string;
   soundStyle: string;
+  productionRules: string;
 }
 
 export const initialProjectDirection: ProjectDirection = {
   visualStyle: "真实、克制、有观察感；优先自然光和真实环境，镜头运动必须服务叙事。",
+  narrativeStructure: "Hook 建立问题，论点逐层推进，在关键判断处形成转折，最后回应开场并交代边界。",
   soundStyle: "旁白优先；音乐建立情绪但不替代表达，音效有明确来源，关键判断处允许留白。",
+  productionRules: "统一画幅与字幕规范；镜头节奏服务信息密度；保留素材来源与生成版本记录。",
 };
 
 export interface ScriptDocument {
@@ -66,6 +86,7 @@ export interface ScriptDocument {
   beats: NarrativeBeat[];
   direction: ProjectDirection;
   segments: ScriptSegment[];
+  transitions?: ShotTransition[];
 }
 
 export const initialBrief: CreativeBrief = {
@@ -156,22 +177,49 @@ export function createScriptSegments(
     "所以，结论不应该比证据走得更远。看清问题成立的条件，也看见它的边界，才是这段讨论真正想留下的东西。",
   ];
 
-  return beats.map((beat, index) => ({
-    id: `script-${beat.id}`,
-    beatId: beat.id,
-    title: beat.title,
-    narration: narrationTemplates[index] ?? "",
-    durationSeconds: beat.durationSeconds,
-    shotRequest: beat.shotRequest,
-    shots: [
+  return beats.map((beat, index) => {
+    const narration = narrationTemplates[index] ?? "";
+
+    return {
+      id: `script-${beat.id}`,
+      beatId: beat.id,
+      title: beat.title,
+      narration,
+      durationSeconds: beat.durationSeconds,
+      shotRequest: beat.shotRequest,
+      shots: [
+        {
+          id: `shot-${beat.id}-01`,
+          title: "主镜头",
+          shotRequest: beat.shotRequest,
+          script: narration,
+          visual: "明确主体、动作和环境关系；景别与运镜要服务本段叙事，不用无关空镜填充。",
+          audio: "旁白优先；根据画面动作补充必要环境声或音效，音乐为本段情绪留出空间。",
+          subtitle: "",
+          assetRequest: beat.shotRequest,
+        },
+      ],
+    };
+  });
+}
+
+export function createDefaultTransitions(segments: ScriptSegment[]): ShotTransition[] {
+  const shots = segments.flatMap((segment) => segment.shots);
+
+  return shots.slice(0, -1).flatMap((shot, index) => {
+    const nextShot = shots[index + 1];
+    if (!nextShot) return [];
+
+    return [
       {
-        id: `shot-${beat.id}-01`,
-        title: "主镜头",
-        shotRequest: beat.shotRequest,
-        visualTreatment: "明确主体、动作和环境关系；景别与运镜要服务本段叙事，不用无关空镜填充。",
-        soundDesign: "旁白优先；根据画面动作补充必要环境声或音效，音乐为本段情绪留出空间。",
-        assetRequest: beat.shotRequest,
+        id: `transition-${shot.id}-${nextShot.id}`,
+        fromShotId: shot.id,
+        toShotId: nextShot.id,
+        visualType: "cut" as const,
+        durationSeconds: 0,
+        audioType: "continuous" as const,
+        note: "根据前后镜头的叙事关系决定是否需要更明显的衔接。",
       },
-    ],
-  }));
+    ];
+  });
 }

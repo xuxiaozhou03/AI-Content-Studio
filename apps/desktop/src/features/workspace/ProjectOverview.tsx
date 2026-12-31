@@ -32,9 +32,9 @@ export function ProjectOverview({
     <section className="workspace-page project-overview">
       <div className="workspace-page-heading">
         <div>
-          <span className="studio-eyebrow">YOUR CREATIVE WORKSPACE</span>
-          <h1>让每个想法，成为一条作品。</h1>
-          <p>所有视频项目都在这里持续生长。选择一个项目，继续和 AI 一起完成它。</p>
+          <span className="studio-eyebrow">PROJECTS</span>
+          <h1>视频项目</h1>
+          <p>选择一个项目继续创作，或从新的创作意图开始。</p>
         </div>
         <button className="studio-primary-button" type="button" onClick={() => setCreating(true)}>
           <Plus size={16} />
@@ -53,7 +53,7 @@ export function ProjectOverview({
           <div className="new-project-heading">
             <div>
               <span className="studio-eyebrow">NEW PROJECT</span>
-              <h2>从一个创作意图开始</h2>
+              <h2>新建视频项目</h2>
             </div>
             <button
               className="ai-console-icon-button"
@@ -125,7 +125,7 @@ export function ProjectOverview({
       <div className="workspace-section-heading">
         <div>
           <span className="studio-eyebrow">PROJECTS</span>
-          <h2>视频项目</h2>
+          <h2>全部项目</h2>
         </div>
         <span className="studio-muted">{projects.length} 个项目</span>
       </div>
