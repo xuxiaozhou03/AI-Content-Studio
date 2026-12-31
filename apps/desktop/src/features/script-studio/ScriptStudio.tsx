@@ -9,7 +9,13 @@ import type {
   ScriptStage,
   ThesisPlan,
 } from "./model";
-import { createNarrativePlan, createScriptSegments, createThesisPlan, initialBrief, initialProjectDirection } from "./model";
+import {
+  createNarrativePlan,
+  createScriptSegments,
+  createThesisPlan,
+  initialBrief,
+  initialProjectDirection,
+} from "./model";
 import { BriefEditor } from "./components/BriefEditor";
 import { NarrativeWorkbench } from "./components/NarrativeWorkbench";
 import { ScriptWorkbench } from "./components/ScriptWorkbench";
@@ -120,7 +126,7 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
             <span className="script-eyebrow-line" /> SCRIPT & STORYBOARD STUDIO
           </div>
           <h1>脚本与分镜</h1>
-          <p>先形成值得表达的观点，再设计叙事，最后把每段脚本转成镜头需求。</p>
+          <p>先明确创作意图，再形成观点和叙事；最后按段落拆解脚本，并为每个镜头设计画面、声音和素材需求。</p>
         </div>
         <div className="script-prototype-mark">
           <Sparkles size={15} />
