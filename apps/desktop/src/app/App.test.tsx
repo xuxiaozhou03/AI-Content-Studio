@@ -103,9 +103,7 @@ describe("project-centric creative workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: /创作者档案/ }));
     fireEvent.click(screen.getByRole("button", { name: /创作者 B/ }));
 
-    const selectedText = screen.getByText(
-      "让系统理解你的表达方式，但每一条判断都由你掌控。",
-    );
+    const selectedText = screen.getByText("让系统理解你的表达方式，但每一条判断都由你掌控。");
     const range = document.createRange();
     range.selectNodeContents(selectedText);
     window.getSelection()?.removeAllRanges();
