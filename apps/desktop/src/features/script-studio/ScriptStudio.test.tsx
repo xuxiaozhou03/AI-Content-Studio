@@ -15,7 +15,7 @@ describe("Script & Storyboard prototype", () => {
     const approveNarrative = screen.getByRole("button", { name: "确认叙事结构" });
     expect(approveNarrative).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "观点与论证" }));
+    fireEvent.click(screen.getByRole("button", { name: /观点与论证/ }));
     fireEvent.click(screen.getByRole("button", { name: "确认观点与论证" }));
     expect(await screen.findByText("本阶段已审核通过")).toBeInTheDocument();
 
@@ -31,7 +31,9 @@ describe("Script & Storyboard prototype", () => {
     const purpose = screen.getByLabelText("这一段在叙事中承担什么任务");
     fireEvent.change(purpose, { target: { value: "只讨论抵达与停留两个观察角度。" } });
 
-    expect(purpose).toHaveValue("只讨论抵达与停留两个观察角度。");
+    expect(
+      await screen.findByDisplayValue("只讨论抵达与停留两个观察角度。"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /建立判断/ }));
     expect(screen.getByLabelText("这一段在叙事中承担什么任务")).toHaveValue(
       "明确提出公共空间应以真实使用体验衡量。",
@@ -42,19 +44,21 @@ describe("Script & Storyboard prototype", () => {
     renderStudio();
 
     fireEvent.click(await screen.findByRole("button", { name: /脚本与镜头需求/ }));
-    fireEvent.click(screen.getByRole("button", { name: "确认脚本与镜头需求" }));
     expect(screen.getByRole("button", { name: "确认脚本与镜头需求" })).toBeDisabled();
 
+    fireEvent.click(screen.getByRole("button", { name: /观点与论证/ }));
+    fireEvent.click(screen.getByRole("button", { name: "确认观点与论证" }));
     fireEvent.click(screen.getByRole("button", { name: /叙事设计/ }));
     fireEvent.click(screen.getByRole("button", { name: "确认叙事结构" }));
     fireEvent.click(screen.getByRole("button", { name: /脚本与镜头需求/ }));
 
     const firstSegment = screen.getByRole("button", { name: /开场：空间多/ });
     fireEvent.click(firstSegment);
-    const original = screen.getByLabelText("旁白 / 台词").getAttribute("value");
     fireEvent.click(screen.getByRole("button", { name: "模拟重跑当前段落" }));
-    expect(await screen.findByText(/段落 v2/)).toBeInTheDocument();
-    expect(screen.getByLabelText("旁白 / 台词")).not.toHaveValue(original);
+    expect(await screen.findByText("段落 v2")).toBeInTheDocument();
+    expect(
+      await screen.findByDisplayValue(/一个更值得问的问题/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /观点：从/ })).toHaveTextContent("v1");
   });
 });

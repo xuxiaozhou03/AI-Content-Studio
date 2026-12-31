@@ -182,6 +182,8 @@ export function createMockScriptRepository(): ScriptRepository {
       snapshot = {
         ...snapshot,
         thesis: { ...snapshot.thesis, coreThesis, audiencePromise, status: "draft" },
+        narrative: { ...snapshot.narrative, status: "draft" },
+        scriptStatus: "draft",
       };
       return cloneSnapshot(snapshot);
     },
@@ -195,6 +197,8 @@ export function createMockScriptRepository(): ScriptRepository {
             argument.id === argumentId ? { ...argument, content } : argument,
           ),
         },
+        narrative: { ...snapshot.narrative, status: "draft" },
+        scriptStatus: "draft",
       };
       return cloneSnapshot(snapshot);
     },
@@ -208,6 +212,7 @@ export function createMockScriptRepository(): ScriptRepository {
             beat.id === beatId ? { ...beat, ...patch } : beat,
           ),
         },
+        scriptStatus: "draft",
       };
       return cloneSnapshot(snapshot);
     },
@@ -222,6 +227,9 @@ export function createMockScriptRepository(): ScriptRepository {
       return cloneSnapshot(snapshot);
     },
     async approveStage(stage: ScriptStage) {
+      if (stage === "thesis" && !snapshot.thesis.coreThesis.trim()) {
+        throw new Error("请先填写核心观点。");
+      }
       if (stage === "narrative" && snapshot.thesis.status !== "approved") {
         throw new Error("请先审核通过观点与论证阶段。");
       }
@@ -253,6 +261,12 @@ export function createMockScriptRepository(): ScriptRepository {
     async rerunSegment(segmentId) {
       const segment = snapshot.segments.find((item) => item.id === segmentId);
       if (!segment) throw new Error("找不到需要重跑的脚本段落。");
+      if (snapshot.narrative.status !== "approved") {
+        throw new Error("请先审核通过叙事设计阶段。");
+      }
+      if (segment.draftOptions.length === 0) {
+        throw new Error("当前段落没有可用的示例草稿版本。");
+      }
       const currentIndex = segment.draftOptions.indexOf(segment.narration);
       const nextIndex = (currentIndex + 1) % segment.draftOptions.length;
       const nextNarration = segment.draftOptions[nextIndex];
