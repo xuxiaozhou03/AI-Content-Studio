@@ -95,7 +95,7 @@ describe("Script Studio prototype", () => {
   it("keeps later stages unavailable until their inputs exist", () => {
     render(<ScriptStudio onBack={() => undefined} />);
 
-    expect(screen.getByRole("button", { name: /观点形成/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /观点/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
   });
@@ -113,7 +113,7 @@ describe("Script Studio prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
 
-    fireEvent.click(screen.getByRole("button", { name: /观点形成/ }));
+    fireEvent.click(screen.getByRole("button", { name: /观点/ }));
     fireEvent.change(screen.getByLabelText("核心命题"), {
       target: { value: "修改后的核心命题。" },
     });
@@ -167,7 +167,7 @@ describe("Script Studio prototype", () => {
 
     expect(latestFirstSegment.narration).toBe("修改后的旁白。");
 
-    fireEvent.click(screen.getByRole("button", { name: /观点形成/ }));
+    fireEvent.click(screen.getByRole("button", { name: /观点/ }));
     fireEvent.change(screen.getByLabelText("核心命题"), {
       target: { value: "新的核心命题。" },
     });
