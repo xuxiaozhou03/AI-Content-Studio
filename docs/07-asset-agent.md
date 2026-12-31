@@ -1,12 +1,12 @@
 # Asset Agent / 素材智能体
 
-> Version: V0.2  
+ > Version: V0.3  
 > Status: Product and behavior design; media indexing stack, model choices, and third-party integration require validation.  
 > Role: Build a searchable, rights-aware media library and match usable assets to the creative intent of a project.
 
 ## 1. Mission
 
-Asset Agent helps creators turn scattered media files into a reusable, searchable library, then finds specific moments that can serve a script.
+Asset Agent primarily acquires media from authorized external sources, downloads it into a creator-controlled local library, turns it into reusable searchable assets, and finds specific moments that can serve a script. Local-first describes where assets are managed, indexed, analyzed, and reused—not a restriction that assets must originate from local recording.
 
 It is not merely a file manager or a semantic search box. It connects:
 - Asset ingestion and technical metadata.
@@ -20,7 +20,7 @@ The Agent recommends candidate assets and exact time ranges. It must explain why
 
 ## 2. Principles
 
-- Local-first where practical: original media remains under creator control.
+- External-source-first acquisition with local-first management: media is discovered/downloaded from external sources, then stored or referenced in the local library for indexing and reuse.\n- Authorized and policy-aware acquisition: source availability does not imply permission to download, reuse, or publish.
 - Non-destructive: never modify or delete source media during indexing or editing.
 - One canonical asset identity: derived files and indexes link back to the source asset.
 - Multi-signal retrieval: combine text, transcript, visual, metadata, and human tags.
@@ -372,7 +372,7 @@ Receives shot and asset metadata to evaluate visual match, technical defects, an
 ## 17. Open Questions
 
 - Is the first release limited to local files, or does it include authorized online imports?
-- Which platforms, codecs, and media formats are mandatory for MVP?
+- Which external source categories and providers are approved for the first download adapter, and what platform terms / rights checks apply?\n- Which platforms, codecs, and media formats are mandatory for MVP?
 - Which vector storage approach performs best on target desktop hardware?
 - Which visual embedding and shot-boundary models meet quality and license requirements?
 - How should shot segmentation adapt to long-form footage, animation, and archival material?
