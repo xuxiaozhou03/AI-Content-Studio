@@ -10,6 +10,8 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{Manager, State};
+
+mod media;
 use uuid::Uuid;
 const CONTRACT: &str = "1.0.0";
 #[derive(Default)]
@@ -501,7 +503,9 @@ pub fn run() {
             runtime_agent_providers,
             runtime_agent_run,
             workspace_load,
-            workspace_save
+            workspace_save,
+            media::media_list,
+            media::media_import_files
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")

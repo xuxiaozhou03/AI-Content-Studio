@@ -10,6 +10,12 @@ import {
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
+import {
+  importProjectMedia,
+  isMediaImportAvailable,
+  listProjectMedia,
+  type MediaAssetSummary,
+} from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 
 interface ProjectWorkspaceProps {
@@ -43,6 +49,19 @@ const stages: {
   { id: "delivery", label: "交付", detail: "确认并导出", icon: Download },
 ];
 
+function formatMediaSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+const mediaKindLabels: Record<MediaAssetSummary["kind"], string> = {
+  video: "视频",
+  audio: "音频",
+  image: "图片",
+};
+
 export function ProjectWorkspace({
   project,
   stage,
@@ -56,6 +75,11 @@ export function ProjectWorkspace({
 }: ProjectWorkspaceProps) {
   const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
+  const [mediaAssets, setMediaAssets] = useState<MediaAssetSummary[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaMessage, setMediaMessage] = useState<string | null>(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const mediaImportAvailable = isMediaImportAvailable();
 
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
@@ -64,6 +88,54 @@ export function ProjectWorkspace({
       behavior: "smooth",
       block: "start",
     });
+  }
+
+  useEffect(() => {
+    if (!assetLibraryOpen) return;
+
+    let active = true;
+    setMediaLoading(true);
+    listProjectMedia(project.id)
+      .then((assets) => {
+        if (active) {
+          setMediaAssets(assets);
+          setMediaError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setMediaError(error instanceof Error ? error.message : "读取项目素材失败。");
+        }
+      })
+      .finally(() => {
+        if (active) setMediaLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [assetLibraryOpen, project.id]);
+
+  async function importMedia() {
+    setMediaLoading(true);
+    setMediaError(null);
+    setMediaMessage(null);
+
+    try {
+      const result = await importProjectMedia(project.id);
+      setMediaAssets(result.assets);
+      if (result.cancelled) {
+        setMediaMessage("已取消导入。");
+      } else {
+        setMediaMessage(
+          `导入完成：新增 ${result.importedCount} 项，跳过 ${result.skippedCount} 项。`,
+        );
+      }
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "导入项目素材失败。");
+    } finally {
+      setMediaLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -198,14 +270,68 @@ export function ProjectWorkspace({
               <h2>项目素材库</h2>
               <p>集中管理项目素材；素材理解与匹配结果会回到对应镜头，不打断创作主线。</p>
             </div>
-            <span className="project-asset-library-count">0 项素材</span>
+            <div className="project-asset-library-actions">
+              <span className="project-asset-library-count">{mediaAssets.length} 项素材</span>
+              <button
+                className="studio-primary-button"
+                type="button"
+                disabled={!mediaImportAvailable || mediaLoading}
+                onClick={importMedia}
+              >
+                {mediaLoading ? "处理中…" : "导入素材"}
+              </button>
+            </div>
           </div>
-          <div className="project-asset-library-empty">
-            <FolderOpen size={22} />
-            <strong>素材库尚为空</strong>
-            <span>素材导入、镜头切分、关键帧、字幕识别和语义检索将在这里统一管理。</span>
-            <small>当前原型尚未接入真实文件导入与 Media Intelligence 引擎。</small>
-          </div>
+          {mediaError && (
+            <p className="project-media-feedback error" role="alert">
+              {mediaError}
+            </p>
+          )}
+          {mediaMessage && (
+            <p className="project-media-feedback" role="status">
+              {mediaMessage}
+            </p>
+          )}
+          {mediaAssets.length === 0 ? (
+            <div className="project-asset-library-empty">
+              <FolderOpen size={22} />
+              <strong>{mediaLoading ? "正在读取素材目录…" : "素材库尚为空"}</strong>
+              <span>
+                {mediaImportAvailable
+                  ? "导入视频、音频或图片后，这些素材可以被 Shot 的 Visual 与 Audio 引用。"
+                  : "请在 macOS 桌面应用中导入本地视频、音频或图片。"}
+              </span>
+              <small>
+                导入只登记原始文件引用，不复制或移动源文件；原文件被移动后会标记为缺失。
+              </small>
+            </div>
+          ) : (
+            <ul className="project-media-asset-list">
+              {mediaAssets.map((asset) => (
+                <li className="project-media-asset" key={asset.id}>
+                  <div className="project-media-asset-main">
+                    <strong>{asset.name}</strong>
+                    <span>
+                      {mediaKindLabels[asset.kind]} · {asset.extension.toUpperCase()} ·{" "}
+                      {formatMediaSize(asset.sizeBytes)}
+                    </span>
+                  </div>
+                  <div className="project-media-asset-meta">
+                    <span className={asset.availability === "available" ? "available" : "missing"}>
+                      {asset.availability === "available" ? "文件可用" : "文件缺失"}
+                    </span>
+                    <time dateTime={new Date(asset.importedAtMs).toISOString()}>
+                      {new Date(asset.importedAtMs).toLocaleDateString()}
+                    </time>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="project-media-library-note">
+            当前完成本地素材登记与引用；时长、分辨率、关键帧、ASR 和语义索引将在后续 Media
+            Intelligence 阶段接入。
+          </p>
         </section>
       )}
 

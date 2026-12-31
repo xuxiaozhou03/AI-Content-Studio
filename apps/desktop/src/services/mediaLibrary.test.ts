@@ -1,0 +1,75 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { importProjectMedia, isMediaImportAvailable, listProjectMedia } from "./mediaLibrary";
+
+const { invoke, isTauri } = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  isTauri: vi.fn(() => false),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri }));
+
+describe("local media library service", () => {
+  beforeEach(() => {
+    invoke.mockReset();
+    isTauri.mockReturnValue(false);
+    Object.defineProperty(window.navigator, "userAgent", {
+      configurable: true,
+      value: "Macintosh",
+    });
+  });
+
+  it("keeps browser preview read-only and reports import as unavailable", async () => {
+    expect(isMediaImportAvailable()).toBe(false);
+    await expect(listProjectMedia("project-1")).resolves.toEqual([]);
+    await expect(importProjectMedia("project-1")).rejects.toThrow(
+      "本地素材导入当前仅支持 macOS 桌面应用",
+    );
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("lists project-scoped assets through the Tauri host", async () => {
+    isTauri.mockReturnValue(true);
+    invoke.mockResolvedValueOnce([
+      {
+        id: "media-1",
+        projectId: "project-1",
+        name: "interview.mov",
+        kind: "video",
+        extension: "mov",
+        sizeBytes: 1_024,
+        importedAtMs: 1_800_000_000_000,
+        availability: "available",
+      },
+    ]);
+
+    await expect(listProjectMedia("project-1")).resolves.toMatchObject([
+      { id: "media-1", name: "interview.mov", availability: "available" },
+    ]);
+    expect(invoke).toHaveBeenCalledWith("media_list", { projectId: "project-1" });
+  });
+
+  it("returns import counts and the refreshed project asset list", async () => {
+    isTauri.mockReturnValue(true);
+    const result = {
+      assets: [
+        {
+          id: "media-2",
+          projectId: "project-1",
+          name: "room-tone.wav",
+          kind: "audio",
+          extension: "wav",
+          sizeBytes: 2_048,
+          importedAtMs: 1_800_000_000_000,
+          availability: "available",
+        },
+      ],
+      importedCount: 1,
+      skippedCount: 1,
+      cancelled: false,
+    };
+    invoke.mockResolvedValueOnce(result);
+
+    await expect(importProjectMedia("project-1")).resolves.toEqual(result);
+    expect(invoke).toHaveBeenCalledWith("media_import_files", { projectId: "project-1" });
+  });
+});

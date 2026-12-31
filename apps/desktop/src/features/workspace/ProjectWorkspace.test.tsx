@@ -1,0 +1,94 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProjectWorkspace } from "./ProjectWorkspace";
+
+const { importProjectMedia, isMediaImportAvailable, listProjectMedia } = vi.hoisted(() => ({
+  importProjectMedia: vi.fn(),
+  isMediaImportAvailable: vi.fn(() => false),
+  listProjectMedia: vi.fn(),
+}));
+
+vi.mock("../../services/mediaLibrary", () => ({
+  importProjectMedia,
+  isMediaImportAvailable,
+  listProjectMedia,
+}));
+
+const project = {
+  id: "project-media-test",
+  title: "本地素材测试",
+  description: "验证项目素材目录",
+  creatorId: "creator-a",
+  creatorName: "创作者 A",
+  status: "创作中" as const,
+  progress: 20,
+  updatedAt: "刚刚更新",
+  accent: "violet" as const,
+};
+
+const mediaAsset = {
+  id: "media-1",
+  projectId: project.id,
+  name: "interview.mov",
+  kind: "video" as const,
+  extension: "mov",
+  sizeBytes: 1_048_576,
+  importedAtMs: 1_800_000_000_000,
+  availability: "available" as const,
+};
+
+function renderWorkspace() {
+  return render(
+    <ProjectWorkspace
+      project={project}
+      stage="brief"
+      scriptDocument={null}
+      versions={[]}
+      onBack={vi.fn()}
+      onStageChange={vi.fn()}
+      onScriptDocumentChange={vi.fn()}
+      onRestoreVersion={vi.fn()}
+      onSelectionChange={vi.fn()}
+    />,
+  );
+}
+
+describe("ProjectWorkspace media library", () => {
+  beforeEach(() => {
+    importProjectMedia.mockReset();
+    listProjectMedia.mockReset().mockResolvedValue([]);
+    isMediaImportAvailable.mockReturnValue(false);
+  });
+
+  it("keeps local file import disabled in browser preview mode", async () => {
+    renderWorkspace();
+
+    fireEvent.click(screen.getByRole("button", { name: "项目素材库" }));
+
+    expect(await screen.findByText("素材库尚为空")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "导入素材" })).toBeDisabled();
+    expect(screen.getByText(/请在 macOS 桌面应用中导入/)).toBeInTheDocument();
+  });
+
+  it("shows project assets returned by the native import flow", async () => {
+    isMediaImportAvailable.mockReturnValue(true);
+    importProjectMedia.mockResolvedValue({
+      assets: [mediaAsset],
+      importedCount: 1,
+      skippedCount: 0,
+      cancelled: false,
+    });
+    listProjectMedia.mockResolvedValue([]);
+
+    renderWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "项目素材库" }));
+
+    expect(await screen.findByText("素材库尚为空")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "导入素材" }));
+
+    expect(await screen.findByText("interview.mov")).toBeInTheDocument();
+    expect(screen.getByText("导入完成：新增 1 项，跳过 0 项。")).toBeInTheDocument();
+    expect(screen.getByText("文件可用")).toBeInTheDocument();
+    expect(importProjectMedia).toHaveBeenCalledWith(project.id);
+  });
+});
