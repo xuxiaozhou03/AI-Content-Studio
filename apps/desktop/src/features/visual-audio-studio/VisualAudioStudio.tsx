@@ -227,7 +227,8 @@ export function VisualAudioStudio({ scriptDocument, repository }: VisualAudioStu
 
       <DirectionHistory history={snapshot.history} />
       <p className="direction-mock-note">
-        当前为 Mock 原型：方向字段和审核状态仅保存在本次应用会话内；未接入真实素材、音乐文件、音频分析或媒体时间线，也不会执行媒体处理。
+        当前为 Mock 原型：方向字段和审核状态仅保存在本次应用会话内；未接入真实素材、音乐文件、
+        音频分析或媒体时间线，也不会执行媒体处理。
       </p>
     </div>
   );
