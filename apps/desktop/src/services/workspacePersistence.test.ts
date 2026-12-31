@@ -67,9 +67,9 @@ describe("workspace persistence", () => {
     await saveWorkspace(snapshot);
     const loaded = await loadWorkspace(createInitialWorkspace([]));
 
-    expect(
-      loaded.scriptDocuments["project-focus"]?.segments[0]?.shots[0]?.composition,
-    ).toEqual(document.segments[0]?.shots[0]?.composition);
+    expect(loaded.scriptDocuments["project-focus"]?.segments[0]?.shots[0]?.composition).toEqual(
+      document.segments[0]?.shots[0]?.composition,
+    );
     expect(
       loaded.versionHistory["project-focus"]?.[0]?.document?.segments[0]?.shots[0]?.composition,
     ).toEqual(document.segments[0]?.shots[0]?.composition);
