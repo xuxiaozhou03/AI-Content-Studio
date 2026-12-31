@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import {
+  createMockShotComposition,
+  getShotCompositionIssues,
+  type ShotComposition,
+} from "./shot-composition";
+
+describe("Shot composition", () => {
+  it("creates timed visual, voiceover, sound and subtitle instructions without inventing media", () => {
+    const composition = createMockShotComposition({
+      shotId: "shot-hook",
+      script: "旁白内容",
+      visualSearchIntent: "人物在桌前被消息打断",
+      audioDescription: "键盘声与消息提示音",
+      subtitleText: "重要的事却没推进？",
+      durationMs: 6500,
+    });
+
+    expect(composition.schemaVersion).toBe(1);
+    expect(composition.script[0]).toMatchObject({
+      kind: "voiceover",
+      text: "旁白内容",
+    });
+    expect(composition.visual[0]).toMatchObject({
+      durationMs: 6500,
+      source: {
+        kind: "unresolved",
+        searchIntent: "人物在桌前被消息打断",
+      },
+    });
+    expect(composition.audio).toHaveLength(2);
+    expect(composition.subtitle[0]).toMatchObject({
+      text: "重要的事却没推进？",
+      startMs: 0,
+      endMs: 6500,
+    });
+    expect(getShotCompositionIssues(composition)).toEqual(
+      expect.arrayContaining(["配音尚未生成"]),
+    );
+  });
+
+  it("allows an intentionally empty Audio and Subtitle dimension", () => {
+    const composition = createMockShotComposition({
+      shotId: "shot-silent",
+      script: "",
+      visualSearchIntent: "一段安静的城市远景",
+      audioDescription: "",
+      subtitleText: "",
+      durationMs: 4000,
+    });
+
+    expect(composition.audio).toEqual([]);
+    expect(composition.subtitle).toEqual([]);
+    expect(getShotCompositionIssues(composition)).toHaveLength(1);
+  });
+
+  it("reports no blocking issues when all visual and audio sources are resolved", () => {
+    const composition: ShotComposition = {
+      schemaVersion: 1,
+      script: [],
+      visual: [
+        {
+          id: "visual-1",
+          source: {
+            kind: "media",
+            mediaId: "media-1",
+            sourceStartMs: 1000,
+            sourceEndMs: 6000,
+          },
+          timelineStartMs: 0,
+          durationMs: 5000,
+          playbackRate: 1,
+          crop: { x: 0, y: 0, width: 1, height: 1 },
+        },
+      ],
+      audio: [
+        {
+          id: "audio-1",
+          kind: "ambience",
+          source: {
+            kind: "media",
+            mediaId: "media-2",
+            sourceStartMs: 0,
+            sourceEndMs: 5000,
+          },
+          timelineStartMs: 0,
+          durationMs: 5000,
+          gainDb: -8,
+          fadeInMs: 200,
+          fadeOutMs: 200,
+        },
+      ],
+      subtitle: [],
+    };
+
+    expect(getShotCompositionIssues(composition)).toEqual([]);
+  });
+});
