@@ -25,7 +25,7 @@ const providerResponse = {
       credentialConfigured: true,
       capabilities: ["text-generation"],
       executable: true,
-      model: "gpt-4.1-mini",
+      model: "gpt-6.2-sol",
     },
   ],
 };
@@ -45,7 +45,7 @@ describe("GlobalAiComposer", () => {
       requestId: "request-1",
       status: "completed",
       provider: "openai",
-      model: "gpt-4.1-mini",
+      model: "gpt-6.2-sol",
       assistantMessage: "建议从一个具体场景切入。",
       applied: false,
     });
