@@ -43,13 +43,13 @@ export function GlobalAiComposer({
     setTasksByScope((current) => ({
       ...current,
       [scopeKey]: [
-      {
-        id: Date.now(),
-        prompt: value,
-        contextLabel: context?.label ?? scopeLabel,
-        contextText: context?.text ?? "",
-      },
-      ...(current[scopeKey] ?? []),
+        {
+          id: Date.now(),
+          prompt: value,
+          contextLabel: context?.label ?? scopeLabel,
+          contextText: context?.text ?? "",
+        },
+        ...(current[scopeKey] ?? []),
       ],
     }));
     setPrompt("");

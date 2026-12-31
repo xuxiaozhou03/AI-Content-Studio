@@ -145,6 +145,30 @@ describe("project-centric creative workspace", () => {
     expect(screen.getByText(/尚未连接真实 Agent/)).toBeInTheDocument();
   });
 
+  it("keeps AI task history isolated between projects", () => {
+    render(<App />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /为什么越忙，越难专注/ }),
+    );
+
+    const input = screen.getByRole("textbox", { name: "告诉 AI 你想做什么" });
+    fireEvent.change(input, { target: { value: "只针对项目 A 的任务" } });
+    fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
+    expect(screen.getByText("只针对项目 A 的任务")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "创作总览" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /一座城市如何记住它的过去/ }),
+    );
+
+    expect(
+      screen.queryByText("只针对项目 A 的任务"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("把目标交给 AI，继续你的创作。"),
+    ).toBeInTheDocument();
+  });
+
   it("passes the generated script into the visual direction workspace", async () => {
     render(<App />);
     fireEvent.click(
