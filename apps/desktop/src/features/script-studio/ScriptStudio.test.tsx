@@ -60,6 +60,38 @@ describe("Script Studio prototype", () => {
     expect(screen.getByDisplayValue("补充一个能表现具体处境的近景镜头。")).toBeInTheDocument();
   });
 
+  it("edits shot-level visual, sound and asset requirements independently", () => {
+    render(<ScriptStudio onBack={() => undefined} />);
+
+    fireEvent.change(screen.getByLabelText("主题 / 要讨论的问题"), {
+      target: { value: "为什么越忙越难专注" },
+    });
+    fireEvent.change(screen.getByLabelText("你的核心观点 / 立场"), {
+      target: { value: "问题不只是任务太多，而是注意力被持续切碎。" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
+    fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
+    fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
+
+    const visualField = screen.getAllByLabelText("画面视觉 / 景别 / 运镜")[0];
+    const soundField = screen.getAllByLabelText("声音设计 / 音效")[0];
+    const assetField = screen.getAllByLabelText("素材需求 / 检索条件")[0];
+    if (!visualField || !soundField || !assetField) {
+      throw new Error("The first shot should expose visual, sound and asset fields.");
+    }
+
+    fireEvent.change(visualField, { target: { value: "人物近景，缓慢推进。" } });
+    fireEvent.change(soundField, { target: { value: "键盘声逐渐密集，最后骤停。" } });
+    fireEvent.change(assetField, { target: { value: "办公室内连续切换任务的人物。" } });
+
+    expect(screen.getByDisplayValue("人物近景，缓慢推进。")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("键盘声逐渐密集，最后骤停。")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("办公室内连续切换任务的人物。")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "为本段新增镜头" })[0]!);
+    expect(screen.getAllByText(/SHOT 0[12]/).length).toBeGreaterThan(4);
+  });
+
   it("keeps later stages unavailable until their inputs exist", () => {
     render(<ScriptStudio onBack={() => undefined} />);
 
