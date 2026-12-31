@@ -1,7 +1,7 @@
 import json,threading,unittest,urllib.error,urllib.request
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
-from runtime.__main__ import RuntimeHandler
+from runtime.__main__ import RuntimeHandler,main
 class RuntimeHealthTests(unittest.TestCase):
  def setUp(self):
   self.token="test-session-token";self.env=patch.dict("os.environ",{"AI_CONTENT_STUDIO_TOKEN":self.token});self.env.start()
@@ -20,4 +20,7 @@ class RuntimeHealthTests(unittest.TestCase):
  def test_unknown_route_returns_404_after_authentication(self):
   with self.assertRaises(urllib.error.HTTPError) as error:self.request("/unknown")
   self.assertEqual(error.exception.code,404)
+ def test_runtime_refuses_to_start_without_session_token(self):
+  with patch.dict("os.environ",{},clear=True):
+   with self.assertRaises(SystemExit):main()
 if __name__=="__main__":unittest.main()
