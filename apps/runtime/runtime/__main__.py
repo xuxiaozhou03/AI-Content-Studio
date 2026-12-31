@@ -22,6 +22,8 @@ class RuntimeHandler(BaseHTTPRequestHandler):
   self.wfile.write(body)
  def log_message(self,_format:str,*_args:object)->None:return
 def main()->None:
+ if not os.environ.get("AI_CONTENT_STUDIO_TOKEN"):
+  raise SystemExit("AI_CONTENT_STUDIO_TOKEN is required; launch Runtime through the desktop host or provide a development session token.")
  port=int(os.environ.get("AI_CONTENT_STUDIO_PORT","8765"))
  ThreadingHTTPServer(("127.0.0.1",port),RuntimeHandler).serve_forever(poll_interval=0.25)
 if __name__=="__main__":main()
