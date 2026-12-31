@@ -3839,7 +3839,6 @@ body {
   }
 }
 
-
 /* AI-first canvas: use the desktop viewport instead of a narrow centered column. */
 .studio-project-first .studio-main {
   width: min(100% - 80px, 1760px);
@@ -4015,7 +4014,6 @@ body {
   }
 }
 
-
 /* Conversation-first brief: the canvas presents a reviewed result, never an input form. */
 .continuous-script-studio .brief-conversation-panel {
   display: flex;
@@ -4133,7 +4131,6 @@ body {
   }
 }
 
-
 /* Selected creative objects become explicit context for the persistent AI console. */
 .ai-discuss-selection {
   display: inline-flex;
@@ -4148,7 +4145,10 @@ body {
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease;
 }
 
 .ai-discuss-selection:hover,
@@ -4185,7 +4185,6 @@ body {
     margin-left: 0;
   }
 }
-
 
 /* Read-only review surfaces keep creation in the conversation, not in field forms. */
 .continuous-script-studio .thesis-main-card,
@@ -4251,7 +4250,6 @@ body {
 .continuous-script-studio .brief-stage-discuss {
   margin: 0 0 8px;
 }
-
 
 /* Agent-authored creative output is reviewed in place; edits happen through conversation. */
 .continuous-script-studio .script-review-field {
