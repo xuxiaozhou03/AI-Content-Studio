@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  importProjectMedia,
-  isMediaImportAvailable,
-  listProjectMedia,
-} from "./mediaLibrary";
+import { importProjectMedia, isMediaImportAvailable, listProjectMedia } from "./mediaLibrary";
 
 const { invoke, isTauri } = vi.hoisted(() => ({
   invoke: vi.fn(),
