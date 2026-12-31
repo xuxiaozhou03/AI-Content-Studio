@@ -34,8 +34,8 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
     () => initialDocument?.direction ?? initialProjectDirection,
   );
   const [stage, setStage] = useState<ScriptStage>(() => (initialDocument ? "script" : "brief"));
-  const [thesis, setThesis] = useState<ThesisPlan | null>(null);
-  const [beats, setBeats] = useState<NarrativeBeat[] | null>(null);
+  const [thesis, setThesis] = useState<ThesisPlan | null>(() => initialDocument?.thesis ?? null);
+  const [beats, setBeats] = useState<NarrativeBeat[] | null>(() => initialDocument?.beats ?? null);
   const [segments, setSegments] = useState<ScriptSegment[] | null>(
     () => initialDocument?.segments ?? null,
   );
@@ -52,7 +52,9 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
   function updateDirection(nextDirection: ProjectDirection) {
     setDirection(nextDirection);
     if (segments) {
-      onDocumentChange?.({ brief, direction: nextDirection, segments });
+      if (thesis && beats) {
+        onDocumentChange?.({ brief, thesis, beats, direction: nextDirection, segments });
+      }
     }
   }
 
@@ -74,10 +76,10 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
   }
 
   function generateScript() {
-    if (!beats) return;
+    if (!thesis || !beats) return;
     const nextSegments = createScriptSegments(beats, brief);
     setSegments(nextSegments);
-    onDocumentChange?.({ brief, direction, segments: nextSegments });
+    onDocumentChange?.({ brief, thesis, beats, direction, segments: nextSegments });
     setStage("script");
   }
 
@@ -96,7 +98,9 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
 
   function updateSegments(nextSegments: ScriptSegment[]) {
     setSegments(nextSegments);
-    onDocumentChange?.({ brief, direction, segments: nextSegments });
+    if (thesis && beats) {
+      onDocumentChange?.({ brief, thesis, beats, direction, segments: nextSegments });
+    }
   }
 
   function selectStage(nextStage: ScriptStage) {
