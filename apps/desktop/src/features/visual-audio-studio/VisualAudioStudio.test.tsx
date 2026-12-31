@@ -20,7 +20,11 @@ function createScriptDocument() {
     mainThesis: brief.viewpoint,
     arguments: [],
   });
-  return { brief, direction: initialProjectDirection, segments: createScriptSegments(beats, brief) };
+  return {
+    brief,
+    direction: initialProjectDirection,
+    segments: createScriptSegments(beats, brief),
+  };
 }
 
 describe("Visual & Audio Direction prototype", () => {
