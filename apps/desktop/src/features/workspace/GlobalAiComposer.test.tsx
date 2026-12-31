@@ -65,6 +65,7 @@ describe("GlobalAiComposer", () => {
       expect(startRuntime).toHaveBeenCalledOnce();
       expect(getAgentProviders).toHaveBeenCalledOnce();
       expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue("openai");
+      expect(screen.getByText(/对话和引用内容将发送至所选模型服务/)).toBeInTheDocument();
     });
   });
 
