@@ -11,13 +11,11 @@ import {
   FileVideo,
   History,
   Lightbulb,
-  Plus,
   Quote,
   ShieldCheck,
   Sparkles,
   ThumbsDown,
   Upload,
-  X,
 } from "lucide-react";
 
 type SourceKind = "reference" | "practice";

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CreatorStudio } from "./CreatorStudio";
 
@@ -26,7 +26,7 @@ describe("Creator Studio prototype", () => {
     expect(screen.getByText("这是我修正后的表达偏好。")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "确认规则" }));
-    expect(screen.getByText("已确认规则")).toBeInTheDocument();
+    expect(screen.getAllByText("已确认规则")).toHaveLength(2);
   });
 
   it("does not promote a project-only request into a permanent rule", () => {
@@ -43,7 +43,7 @@ describe("Creator Studio prototype", () => {
     const evidenceBefore = screen.getByText("依据与来源").parentElement?.parentElement;
     fireEvent.click(screen.getByRole("button", { name: "拒绝判断" }));
 
-    expect(screen.getByText("已拒绝")).toBeInTheDocument();
+    expect(screen.getAllByText("已拒绝")).toHaveLength(2);
     expect(screen.getByText("个人实践：可作为个人偏好假设的证据，仍需跨作品验证或本人确认。")).toBeInTheDocument();
     expect(evidenceBefore).toBeTruthy();
   });
