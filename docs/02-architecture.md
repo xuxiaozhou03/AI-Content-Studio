@@ -321,9 +321,10 @@ Agent 的自由文本回答不能代替结构化产物。涉及事实的研究�
 3. Storage：SQLite 元数据、文件目录约定、基础迁移与备份。
 4. Workflow：持久化任务状态、串行节点、取消、重试、审批。
 5. Model Gateway：先接入一种文本模型，接口预留多供应商。
-6. Media Pipeline：ffprobe、缩略图、抽帧和 FFmpeg 预览渲染。
-7. Timeline：定义最小内部时间线格式，先支持简单轨道与片段。
-8. Integration：先验证一个外部素材/剪辑集成，不把未验证 API 作为核心依赖。
+6. Asset Acquisition：选择一个获准的外部来源类别，打通发现/下载、来源记录和本地入库。
+7. Media Pipeline：ffprobe、缩略图、抽帧、字幕/转录索引和基础镜头评估。
+8. Timeline：定义 Studio 内部 EditingPlan / TimelineDocument 契约。
+9. OpenCut Integration：实现 OpenCut Adapter 原型，验证工程创建/打开、时间线映射、预览与人工精修；FFmpeg 作为辅助媒体处理工具。
 
 MVP 验收重点不是 Agent 数量，而是从项目输入到可检查、可修改的完整视频版本能否稳定完成；同时验证 OpenCut 集成路径、任务恢复能力，以及创作者对每一步的理解和控制。
 
