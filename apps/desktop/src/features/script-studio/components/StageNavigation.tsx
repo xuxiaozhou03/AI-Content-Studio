@@ -30,7 +30,7 @@ export function StageNavigation({
   }
 
   return (
-    <nav className="script-stage-nav" aria-label="脚本生产阶段">
+    <nav className="script-stage-nav" aria-label="创作设计步骤">
       {stages.map((stage, index) => {
         const available = isAvailable(stage.id);
 
