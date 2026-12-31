@@ -1,10 +1,16 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getAgentProviders, runAgent, startRuntime } from "../../services/runtime";
+import {
+  getAgentProviders,
+  getRuntimeStatus,
+  runAgent,
+  startRuntime,
+} from "../../services/runtime";
 import { GlobalAiComposer } from "./GlobalAiComposer";
 
 vi.mock("../../services/runtime", () => ({
   getAgentProviders: vi.fn(),
+  getRuntimeStatus: vi.fn(),
   runAgent: vi.fn(),
   startRuntime: vi.fn(),
 }));
@@ -31,6 +37,10 @@ describe("GlobalAiComposer", () => {
       status: { state: "running", message: "Runtime ready" },
     });
     vi.mocked(getAgentProviders).mockResolvedValue(providerResponse);
+    vi.mocked(getRuntimeStatus).mockResolvedValue({
+      state: "running",
+      message: "Runtime ready",
+    });
     vi.mocked(runAgent).mockResolvedValue({
       requestId: "request-1",
       status: "completed",
@@ -53,6 +63,30 @@ describe("GlobalAiComposer", () => {
 
     await waitFor(() => {
       expect(startRuntime).toHaveBeenCalledOnce();
+      expect(getAgentProviders).toHaveBeenCalledOnce();
+      expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue(
+        "openai",
+      );
+    });
+  });
+
+  it("waits for a Runtime process that is still starting", async () => {
+    vi.mocked(startRuntime).mockResolvedValueOnce({
+      success: true,
+      status: { state: "starting", message: "Runtime starting" },
+    });
+
+    render(
+      <GlobalAiComposer
+        scopeLabel="项目创作"
+        scopeKey="project-1"
+        context={null}
+        onClearContext={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(getRuntimeStatus).toHaveBeenCalled();
       expect(getAgentProviders).toHaveBeenCalledOnce();
       expect(screen.getByRole("combobox", { name: "选择 AI Provider" })).toHaveValue(
         "openai",
