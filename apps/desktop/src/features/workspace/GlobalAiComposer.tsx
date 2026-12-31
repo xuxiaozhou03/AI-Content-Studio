@@ -155,7 +155,7 @@ export function GlobalAiComposer({
           item.id === taskId
             ? {
                 ...item,
-                status: "completed",
+                status: "completed" as const,
                 assistantMessage: response.assistantMessage,
                 provider: response.provider,
               }
@@ -169,7 +169,7 @@ export function GlobalAiComposer({
           item.id === taskId
             ? {
                 ...item,
-                status: "error",
+                status: "error" as const,
                 errorMessage:
                   error instanceof Error ? error.message : "Agent 请求失败，请稍后重试。",
               }
