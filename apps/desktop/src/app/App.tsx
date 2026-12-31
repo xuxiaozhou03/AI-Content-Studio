@@ -32,7 +32,9 @@ const stageLabels: Record<WorkspaceStage, string> = {
 };
 
 function createVersionId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `version-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return (
+    globalThis.crypto?.randomUUID?.() ?? `version-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
 }
 
 function cloneDocument(document: ScriptDocument | null): ScriptDocument | null {
