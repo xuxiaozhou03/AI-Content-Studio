@@ -123,5 +123,4 @@ describe("Script Studio prototype", () => {
     });
     expect(onDocumentChange).toHaveBeenLastCalledWith(null);
   });
-
 });

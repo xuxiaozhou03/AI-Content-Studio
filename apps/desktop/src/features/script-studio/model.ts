@@ -40,6 +40,11 @@ export interface ScriptSegment {
   shotRequest: string;
 }
 
+export interface ScriptDocument {
+  brief: CreativeBrief;
+  segments: ScriptSegment[];
+}
+
 export const initialBrief: CreativeBrief = {
   title: "",
   topic: "",
@@ -136,9 +141,4 @@ export function createScriptSegments(
     durationSeconds: beat.durationSeconds,
     shotRequest: beat.shotRequest,
   }));
-}
-
-export interface ScriptDocument {
-  brief: CreativeBrief;
-  segments: ScriptSegment[];
 }
