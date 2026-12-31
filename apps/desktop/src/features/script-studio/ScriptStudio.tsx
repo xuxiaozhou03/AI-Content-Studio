@@ -7,7 +7,6 @@ import {
   createDefaultTransitions,
   createNarrativePlan,
   createScriptSegments,
-  createThesisPlan,
   initialBrief,
   initialProjectDirection,
 } from "./model";
