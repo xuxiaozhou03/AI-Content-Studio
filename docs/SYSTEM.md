@@ -1,136 +1,187 @@
-# 系统设计：Agent 创作决策与代码化视频生产
+# 系统架构：AI Content Studio
 
-> 原则：不依赖图形化剪辑器。Agent 决定“剪什么、为什么、怎样剪”；Studio 的媒体执行层负责可靠处理和渲染。
+> 本地优先的模块化视频生产系统。Studio 管理创作工作流和项目状态，宿主 AI 工具执行 Agent 推理，Captae 提供重点素材基础设施，FFmpeg 执行媒体生产。
 
 ## 1. 总体架构
 
 ```mermaid
 flowchart TD
-  A[创作简报 / 观点] --> B[Topic & Research]
-  B --> C[Script：叙事脚本]
-  C --> D[Visual Plan：镜头需求]
-  D --> E[Asset：素材检索与镜头理解]
-  E --> F[Editing Planner：剪辑决策]
-  C --> G[Audio：配音与声音设计]
-  F --> H[Composition / Timeline Schema]
-  G --> H
-  H --> I[Media Compiler]
-  I --> J[FFmpeg Render Pipeline]
-  J --> K[Quality：成片检测]
-  K -->|局部返工| F
-  K -->|脚本/素材问题| C
-  K --> L[创作者审核与交付]
+  U["Creator"] --> C["Client：项目 / 创作 / 素材 / 制作 / 成片"]
+  C <--> R["Local Runtime"]
+  R --> W["Workflow & Task Engine"]
+  R --> A["Agent Runtime：共享运行时"]
+  A <--> P["Provider Registry & Adapters"]
+  P <--> P1["Claude Code"]
+  P <--> P2["Codex"]
+  P <--> P3["Other CLI / SDK / API"]
+
+  A --> T["Topic / Research / Script"]
+  A --> S["Asset / Audio / Editing / Quality"]
+
+  S <--> M["Media Intelligence：Captae 能力集成"]
+  M --> M1["下载 / 导入 / 资产管理"]
+  M --> M2["ffprobe / 字幕 / ASR / 镜头切分"]
+  M --> M3["关键帧 / 向量索引 / 检索"]
+
+  S --> E["Composition Schema"]
+  E --> V["Media Compiler"]
+  V --> F["FFmpeg Workers"]
+  F --> Q["Quality & Delivery"]
+  Q --> C
+
+  DB[("Project DB / Logs / Versions")] <--> R
+  DB <--> M
+  FS[("Local Asset & Render Storage")] <--> M
+  FS <--> F
 ```
 
-优先采用模块化单体。所有 Agent 共用统一 Runtime、工具注册、工作流状态、权限和产物版本管理。
+采用模块化单体作为初期部署形态。客户端通过本地 API/IPC 与 Runtime 通信。耗时任务在后台执行并报告进度。Agent 是逻辑职责，不是七个独立服务或七个常驻模型进程。
 
-## 2. 七个 Agent
+## 2. Client：生产工作台
 
-| Agent | 责任 | 主要产物 |
+主要区域：项目工作台、创作中心、素材中心、制作中心、成片中心和工具设置。
+
+客户端负责输入、预览、审核、反馈、任务状态、错误展示和版本管理。它不负责模型推理、媒体解析或最终渲染。页面与后端纵向切片交付：每个功能都必须连接真实数据和执行能力。
+
+## 3. Local Runtime
+
+- **Project Manager**：项目配置、工作目录、产物和状态。
+- **Workflow Engine**：节点依赖、阶段状态、局部回退和审批门。
+- **Task Queue / Job Manager**：异步执行、并发限制、取消、重试和恢复。
+- **Context Manager**：向 Agent 提供项目简报、脚本、素材索引和已确认决策。
+- **Artifact Store**：脚本、研究资料、镜头候选、音频、Composition 和报告的版本。
+- **Permission Manager**：文件范围、命令白名单、网络/下载权限和高影响操作确认。
+- **Event / Log Store**：进度、工具调用、错误、耗时、模型/工具版本和产物引用。
+
+优先使用本地数据库与项目目录；具体数据库和桌面壳技术在检查现有代码后确定，不在文档阶段预先锁死。
+
+## 4. Provider Registry：宿主 AI 工具接入
+
+### Provider 生命周期
+
+1. **Discovery**：检测可执行文件、安装路径和版本。
+2. **Capability Probe**：检测支持的调用模式、结构化输出、工具权限和任务能力。
+3. **Availability**：区分未安装、未认证、不可用、可调用等状态。
+4. **Adapter**：为每个 Provider 实现启动、传入上下文、接收输出、取消、超时和错误归一化。
+5. **Routing**：支持自动选择、指定 Provider、主 Provider + 备用 Provider。
+6. **Observability**：记录 Provider、版本、任务、耗时、退出状态和输出产物。
+
+Claude Code、Codex 等按各自正式支持的 CLI/SDK 接口接入。ChatGPT 桌面客户端不等同于可任意调用的本地 CLI；没有稳定公开接口时，不做虚构的自动控制能力。API 模型作为可选 Provider。
+
+### Agent 路由配置
+
+每个 Agent 可独立设置：
+- Auto：按能力、可用性和策略选择。
+- Pinned：固定使用指定 Provider。
+- Primary / Fallback：主工具失败后按策略切换。
+
+备用切换必须考虑任务是否幂等、是否已产生副作用，以及上下文能否安全恢复；不能在不确定任务状态时盲目重复执行。
+
+## 5. Agent Runtime 与职责
+
+所有 Agent 使用统一任务协议、上下文接口、工具权限和产物版本管理。
+
+| Agent | 职责 | 结构化产物 |
 |---|---|---|
-| Topic | 选题、受众价值、差异化角度、核心观点 | TopicBrief |
-| Research | 资料搜集、事实核验、证据/反例/来源 | ResearchPack |
-| Script | 论证、叙事结构、旁白、情绪曲线和视觉规划 | ScriptDocument |
-| Asset | 素材获取/登记、字幕与画面理解、镜头检索和匹配 | ShotCatalog / AssetMatchSet |
-| Audio | 配音、对齐、音乐/音效计划、混音 | AudioPlan / AudioAssets |
-| Editing | 镜头选择、加工、剪辑节奏、合成决策 | EditingPlan / Composition |
-| Quality | 内容、叙事、镜头、声音、技术和权利检查 | QualityReport |
+| Topic | 选题、受众价值、差异化观点 | TopicBrief |
+| Research | 搜集资料、核验事实、证据和来源 | ResearchPack |
+| Script | 论证、叙事、旁白、情绪和镜头规划 | ScriptDocument |
+| Asset | 素材理解、镜头检索和匹配 | ShotCatalog / AssetMatchSet |
+| Audio | 配音、对齐、音乐/音效和混音 | AudioPlan |
+| Editing | 镜头顺序、时长、加工和节奏 | EditingPlan / Composition |
+| Quality | 内容、画面、声音、技术和权利检查 | QualityReport |
 
-七个角色不是七个独立应用。通过结构化产物传递上下文，允许局部重跑、版本比较和人工锁定。
+Agent 可以由同一个 Provider 执行，也可以按任务路由给不同 Provider。Agent 不直接管理自己的数据库或任意执行宿主命令。
 
-## 3. 脚本是视听生产蓝图
+## 6. Media Intelligence：Captae 能力集成
 
-ScriptDocument 每个 Beat 包含旁白文本、段落目的、核心主张和证据；叙事功能（钩子、铺垫、解释、冲突、转折、总结）；情绪目标、信息密度和预估时长；画面表达意图；一个或多个 ShotRequest；以及 SoundCue。
+Captae 是本地素材基础设施的首选研究与复用对象。目标是复用成熟模块，而不是把 Captae 整个产品当作 Studio 的创作流程。
 
-ShotRequest 描述镜头要完成的表达任务，包括主体、动作、地点/时代、构图、景别、运动、情绪、真实性要求、搜索线索和替代方案。它不只是关键词，也不应过早绑定某一个素材。
+优先拆解：
+1. 素材下载/导入、来源记录、资产管理和去重。
+2. 媒体探测、代理文件、音轨与字幕/转录。
+3. 场景切分、关键帧抽取和镜头时间码。
+4. 图文/视觉向量索引、自然语言检索。
+5. 后台索引任务、Agent/MCP 检索接口和本地持久化。
 
-## 4. Asset：让素材可被脚本调用
+Studio 侧补充：
+- 统一 Asset / Shot 数据契约和项目关联。
+- 按需多模态理解，记录模型版本、置信度和证据。
+- 结合 Script Beat / ShotRequest 判断叙事功能、情绪、构图、动作、可用区间和匹配理由。
+- 素材来源、作者、获取时间、许可和用途限制。
+- 机器索引、Agent 理解结果、人工确认信息分层管理。
 
-素材以外部获取/下载和本地导入为入口：
+集成策略：先审查 Captae 当前代码、模块边界、API、依赖和许可证；独立进程/API 集成、合规代码复用或借鉴重写由评估结果决定。Captae 的 AGPL-3.0-or-later 需要专项许可证评估，不能假设进程隔离自动消除义务。
 
-1. 登记来源、作者、获取时间、许可和用途限制。
-2. 媒体探测：时长、帧率、分辨率、编码、音轨和代理文件。
-3. ASR/字幕、时间码、镜头边界、关键帧、全文和视觉向量索引。
-4. 镜头分析：主体、动作、场景、景别、运动、构图、画面质量和可用区间。
-5. 按需多模态分析，形成带模型版本、置信度和证据的语义描述。
-6. 对 ShotRequest 检索多个候选片段，返回时间范围、匹配理由、风险和替代镜头。
+## 7. 核心创作数据契约
 
-机器索引不等于完整视频理解。索引数据、模型分析结果和人工确认信息分层保存。素材库服务于创作任务，不成为产品主流程。
+### ScriptDocument
 
-## 5. Editing Planner：真正做出剪辑决策
+包含 Thesis、Beat、旁白、段落目的、证据引用、情绪目标、时长估计、ShotRequest 和 SoundCue。
 
-Editing Agent 不操作 GUI，也不直接拼任意 Shell 命令。它输出结构化 EditingPlan，决定：
+### Asset / Shot
 
-- 叙事组织：镜头顺序、信息揭示、铺垫、对比和转折。
-- 镜头语言：景别、视角、构图、运动、主体关系和视觉变化。
-- 时间节奏：镜头时长、切点、动作点、语句重音、停顿和音乐节拍。
-- 镜头加工：源入出点、裁切、缩放、位置、速度、稳定、调色、遮罩、叠加和图形。
-- 声画关系：旁白留白、J/L-cut、音乐起落、音效强调、环境声和字幕节奏。
-- 转场和效果：按叙事需要使用，不堆砌效果。
-- 连贯性：避免无意义重复、错时空、误导性画面、突兀切换和节奏断裂。
+Asset 表示原始媒体文件及来源、技术元数据和许可。Shot 表示可检索镜头区间，至少包含 asset_id、source_in/out、关键帧、字幕片段、语义描述、动作/构图信号、质量信号和分析来源。
 
-关键选择保留依据、置信度、备选方案及关联脚本段落。用户锁定的镜头和编辑决定不被静默覆盖。
+### Composition
 
-## 6. Studio Composition Schema
+Studio 自己定义有版本的中间表示，至少包括：
+- Sequence：画幅、分辨率、帧率、timebase、采样率和色彩空间。
+- Tracks：画面、旁白、音乐、音效、环境声、字幕和图形。
+- Clip：资产/镜头 ID、源入出点、时间线位置、速度、变换、音量和效果。
+- Transition：类型、时长、参数及片段关系。
+- Text/Graphics：内容、样式、位置、动画和时间区间。
+- Provenance：脚本 Beat、ShotRequest、素材来源、许可和选择理由。
+- Review/Version：人工锁定、修改、版本差异和审核记录。
 
-Studio 自己定义版本化中间表示，作为 Agent 决策和渲染器之间的稳定契约，不绑定任何 GUI 编辑器格式。
+时间使用明确 timebase，避免浮点秒数累计造成帧漂移。
 
-最少包括：
+## 8. Media Engine：代码化视频生产
 
-- **Sequence**：画幅、分辨率、帧率、有理数 timebase、音频采样率、色彩空间。
-- **Tracks/Layers**：主画面、B-roll、旁白、音乐、音效、环境声、字幕、图形。
-- **Clip**：资产 ID、源入出点、时间线位置、速度、变换、透明度、音量、裁切和效果。
-- **Transition**：类型、时长、参数及两侧片段引用。
-- **Audio automation**：音量关键帧、淡入淡出、ducking 和混音路由。
-- **Text/Graphics**：字幕内容、样式、位置、动画和时间区间。
-- **Provenance**：脚本 Beat、ShotRequest、素材来源、权利信息和匹配理由。
-- **Review/Version**：锁定、人工修改、版本差异和审核记录。
+```mermaid
+flowchart LR
+  A["EditingPlan"] --> B["Schema Validator"]
+  B --> C["Media Planner"]
+  C --> D["Media Compiler"]
+  D --> E["FFmpeg Filtergraph / Jobs"]
+  E --> F["Preview / Render"]
+  F --> G["Quality Check"]
+  G -->|局部返工| A
+  G -->|通过| H["Delivery"]
+```
 
-时间使用明确 timebase，避免只用浮点秒数累计造成帧漂移。
+- **Schema Validator**：检查资源、时间码、轨道关系、参数范围和依赖。
+- **Media Planner**：生成可执行任务图、缓存键和局部重渲染边界。
+- **Media Compiler**：把 Composition 编译为受控 FFmpeg filtergraph/编码任务。
+- **FFmpeg Worker**：裁剪、缩放、裁切、变速、拼接、转场、字幕、叠加、音频混合和编码。
+- **Preview Renderer**：快速低质量预览与最终高质量输出。
+- **Optional Graphics Renderer**：只有复杂动态图表、动画和动态字幕确有需求时才接入 Remotion 等方案。
 
-## 7. Media Execution：代码执行，不通过剪辑界面
+Agent 只调用有参数 Schema 的媒体工具，不直接拼接任意 Shell。原素材只读，中间文件、缓存和成片写入项目工作目录。
 
-### 组件
+## 9. Audio 与 Quality
 
-- **Media Planner**：把 Composition Schema 拆成可执行任务图。
-- **Media Compiler**：校验资源、时间码、轨道关系和滤镜参数，编译为 FFmpeg filtergraph/编码任务。
-- **FFmpeg Worker**：执行裁剪、缩放、裁切、变速、拼接、转场、字幕、叠加、音频混合和编码。
-- **Optional Graphics Renderer**：复杂动态字幕、图表、动画或模板化包装按需使用 Remotion/HTML Canvas 等，渲染为透明视频或图像序列后再合成。
-- **Preview Renderer**：低分辨率/低码率快速预览；最终输出使用目标质量配置。
-- **Job Manager**：队列、进度、取消、重试、恢复、日志和资源限制。
+Audio Agent 规划旁白、TTS/录音、语音对齐、音乐、音效、环境声、ducking、淡入淡出和响度。声音来源和授权必须可追溯。
 
-执行流程：
+Quality Agent 检查观点/事实、叙事推进、镜头匹配、重复/错时空、节奏、音画同步、字幕、黑帧/静音/编码问题和素材权利。报告需定位到 Beat、Shot、时间码或音轨，给出证据、严重度和建议动作。可逆问题自动返工并复检，未解决问题交用户审核。
 
-`EditingPlan → Schema Validation → Render Graph → FFmpeg Filtergraph / Graphics Assets → Preview → Quality Check → Targeted Re-render → Final Encode`
+## 10. 安全与可靠性
 
-Agent 只能调用有类型、有参数 Schema 的媒体工具，例如 trim、crop、scale、speed、overlay、subtitle、mix_audio、crossfade、render。执行器负责生成安全命令和路径；模型不直接拼接不受控 Shell 字符串。
+- 文件访问限定在项目工作区和明确授权的素材目录。
+- 下载来源、许可、使用限制和处理记录可追溯。
+- 模型输出经过 Schema 校验；命令由执行器生成。
+- 删除、覆盖、付费、发布和其他高影响操作需要确认。
+- 任务支持取消、超时、重试、恢复和幂等保护。
+- 日志不记录密钥或认证凭据；Provider 凭据使用宿主工具自己的认证机制。
 
-尽量非破坏性处理：原素材只读，中间文件和成片写入项目工作目录。缓存可复用未变化的片段和图形产物。
+## 11. MVP 验证顺序
 
-## 8. Audio：声音是叙事的一部分
+1. Client + Local Runtime：项目创建、工作区、任务状态和本地持久化。
+2. Provider Registry：发现 Claude Code/Codex，检测状态，完成真实调用和 Agent 路由。
+3. 创作闭环：Brief → Topic/Research/Script → 客户端审核与修改。
+4. Captae 集成 PoC：素材获取/导入、解析、镜头/关键帧索引和检索。
+5. 脚本到镜头：ShotRequest → 候选镜头 → Asset Agent 选择与解释。
+6. FFmpeg PoC：Composition → Compiler → 预览/成片。
+7. Quality 闭环：自动检查、局部返工、版本和交付。
 
-Audio Agent 与脚本和剪辑共同规划声音：TTS 或导入录音；发音、语速、停顿和情绪控制；ASR/强制对齐；音乐情绪、能量和进出点；音效和环境声；人声优先的混音、ducking、响度和峰值检查。记录声音来源与授权，未经授权不得克隆真实人物声音。
-
-## 9. Quality：检查成片并驱动返工
-
-检查观点与事实、叙事推进、镜头匹配、镜头重复/错时空、剪辑节奏、转场、旁白与音乐平衡、音画同步、字幕可读性、黑帧/花帧/编码错误，以及素材/音乐/字体权利。
-
-QualityReport 指出问题位置、严重度、证据、建议动作和是否可自动修复。可逆问题自动返工并复检；未解决问题交创作者审核。
-
-## 10. 技术选型原则
-
-- **FFmpeg：默认核心渲染与媒体处理工具。** 用 filtergraph 和明确编码配置完成裁剪、变换、合成、音频和导出。
-- **Python：分析和自动化层。** 组织媒体任务、调用模型、批量处理和质量分析；MoviePy 可用于适合其抽象的自定义合成，但不是唯一渲染引擎。
-- **Remotion：可选视觉模板引擎。** 仅在需要复杂动画、动态图表、动态字幕或程序化图形时引入。
-- **OpenCut：不作为 MVP 依赖。** 不围绕 GUI 编辑器或尚未验证的 Editor API 设计。
-- 模型、下载器、ASR、TTS 和视觉能力通过 Adapter 接入，按效果、速度、成本和许可测试选择。
-
-## 11. MVP 技术验证顺序
-
-1. 代码化合成 PoC：两段视频裁剪、画面变换、旁白、字幕、音乐混合、渲染与预览。
-2. 脚本到镜头：Beat → ShotRequest → 候选素材/镜头 → 时间区间与选择理由。
-3. EditingPlan 到 Composition Schema：结构化表达镜头、字幕、音频、转场和效果。
-4. 质量闭环：自动检查画面/声音/字幕/技术问题，针对局部重新渲染。
-5. 完整短视频：创作简报到成片，验证质量、耗时、失败恢复和人工介入量。
-
-先验证生产闭环，再扩展高级镜头语言和复杂动态图形。不要先建设庞大的 GUI 时间线编辑器。
+每个阶段均同步交付客户端交互、真实后端能力和可重复验证，不先做完整空壳 UI。
