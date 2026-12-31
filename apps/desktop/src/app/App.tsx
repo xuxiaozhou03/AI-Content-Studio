@@ -126,6 +126,9 @@ export function App() {
         scopeLabel={scopeLabel}
         scopeKey={scopeKey}
         context={selectionContext}
+        activeStage={stage}
+        scriptDocument={activeScriptDocument}
+        onDocumentChange={updateScriptDocument}
         onClearContext={() => setSelectionContext(null)}
       />
     </div>
