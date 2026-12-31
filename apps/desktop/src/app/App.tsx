@@ -33,6 +33,14 @@ const runtimeLabels: Record<RuntimeStatus["state"], string> = {
   unavailable: "Runtime 未连接",
 };
 
+const stageLabels: Record<WorkspaceStage, string> = {
+  script: "脚本与分镜",
+  direction: "视听设计",
+  assets: "素材理解",
+  editing: "剪辑合成",
+  quality: "质量与交付",
+};
+
 function RuntimeControl({
   status,
   onToggle,
@@ -164,6 +172,32 @@ export function App() {
     setView("creator-detail");
   }
 
+  function captureSelection() {
+    const selectedText = window.getSelection()?.toString().trim();
+
+    if (!selectedText) {
+      setSelectionContext(null);
+      return;
+    }
+
+    const label =
+      view === "project"
+        ? `${stageLabels[stage]}选区`
+        : view === "creator-detail"
+          ? "创作者档案选区"
+          : view === "creators"
+            ? "创作者目录选区"
+            : "创作总览选区";
+
+    setSelectionContext({
+      label,
+      text: selectedText.slice(0, 600),
+      projectId: view === "project" ? activeProject?.id : undefined,
+      projectTitle: view === "project" ? activeProject?.title : undefined,
+      stage: view === "project" ? stage : undefined,
+    });
+  }
+
   let scopeLabel = "全局创作空间";
   if (view === "project" && activeProject) {
     scopeLabel = aiScopeLabel;
@@ -204,7 +238,9 @@ export function App() {
             创作总览
           </button>
           <button
-            className={view === "creators" || view === "creator-detail" ? "active" : ""}
+            className={
+              view === "creators" || view === "creator-detail" ? "active" : ""
+            }
             type="button"
             onClick={() => {
               setView("creators");
@@ -233,7 +269,11 @@ export function App() {
         </div>
       </header>
 
-      <main className="studio-main">
+      <main
+        className="studio-main"
+        onMouseUp={captureSelection}
+        onKeyUp={captureSelection}
+      >
         {view === "overview" && (
           <ProjectOverview
             projects={projects}

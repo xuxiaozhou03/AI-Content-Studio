@@ -80,29 +80,8 @@ export function ProjectWorkspace({
   onScriptDocumentChange,
   onSelectionChange,
 }: ProjectWorkspaceProps) {
-  function captureSelection() {
-    const selectedText = window.getSelection()?.toString().trim();
-
-    if (!selectedText) {
-      onSelectionChange(null);
-      return;
-    }
-
-    onSelectionChange({
-      label: `${stageLabels[stage]}选区`,
-      text: selectedText.slice(0, 600),
-      projectId: project.id,
-      projectTitle: project.title,
-      stage,
-    });
-  }
-
   return (
-    <section
-      className="project-workspace"
-      onMouseUp={captureSelection}
-      onKeyUp={captureSelection}
-    >
+    <section className="project-workspace">
       <header className="project-workspace-header">
         <div className="project-workspace-breadcrumb">
           <span>视频项目</span>
