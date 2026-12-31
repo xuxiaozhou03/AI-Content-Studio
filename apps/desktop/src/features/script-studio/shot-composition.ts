@@ -87,11 +87,17 @@ export interface ShotComposition {
   subtitle: SubtitleCue[];
 }
 
+export interface AudioLayerPlan {
+  kind: Exclude<AudioClipKind, "voiceover">;
+  searchIntent: string;
+}
+
 export interface ShotCompositionPlanInput {
   shotId: string;
   script: string;
   visualSearchIntent: string;
   audioDescription: string;
+  audioLayers?: AudioLayerPlan[];
   subtitleText: string;
   durationMs: number;
 }
@@ -101,6 +107,7 @@ export function createShotCompositionPlan({
   script,
   visualSearchIntent,
   audioDescription,
+  audioLayers,
   subtitleText,
   durationMs,
 }: ShotCompositionPlanInput): ShotComposition {
@@ -113,7 +120,7 @@ export function createShotCompositionPlan({
       kind: "voiceover",
       source: {
         kind: "pending-generation",
-        instruction: "根据对应 Script 旁白生成配音；当前 Mock 尚未生成音频文件。",
+        instruction: "根据对应 Script 旁白生成配音；当前尚未生成音频文件。",
       },
       timelineStartMs: 0,
       durationMs: safeDurationMs,
@@ -123,21 +130,28 @@ export function createShotCompositionPlan({
     });
   }
 
-  if (audioDescription.trim()) {
+  const layers =
+    audioLayers ??
+    (audioDescription.trim()
+      ? [{ kind: "sound-effect" as const, searchIntent: audioDescription }]
+      : []);
+
+  layers.forEach((layer, index) => {
+    const isMusic = layer.kind === "music";
     audio.push({
-      id: `${shotId}-sound-design`,
-      kind: "sound-effect",
+      id: `${shotId}-audio-${index + 1}`,
+      kind: layer.kind,
       source: {
         kind: "unresolved",
-        searchIntent: audioDescription,
+        searchIntent: layer.searchIntent,
       },
       timelineStartMs: 0,
       durationMs: safeDurationMs,
-      gainDb: -8,
-      fadeInMs: 120,
-      fadeOutMs: 240,
+      gainDb: isMusic ? -20 : -8,
+      fadeInMs: isMusic ? 800 : 120,
+      fadeOutMs: isMusic ? 1000 : 240,
     });
-  }
+  });
 
   return {
     schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
