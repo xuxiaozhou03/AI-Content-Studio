@@ -301,7 +301,13 @@ export function ScriptStudio({
                     <strong>{argument.label}</strong>
                     <TextAreaField
                       id={argument.id}
-                      label={argument.role === "claim" ? "判断" : argument.role === "support" ? "支持" : "边界"}
+                      label={
+                        argument.role === "claim"
+                          ? "判断"
+                          : argument.role === "support"
+                            ? "支持"
+                            : "边界"
+                      }
                       value={argument.content}
                       rows={3}
                       onChange={(value) => void updateArgument(argument.id, value)}

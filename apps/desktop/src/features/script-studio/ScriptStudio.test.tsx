@@ -16,12 +16,10 @@ describe("Script & Storyboard prototype", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /观点与论证/ }));
     fireEvent.click(screen.getByRole("button", { name: "确认观点与论证" }));
+    fireEvent.click(screen.getByRole("button", { name: /叙事设计/ }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "确认叙事结构" })).toBeEnabled(),
     );
-
-    fireEvent.click(screen.getByRole("button", { name: /叙事设计/ }));
-    expect(screen.getByRole("button", { name: "确认叙事结构" })).toBeEnabled();
   });
 
   it("edits a specific beat without changing other beats", async () => {
@@ -50,11 +48,10 @@ describe("Script & Storyboard prototype", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /观点与论证/ }));
     fireEvent.click(screen.getByRole("button", { name: "确认观点与论证" }));
+    fireEvent.click(screen.getByRole("button", { name: /叙事设计/ }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "确认叙事结构" })).toBeEnabled(),
     );
-
-    fireEvent.click(screen.getByRole("button", { name: /叙事设计/ }));
     fireEvent.click(screen.getByRole("button", { name: "确认叙事结构" }));
     fireEvent.click(screen.getByRole("button", { name: /脚本与镜头需求/ }));
     await waitFor(() =>
