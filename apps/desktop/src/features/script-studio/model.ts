@@ -50,8 +50,19 @@ export interface ScriptSegment {
   shots: ScriptShot[];
 }
 
+export interface ProjectDirection {
+  visualStyle: string;
+  soundStyle: string;
+}
+
+export const initialProjectDirection: ProjectDirection = {
+  visualStyle: "真实、克制、有观察感；优先自然光和真实环境，镜头运动必须服务叙事。",
+  soundStyle: "旁白优先；音乐建立情绪但不替代表达，音效有明确来源，关键判断处允许留白。",
+};
+
 export interface ScriptDocument {
   brief: CreativeBrief;
+  direction: ProjectDirection;
   segments: ScriptSegment[];
 }
 
