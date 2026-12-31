@@ -144,7 +144,9 @@ export function ProjectWorkspace({
             </div>
           </div>
           {versions.length === 0 ? (
-            <div className="project-version-empty">尚无已应用的版本。确认第一条 Agent 修改建议后，会在这里留下版本快照。</div>
+            <div className="project-version-empty">
+              尚无已应用的版本。确认第一条 Agent 修改建议后，会在这里留下版本快照。
+            </div>
           ) : (
             <ol className="project-version-list">
               {[...versions].reverse().map((version) => (
