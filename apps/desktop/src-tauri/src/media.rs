@@ -381,6 +381,7 @@ pub fn media_probe(
     snapshot.assets[index].probe = Some(probe);
     snapshot.assets[index].scene_analysis = None;
     save_media_library(&app, &snapshot)?;
+    remove_media_thumbnails(&app, &media_id)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
@@ -532,6 +533,7 @@ pub fn media_detect_scenes(
             .min(u64::MAX as u128) as u64,
     });
     save_media_library(&app, &snapshot)?;
+    remove_media_thumbnails(&app, &media_id)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
