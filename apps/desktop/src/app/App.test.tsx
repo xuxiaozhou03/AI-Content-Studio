@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "./App";
 
 vi.mock("../services/runtime", () => ({
@@ -57,6 +57,10 @@ describe("desktop workspace", () => {
     fireEvent.click(await screen.findByRole("button", { name: /场景映射/ }));
 
     expect(await screen.findByRole("heading", { name: "Hook：具体问题" })).toBeInTheDocument();
-    expect(screen.getByText(/你有没有认真想过/)).toBeInTheDocument();
+    const narrationSource = screen.getByText("脚本旁白").parentElement;
+    if (!narrationSource) {
+      throw new Error("The source narration container should be rendered.");
+    }
+    expect(within(narrationSource).getByText(/你有没有认真想过/)).toBeInTheDocument();
   });
 });
