@@ -1,7 +1,7 @@
 export const STYLE_DIMENSIONS = [
   { id: "thinking", label: "观点与思考", description: "立场、独特判断、论证与反驳方式。" },
   { id: "narrative", label: "叙事与语言", description: "Hook、信息释放、转折、语气与表达密度。" },
-  { id: "素材选择", label: "素材选择", description: "素材类型、人物/环境/细节及其叙事用途。" },
+  { id: "assets", label: "素材选择", description: "素材类型、人物/环境/细节及其叙事用途。" },
   { id: "visual", label: "画面与镜头语言", description: "景别、构图、运镜、光线、色彩与镜头时长。" },
   { id: "audio", label: "音频与声音设计", description: "旁白、音乐、音效、停顿与声画关系。" },
   { id: "editing", label: "整体剪辑与节奏", description: "切换频率、信息密度、快慢变化与视听协同。" },

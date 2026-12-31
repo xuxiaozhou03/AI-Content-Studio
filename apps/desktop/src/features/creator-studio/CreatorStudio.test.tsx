@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CreatorStudio } from "./CreatorStudio";
 import { createMockCreatorStudioRepository } from "./mockCreatorStudioRepository";
 
@@ -52,9 +52,8 @@ describe("Creator Studio prototype", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "记录为个人偏好候选" }));
     const promote = await screen.findByRole("button", { name: "确认为稳定规则" });
-    expect(promote).toBeDefined();
     expect(promote).toBeEnabled();
-    fireEvent.click(promote!);
+    fireEvent.click(promote);
     expect(await screen.findByText(/v2 · 确认个人风格规则/)).toBeInTheDocument();
   });
 });

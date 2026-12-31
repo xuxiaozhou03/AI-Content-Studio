@@ -19,7 +19,12 @@ import {
 } from "lucide-react";
 import { creatorStudioRepository } from "./mockCreatorStudioRepository";
 import type { CreatorStudioRepository } from "./types";
-import { STYLE_DIMENSIONS, type CreatorSourceKind, type CreatorStudioSnapshot, type StyleEvidence } from "./types";
+import {
+  STYLE_DIMENSIONS,
+  type CreatorSourceKind,
+  type CreatorStudioSnapshot,
+  type StyleEvidence,
+} from "./types";
 
 const dimensionLabel = (id: string) =>
   STYLE_DIMENSIONS.find((dimension) => dimension.id === id)?.label ?? id;
@@ -34,7 +39,7 @@ function SourceTag({ kind }: { kind: CreatorSourceKind }) {
 
 function StatusTag({ status }: { status: StyleEvidence["reviewStatus"] }) {
   const label = status === "accepted" ? "已采纳" : status === "rejected" ? "已拒绝" : "待审核";
-  return <span className={\`review-tag ${status}\`}>{label}</span>;
+  return <span className={`review-tag ${status}`}>{label}</span>;
 }
 
 export function CreatorStudio({
@@ -229,7 +234,7 @@ export function CreatorStudio({
                   <span>{String(count).padStart(2, "0")}</span>
                 </div>
                 <p>{dimension.description}</p>
-                <div className="dimension-progress"><span style={{ width: \`${count ? (accepted / count) * 100 : 0}%\` }} /></div>
+                <div className="dimension-progress"><span style={{ width: `${count ? (accepted / count) * 100 : 0}%` }} /></div>
                 <small>{accepted} / {count} 项证据已采纳</small>
               </article>
             );
