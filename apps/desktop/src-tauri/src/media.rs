@@ -374,7 +374,6 @@ pub fn media_probe(
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
-
 const MAX_FFMPEG_LOG_BYTES: usize = 4 * 1024 * 1024;
 const MAX_SCENE_CHANGES: usize = 200;
 const SCENE_DETECTION_THRESHOLD: f64 = 0.35;
@@ -442,10 +441,7 @@ fn parse_scene_changes(log: &str) -> Vec<MediaSceneChange> {
         .collect()
 }
 
-fn detect_scene_changes(
-    ffmpeg: &PathBuf,
-    path: &PathBuf,
-) -> Result<Vec<MediaSceneChange>, String> {
+fn detect_scene_changes(ffmpeg: &PathBuf, path: &PathBuf) -> Result<Vec<MediaSceneChange>, String> {
     let output = Command::new(ffmpeg)
         .args(["-hide_banner", "-nostdin", "-loglevel", "info", "-i"])
         .arg(path)
