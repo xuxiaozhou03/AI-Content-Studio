@@ -140,7 +140,6 @@ describe("GlobalAiComposer mock review flow", () => {
     expect(within(articles[0]!).getByText("已应用")).toBeInTheDocument();
   });
 
-
   it("does not offer apply when the selected Shot has been removed", () => {
     render(
       <GlobalAiComposer
