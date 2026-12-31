@@ -1,9 +1,33 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ScriptDocument } from "../script-studio/model";
 import { GlobalAiComposer } from "./GlobalAiComposer";
 
 describe("GlobalAiComposer mock review flow", () => {
+function ControlledComposer({
+  onDocumentChange,
+}: {
+  onDocumentChange: (document: ScriptDocument | null, label?: string) => void;
+}) {
+  const [document, setDocument] = useState<ScriptDocument | null>(null);
+
+  return (
+    <GlobalAiComposer
+      scopeLabel="项目创作"
+      scopeKey="project:project-1"
+      context={context}
+      activeStage="thesis"
+      scriptDocument={document}
+      onDocumentChange={(nextDocument, label) => {
+        setDocument(nextDocument);
+        onDocumentChange(nextDocument, label);
+      }}
+      onClearContext={vi.fn()}
+    />
+  );
+}
+
   const context = {
     label: "观点阶段",
     text: "请完善核心命题与论点",
@@ -42,17 +66,7 @@ describe("GlobalAiComposer mock review flow", () => {
 
   it("applies only after confirmation and supports undo and restore", () => {
     const onDocumentChange = vi.fn();
-    render(
-      <GlobalAiComposer
-        scopeLabel="项目创作"
-        scopeKey="project:project-1"
-        context={context}
-        activeStage="thesis"
-        scriptDocument={null}
-        onDocumentChange={onDocumentChange}
-        onClearContext={vi.fn()}
-      />,
-    );
+    render(<ControlledComposer onDocumentChange={onDocumentChange} />);
 
     fireEvent.change(screen.getByRole("textbox", { name: "告诉 AI 你想做什么" }), {
       target: { value: "完善观点" },
@@ -105,17 +119,7 @@ describe("GlobalAiComposer mock review flow", () => {
 
   it("blocks stale proposals and can regenerate against the latest document", () => {
     const onDocumentChange = vi.fn();
-    render(
-      <GlobalAiComposer
-        scopeLabel="项目创作"
-        scopeKey="project:project-1"
-        context={context}
-        activeStage="thesis"
-        scriptDocument={null}
-        onDocumentChange={onDocumentChange}
-        onClearContext={vi.fn()}
-      />,
-    );
+    render(<ControlledComposer onDocumentChange={onDocumentChange} />);
 
     const prompt = screen.getByRole("textbox", { name: "告诉 AI 你想做什么" });
     fireEvent.change(prompt, { target: { value: "第一条观点建议" } });
