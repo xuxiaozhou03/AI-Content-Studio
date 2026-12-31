@@ -137,3 +137,8 @@ export function createScriptSegments(
     shotRequest: beat.shotRequest,
   }));
 }
+
+export interface ScriptDocument {
+  brief: CreativeBrief;
+  segments: ScriptSegment[];
+}

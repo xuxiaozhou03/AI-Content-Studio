@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, FileText, ShieldCheck, Sparkles } from "lucide-react";
-import type { CreativeBrief, NarrativeBeat, ScriptSegment, ScriptStage, ThesisPlan } from "./model";
+import type { CreativeBrief, NarrativeBeat, ScriptDocument, ScriptSegment, ScriptStage, ThesisPlan } from "./model";
 import { createNarrativePlan, createScriptSegments, createThesisPlan, initialBrief } from "./model";
 import { BriefEditor } from "./components/BriefEditor";
 import { NarrativeWorkbench } from "./components/NarrativeWorkbench";
@@ -10,9 +10,10 @@ import { ThesisWorkbench } from "./components/ThesisWorkbench";
 
 interface ScriptStudioProps {
   onBack: () => void;
+  onDocumentChange?: (document: ScriptDocument | null) => void;
 }
 
-export function ScriptStudio({ onBack }: ScriptStudioProps) {
+export function ScriptStudio({ onBack, onDocumentChange }: ScriptStudioProps) {
   const [brief, setBrief] = useState<CreativeBrief>(initialBrief);
   const [stage, setStage] = useState<ScriptStage>("brief");
   const [thesis, setThesis] = useState<ThesisPlan | null>(null);
@@ -24,6 +25,7 @@ export function ScriptStudio({ onBack }: ScriptStudioProps) {
     setThesis(null);
     setBeats(null);
     setSegments(null);
+    onDocumentChange?.(null);
     setStage("brief");
   }
 
@@ -32,6 +34,7 @@ export function ScriptStudio({ onBack }: ScriptStudioProps) {
     setThesis(createThesisPlan(brief));
     setBeats(null);
     setSegments(null);
+    onDocumentChange?.(null);
     setStage("thesis");
   }
 
@@ -39,12 +42,15 @@ export function ScriptStudio({ onBack }: ScriptStudioProps) {
     if (!thesis) return;
     setBeats(createNarrativePlan(brief, thesis));
     setSegments(null);
+    onDocumentChange?.(null);
     setStage("narrative");
   }
 
   function generateScript() {
     if (!beats) return;
-    setSegments(createScriptSegments(beats, brief));
+    const nextSegments = createScriptSegments(beats, brief);
+    setSegments(nextSegments);
+    onDocumentChange?.({ brief, segments: nextSegments });
     setStage("script");
   }
 
@@ -52,15 +58,18 @@ export function ScriptStudio({ onBack }: ScriptStudioProps) {
     setThesis(nextThesis);
     setBeats(null);
     setSegments(null);
+    onDocumentChange?.(null);
   }
 
   function updateBeats(nextBeats: NarrativeBeat[]) {
     setBeats(nextBeats);
     setSegments(null);
+    onDocumentChange?.(null);
   }
 
   function updateSegments(nextSegments: ScriptSegment[]) {
     setSegments(nextSegments);
+    onDocumentChange?.({ brief, segments: nextSegments });
   }
 
   function selectStage(nextStage: ScriptStage) {
