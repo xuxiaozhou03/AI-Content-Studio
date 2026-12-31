@@ -29,14 +29,18 @@ describe("Script Studio prototype", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
 
-    expect(screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" }),
+    ).toBeInTheDocument();
     expect(screen.getByDisplayValue(/待补充真实案例/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
     expect(screen.getByRole("heading", { name: "把论证组织成有推进感的故事" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
-    expect(screen.getByRole("heading", { name: "让每段旁白都有对应的画面任务" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "让每段旁白都有对应的画面任务" }),
+    ).toBeInTheDocument();
     expect(screen.getAllByLabelText("旁白草稿")).toHaveLength(4);
 
     fireEvent.change(screen.getAllByLabelText("旁白草稿")[0], {

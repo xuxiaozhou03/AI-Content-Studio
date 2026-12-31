@@ -7,11 +7,7 @@ interface ThesisWorkbenchProps {
 }
 
 export function ThesisWorkbench({ plan, onChange, onContinue }: ThesisWorkbenchProps) {
-  function updateArgument(
-    id: string,
-    field: "claim" | "evidence" | "counterpoint",
-    value: string,
-  ) {
+  function updateArgument(id: string, field: "claim" | "evidence" | "counterpoint", value: string) {
     onChange({
       ...plan,
       arguments: plan.arguments.map((argument) =>

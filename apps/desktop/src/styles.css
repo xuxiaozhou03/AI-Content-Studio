@@ -1430,7 +1430,9 @@ h2 {
 
 .script-stage-number {
   color: #a995dc;
-  font: 10px ui-monospace, monospace;
+  font:
+    10px ui-monospace,
+    monospace;
 }
 
 .script-stage-copy {
@@ -1494,7 +1496,9 @@ h2 {
 
 .script-step-index {
   color: #5c536c;
-  font: 22px ui-monospace, monospace;
+  font:
+    22px ui-monospace,
+    monospace;
 }
 
 .brief-grid {
@@ -1619,7 +1623,9 @@ h2 {
 .argument-card-heading span,
 .script-segment-heading span {
   color: #a995dc;
-  font: 9px ui-monospace, monospace;
+  font:
+    9px ui-monospace,
+    monospace;
 }
 
 .argument-card-heading strong,
@@ -1651,7 +1657,9 @@ h2 {
 
 .beat-index {
   color: #a995dc;
-  font: 12px ui-monospace, monospace;
+  font:
+    12px ui-monospace,
+    monospace;
 }
 
 .beat-content {

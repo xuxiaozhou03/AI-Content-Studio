@@ -78,10 +78,7 @@ export function createThesisPlan(brief: CreativeBrief): ThesisPlan {
   };
 }
 
-export function createNarrativePlan(
-  brief: CreativeBrief,
-  thesis: ThesisPlan,
-): NarrativeBeat[] {
+export function createNarrativePlan(brief: CreativeBrief, thesis: ThesisPlan): NarrativeBeat[] {
   const segmentDuration = Math.max(8, Math.round(brief.durationSeconds / 4));
 
   return [

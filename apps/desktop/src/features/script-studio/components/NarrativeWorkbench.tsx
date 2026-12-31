@@ -18,9 +18,7 @@ export function NarrativeWorkbench({
     field: Field,
     value: NarrativeBeat[Field],
   ) {
-    onChange(
-      beats.map((beat) => (beat.id === id ? { ...beat, [field]: value } : beat)),
-    );
+    onChange(beats.map((beat) => (beat.id === id ? { ...beat, [field]: value } : beat)));
   }
 
   return (

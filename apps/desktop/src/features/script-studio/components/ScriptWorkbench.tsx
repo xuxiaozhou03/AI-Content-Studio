@@ -13,9 +13,7 @@ export function ScriptWorkbench({ segments, onChange, onBack }: ScriptWorkbenchP
     value: ScriptSegment[Field],
   ) {
     onChange(
-      segments.map((segment) =>
-        segment.id === id ? { ...segment, [field]: value } : segment,
-      ),
+      segments.map((segment) => (segment.id === id ? { ...segment, [field]: value } : segment)),
     );
   }
 
@@ -60,9 +58,7 @@ export function ScriptWorkbench({ segments, onChange, onBack }: ScriptWorkbenchP
               <textarea
                 rows={3}
                 value={segment.narration}
-                onChange={(event) =>
-                  updateSegment(segment.id, "narration", event.target.value)
-                }
+                onChange={(event) => updateSegment(segment.id, "narration", event.target.value)}
               />
             </label>
             <label className="script-field">
@@ -70,9 +66,7 @@ export function ScriptWorkbench({ segments, onChange, onBack }: ScriptWorkbenchP
               <textarea
                 rows={2}
                 value={segment.shotRequest}
-                onChange={(event) =>
-                  updateSegment(segment.id, "shotRequest", event.target.value)
-                }
+                onChange={(event) => updateSegment(segment.id, "shotRequest", event.target.value)}
               />
             </label>
             <label className="script-field duration-field">

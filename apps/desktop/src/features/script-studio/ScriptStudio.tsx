@@ -1,18 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, FileText, ShieldCheck, Sparkles } from "lucide-react";
-import type {
-  CreativeBrief,
-  NarrativeBeat,
-  ScriptSegment,
-  ScriptStage,
-  ThesisPlan,
-} from "./model";
-import {
-  createNarrativePlan,
-  createScriptSegments,
-  createThesisPlan,
-  initialBrief,
-} from "./model";
+import type { CreativeBrief, NarrativeBeat, ScriptSegment, ScriptStage, ThesisPlan } from "./model";
+import { createNarrativePlan, createScriptSegments, createThesisPlan, initialBrief } from "./model";
 import { BriefEditor } from "./components/BriefEditor";
 import { NarrativeWorkbench } from "./components/NarrativeWorkbench";
 import { ScriptWorkbench } from "./components/ScriptWorkbench";
@@ -130,11 +119,7 @@ export function ScriptStudio({ onBack }: ScriptStudioProps) {
         <BriefEditor brief={brief} onChange={updateBrief} onGenerate={generateThesis} />
       )}
       {stage === "thesis" && thesis && (
-        <ThesisWorkbench
-          plan={thesis}
-          onChange={updateThesis}
-          onContinue={generateNarrative}
-        />
+        <ThesisWorkbench plan={thesis} onChange={updateThesis} onContinue={generateNarrative} />
       )}
       {stage === "narrative" && beats && (
         <NarrativeWorkbench
@@ -154,7 +139,8 @@ export function ScriptStudio({ onBack }: ScriptStudioProps) {
 
       <div className="script-studio-disclaimer">
         <ShieldCheck size={14} />
-        当前为本地交互原型：生成内容为确定性 Mock 模板，不调用模型、不核验事实、不检索素材，也不会持久化。
+        当前为本地交互原型：生成内容为确定性 Mock
+        模板，不调用模型、不核验事实、不检索素材，也不会持久化。
       </div>
     </section>
   );
