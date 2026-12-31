@@ -190,6 +190,6 @@ describe("project-centric creative workspace", () => {
     expect(screen.getAllByLabelText("画面视觉 / 景别 / 运镜")[0]).toBeInTheDocument();
     expect(screen.getAllByLabelText("声音设计 / 音效")[0]).toBeInTheDocument();
     expect(screen.getAllByLabelText("素材需求 / 检索条件")[0]).toBeInTheDocument();
-    expect(screen.getByText("待从项目素材库检索")).toBeInTheDocument();
+    expect(screen.getAllByText("待从项目素材库检索")[0]).toBeInTheDocument();
   });
 });
