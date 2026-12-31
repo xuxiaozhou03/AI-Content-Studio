@@ -1786,7 +1786,7 @@ h2 {
   gap: 8px;
   color: #aa96e9;
   font:
-    9px ui-monospace, monospace ui-monospace,
+    9px ui-monospace,
     monospace;
   letter-spacing: 1.1px;
 }
@@ -1860,7 +1860,7 @@ h2 {
 .direction-layer-number {
   color: #9e8bc8;
   font:
-    10px ui-monospace, monospace ui-monospace,
+    10px ui-monospace,
     monospace;
 }
 
@@ -2013,7 +2013,7 @@ h2 {
 .direction-count {
   color: #85828e;
   font:
-    8px ui-monospace, monospace ui-monospace,
+    8px ui-monospace,
     monospace;
 }
 
@@ -2045,7 +2045,7 @@ h2 {
 .direction-scene-number {
   color: #a995e4;
   font:
-    10px ui-monospace, monospace ui-monospace,
+    10px ui-monospace,
     monospace;
 }
 
@@ -2174,7 +2174,7 @@ h2 {
 .direction-history-item > span {
   color: #a995e4;
   font:
-    9px ui-monospace, monospace ui-monospace,
+    9px ui-monospace,
     monospace;
 }
 
