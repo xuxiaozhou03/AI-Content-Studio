@@ -30,7 +30,7 @@ describe("Visual & Audio Direction prototype", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /场景映射/ }));
 
-    expect(screen.getByText("Hook：具体问题")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hook：具体问题" })).toBeInTheDocument();
     expect(screen.getByDisplayValue(/你有没有认真想过/)).toBeInTheDocument();
     expect(screen.getByText(/脚本：注意力与工作/)).toBeInTheDocument();
   });
@@ -49,10 +49,17 @@ describe("Visual & Audio Direction prototype", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /视觉语言/ }));
     fireEvent.click(screen.getByRole("button", { name: "确认视觉方向" }));
+    await waitFor(() => {
+      expect(screen.getByText("本层已审核通过")).toBeInTheDocument();
+    });
+
     fireEvent.click(screen.getByRole("button", { name: /声音设计/ }));
     fireEvent.click(screen.getByRole("button", { name: "确认声音方向" }));
-    fireEvent.click(screen.getByRole("button", { name: /场景映射/ }));
+    await waitFor(() => {
+      expect(screen.getByText("本层已审核通过")).toBeInTheDocument();
+    });
 
+    fireEvent.click(screen.getByRole("button", { name: /场景映射/ }));
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "确认场景视听映射" })).toBeEnabled();
     });

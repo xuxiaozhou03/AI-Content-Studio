@@ -106,10 +106,15 @@ describe("Script Studio prototype", () => {
 
     const calls = onDocumentChange.mock.calls;
     const published = calls[calls.length - 1]?.[0];
-    expect(published).toMatchObject({
-      brief: { topic: "为什么越忙越难专注" },
-      segments: [{ title: "Hook：具体问题" }],
-    });
+    const firstPublishedSegment = published?.segments?.[0];
+
+    if (!published || !firstPublishedSegment) {
+      throw new Error("The generated script document should contain segments.");
+    }
+
+    expect(published.brief.topic).toBe("为什么越忙越难专注");
+    expect(published.segments).toHaveLength(4);
+    expect(firstPublishedSegment.title).toBe("Hook：具体问题");
 
     const firstNarration = screen.getAllByLabelText("旁白草稿")[0];
 
@@ -121,7 +126,14 @@ describe("Script Studio prototype", () => {
       target: { value: "修改后的旁白。" },
     });
     const latestCalls = onDocumentChange.mock.calls;
-    expect(latestCalls[latestCalls.length - 1]?.[0].segments[0].narration).toBe("修改后的旁白。");
+    const latestDocument = latestCalls[latestCalls.length - 1]?.[0];
+    const latestFirstSegment = latestDocument?.segments?.[0];
+
+    if (!latestFirstSegment) {
+      throw new Error("The edited script document should contain segments.");
+    }
+
+    expect(latestFirstSegment.narration).toBe("修改后的旁白。");
 
     fireEvent.click(screen.getByRole("button", { name: /观点形成/ }));
     fireEvent.change(screen.getByLabelText("核心命题"), {
