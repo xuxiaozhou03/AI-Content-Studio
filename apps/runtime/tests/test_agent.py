@@ -25,7 +25,8 @@ class FakeResponse:
 class ProviderRegistryTests(unittest.TestCase):
     def test_reports_api_adapters_without_exposing_credentials(self) -> None:
         with patch.dict(os.environ, {"OPENAI_API_KEY": "secret-value"}, clear=True):
-            providers = list_providers()
+            with patch("runtime.agent._AUTHENTICATED_PROVIDERS", set()):
+                providers = list_providers()
 
         self.assertEqual([provider["id"] for provider in providers], ["anthropic", "openai"])
         self.assertIsNone(providers[0]["authenticated"])
@@ -99,6 +100,21 @@ class AgentExecutionTests(unittest.TestCase):
         self.assertEqual(request.full_url, "https://api.anthropic.com/v1/messages")
         self.assertEqual(request.headers["X-api-key"], "test-key")
         self.assertEqual(result["assistantMessage"], "先核对证据。")
+
+    def test_marks_provider_authenticated_after_a_successful_request(self) -> None:
+        response = FakeResponse(
+            {"choices": [{"message": {"content": "已完成验证。"}}]}
+        )
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
+            with patch("runtime.agent._AUTHENTICATED_PROVIDERS", set()):
+                with patch("runtime.agent.urllib.request.urlopen", return_value=response):
+                    run_agent({"provider": "openai", "prompt": "验证连接"})
+
+                provider = next(
+                    item for item in list_providers() if item["id"] == "openai"
+                )
+
+        self.assertTrue(provider["authenticated"])
 
     def test_does_not_call_provider_without_credentials(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
