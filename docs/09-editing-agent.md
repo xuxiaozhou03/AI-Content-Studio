@@ -1,38 +1,329 @@
-# Editing Agent / 剪辑系统
+# Editing Agent / 剪辑智能体
 
-> 状态：方案草案；OpenCut 为候选工具，不是已确定依赖。
+> Version: V0.2  
+> Status: Product and behavior design; timeline interchange format, renderer, and editor integrations require validation.  
+> Role: Turn approved script, shot selections, and audio assets into an editable, reproducible timeline and reviewable video draft.
 
-## 目标
+## 1. Mission
 
-根据脚本、旁白、素材和节奏设计生成可检查、可修改的时间线草案，并支持人工精修与最终渲染。
+Editing Agent translates creative intent into a structured timeline. It coordinates shot order, narration, music, sound effects, subtitles, transitions, framing, and pacing, then produces a preview through a replaceable media engine.
 
-## 核心原则
+It is not an autonomous editor that silently makes irreversible decisions. It creates a proposal that the creator can inspect, revise, lock, and approve.
 
-**Agent 与剪辑引擎解耦。** Editing Agent 输出统一的时间线/EDL 中间格式，再由渲染器或剪辑器消费。不要把核心业务逻辑绑定到单一编辑器 API。
+## 2. Core Principles
 
-## 时间线产物
+- Engine independence: Agent outputs a canonical internal timeline, not editor-specific commands.
+- Non-destructive editing: source assets remain unchanged.
+- Script traceability: timeline clips link to script blocks and ShotRequests.
+- Human control: creators can lock clips, timing, and transitions.
+- Reproducibility: render settings, asset versions, and engine versions are recorded.
+- Incremental updates: local changes should not rebuild unaffected sections unnecessarily.
+- Graceful degradation: unsupported effects should be flagged, not silently dropped.
+- Rights awareness: timeline carries asset rights warnings through to export review.
 
-- 序列设置：分辨率、帧率、画幅
-- 轨道：视频、旁白、音乐、音效、字幕
-- Clip：源资产、入点/出点、时间位置、变换和音量
-- 转场、字幕样式和基础效果
-- 来源引用、脚本段落关联和人工锁定状态
+## 3. Inputs
 
-## 工作流
+Required:
+- Approved ScriptDocument and its current version.
+- Approved AssetMatchSet / shot references with source asset IDs and in/out points.
+- Audio assets and alignment data where available.
+- Project sequence settings or explicit defaults.
+- Creator editing instructions and constraints.
 
-脚本/旁白对齐 → 镜头候选匹配 → 镜头排序 → 节奏和转场建议 → 生成时间线 → 预览 → 人工调整 → 渲染 → Quality Agent 检查。
+Optional:
+- Editing style preferences and reference examples.
+- Subtitle document and style configuration.
+- Music / SFX cue plan.
+- Existing timeline and creator edits.
+- Target platform, aspect ratio, frame rate, and export requirements.
 
-## OpenCut 调研结论（初步）
+If required shot or audio matches are missing, Editing Agent may create placeholders and identify gaps. It must not invent media references.
 
-OpenCut 可作为开源编辑器候选，值得跟踪其时间线能力、项目格式和自动化接口。但此前调研时，部分 Editor API、插件、MCP、Headless 和脚本自动化能力仍处于规划/开发阶段。实施前必须重新检查仓库现状，不能假设已有稳定 API。
+## 4. Editing Workflow
 
-## MVP 建议
+1. **Resolve inputs**: validate artifact versions, asset references, rights warnings, and sequence settings.
+2. **Build narrative map**: map script blocks and narration intervals to timeline sections.
+3. **Select shots**: use approved matches; propose alternatives only where allowed.
+4. **Set timing**: align shots to narration, action, and intended information density.
+5. **Construct tracks**: video, narration, music, SFX, ambience, subtitles, and graphics.
+6. **Design transitions**: use cuts and transitions based on narrative function, not decoration.
+7. **Check pacing**: inspect shot duration, repetition, dead air, visual coverage, and audio continuity.
+8. **Generate timeline**: validate all references, durations, track overlaps, and timebase.
+9. **Preview**: render low-resolution / partial previews for review.
+10. **Creator review**: edit, lock, reorder, replace, or approve sections.
+11. **Render**: create final-quality output through Media Pipeline.
+12. **Quality handoff**: submit render and timeline metadata to Quality Agent.
 
-先生成结构化 EDL 并用 FFmpeg 渲染最小可用成片；保留导出到外部编辑器/人工精修的路径。等编辑器 API 稳定后再评估深度集成。
+## 5. Timeline Intermediate Representation
 
-## 待研究
+The internal timeline is the stable boundary between Agent logic and rendering/editor tools.
 
-- 时间线中间格式选型
-- OpenCut 项目格式和 API 状态
-- FFmpeg 渲染能力与性能
-- 与专业剪辑软件交换工程的可行性
+### 5.1 Sequence
+
+Sequence fields:
+- sequence_id and version.
+- width / height and pixel aspect ratio.
+- frame rate as rational numerator / denominator.
+- timebase and duration.
+- audio sample rate and channel layout.
+- color space / transfer characteristics where supported.
+- background / fill settings.
+- target output profile.
+
+Use rational frame rates (e.g. numerator / denominator), not floating-point approximations. Store edit positions in a canonical timebase and define conversion rules for frame boundaries.
+
+### 5.2 Tracks
+
+Track fields:
+- track_id and type (video, dialogue, music, SFX, ambience, subtitle, graphics).
+- order / compositing layer.
+- mute / solo / visibility.
+- gain and pan where relevant.
+- track-level effects.
+- locked state and creator ownership.
+
+### 5.3 Clips
+
+A clip should contain:
+- clip_id and track_id.
+- source asset / derived asset reference.
+- source in / out points.
+- timeline start / end or duration.
+- playback speed and time remapping where supported.
+- transform: position, scale, crop, rotation, opacity.
+- audio gain / pan / fade where relevant.
+- effect references.
+- linked script block, ShotRequest, and approved match IDs.
+- provenance and rights references.
+- creator lock and review state.
+
+### 5.4 Transitions and effects
+
+Represent transitions and effects as typed, versioned operations with parameters and capability requirements. Examples:
+- cut, dissolve, fade.
+- crop, scale, position, opacity.
+- volume automation and audio fades.
+- subtitle burn-in and simple graphics.
+- supported color adjustments.
+
+Unknown effects must remain visible as unsupported nodes or warnings. Do not silently approximate an effect if the result materially changes the intended look.
+
+## 6. Timing and Synchronization
+
+The timeline must coordinate:
+- Narration block and word / phrase alignment.
+- Shot duration and action timing.
+- Music and SFX cue positions.
+- Subtitle timing.
+- Transition duration.
+- Frame-rate and audio sample-rate conversion.
+
+Rules:
+- Preserve source in/out boundaries and avoid negative or out-of-range values.
+- Handle variable-frame-rate source media explicitly.
+- Use a declared timebase for all stored positions.
+- Avoid cumulative floating-point drift.
+- Maintain sync through proxy generation and render.
+- Flag gaps, overlaps, and unintended silence.
+- Allow intentional J-cuts / L-cuts and audio overlap where configured.
+
+Narration alignment is a guide, not an absolute editing law. A shot may lead or trail speech when it improves comprehension or rhythm.
+
+## 7. Pacing and Visual Rhythm
+
+Editing Agent should evaluate pacing in context rather than apply a fixed shot length.
+
+Signals may include:
+- Narration density and sentence boundaries.
+- Shot changes and visual information changes.
+- Motion / action peaks.
+- Emotional intensity and narrative beat boundaries.
+- Repeated or near-duplicate visuals.
+- Long static sections and unsupported narration.
+- Music rhythm, where relevant and rights-cleared.
+
+The Agent may suggest:
+- Shorter cuts for dense sequences or rapid comparisons.
+- Longer holds for complex information, emotional moments, or visual comprehension.
+- Insert shots and cutaways to clarify narration.
+- Reduced visual changes when the viewer needs time to read a chart or subtitle.
+
+Do not optimize for rapid cuts by default. The purpose is clear, compelling storytelling, not maximum cut frequency.
+
+## 8. Subtitle and Graphics Integration
+
+Subtitles should be generated from approved narration and aligned audio, then stored as editable timed text.
+
+Support:
+- SRT / WebVTT import and export where appropriate.
+- Word / phrase timing when available.
+- Speaker labels when needed.
+- Style presets, safe margins, and line-length constraints.
+- Creator correction and review.
+- Separate subtitle track and optional burn-in render.
+
+Graphics may include:
+- Titles and lower thirds.
+- Charts, maps, labels, callouts, and source notes.
+- Simple explanatory diagrams.
+- Image overlays and annotations.
+
+Any factual graphic must retain its source or claim references. Avoid making a chart look more precise than the underlying data supports.
+
+## 9. EditingPlan and TimelineDocument
+
+Editing Agent may first produce an EditingPlan describing proposed sections, then generate a versioned TimelineDocument.
+
+Conceptual TimelineDocument:
+
+~~~json
+{
+  "timeline_id": "timeline_xxx",
+  "project_id": "project_xxx",
+  "version": 1,
+  "sequence": {
+    "width": 1920,
+    "height": 1080,
+    "frame_rate": {"num": 30, "den": 1},
+    "timebase": {"num": 1, "den": 30},
+    "audio_sample_rate": 48000
+  },
+  "tracks": [],
+  "clips": [],
+  "transitions": [],
+  "effects": [],
+  "script_ref": "script_xxx",
+  "asset_match_refs": [],
+  "audio_refs": [],
+  "render_profile_ref": null,
+  "schema_version": "1.0"
+}
+~~~
+
+This is a conceptual contract. A production schema must define units, rounding, overlap semantics, source-media interpretation, and supported effects precisely.
+
+## 10. Preview and Rendering Pipeline
+
+Separate timeline construction from rendering.
+
+Logical stages:
+- Timeline validation.
+- Media availability and rights-warning check.
+- Proxy / source resolution.
+- Decode and transform.
+- Composite video tracks.
+- Mix audio tracks.
+- Render subtitles and graphics.
+- Encode output.
+- Generate thumbnails and review metadata.
+- Run post-render validation.
+
+FFmpeg is a candidate rendering foundation, not an assumed complete editor. Complex transitions, text layout, color management, and platform-specific behavior need prototype validation.
+
+Render jobs must be asynchronous, cancellable, resumable where technically possible, and resource-limited. Record command parameters and tool version for reproducibility.
+
+## 11. Editor Interoperability and OpenCut
+
+Keep an adapter boundary for:
+- Internal TimelineDocument.
+- Render engine.
+- External editor project import / export.
+- Optional editor automation APIs.
+
+OpenCut remains a candidate for manual refinement or deeper integration. Before implementation, re-check:
+- Current repository and release status.
+- Project file format and compatibility guarantees.
+- Stable editing / automation APIs.
+- Headless rendering or scripting support.
+- Plugin and MCP interfaces.
+- License and redistribution requirements.
+
+Do not assume planned APIs are implemented or stable. If no reliable adapter exists, export a supported interchange format or provide rendered previews and source references for manual refinement.
+
+## 12. Creator Editing Experience
+
+The Editing workspace should support:
+- Timeline preview and playback.
+- Track visibility, mute, solo, and lock.
+- Clip trim, move, replace, and reorder.
+- Basic transitions and transforms.
+- Script-block to timeline navigation.
+- Shot alternatives and match reasons.
+- Audio waveform and subtitle display.
+- Section-level preview rendering.
+- Version comparison and rollback.
+- Locked regions that Agent regeneration cannot change.
+- Clear warnings for missing media, unsupported effects, and rights uncertainty.
+
+Agent-generated edits should be visually distinguishable from creator-approved edits.
+
+## 13. Versioning and Change Impact
+
+Every meaningful timeline revision creates a new version or recoverable edit history.
+
+When upstream inputs change:
+- Script text changes may affect narration timing and subtitle alignment.
+- ShotRequest changes may invalidate selected shots.
+- Asset replacement may affect clip source and rights metadata.
+- Audio regeneration may affect sync and mix.
+- Sequence setting changes may require a full re-render.
+
+Mark affected clips or regions stale, preserve creator edits, and propose the smallest safe update. Never silently overwrite locked or manually edited sections.
+
+## 14. Quality Gates Before Export
+
+Before final export:
+- All media references resolve.
+- No unintended black frames or missing clips.
+- No accidental gaps or overlaps.
+- Audio and video remain synchronized.
+- Subtitles fit safe areas and match approved narration.
+- Aspect ratio, frame rate, resolution, and codec match export settings.
+- Rights warnings are surfaced.
+- Unsupported effects are disclosed.
+- Render completes and output can be decoded.
+
+Quality Agent performs the independent final review; Editing Agent's self-check is not a substitute.
+
+## 15. MVP Scope
+
+### Included
+- Canonical TimelineDocument schema.
+- Basic multi-track sequence: video, narration, music, SFX, subtitles.
+- Clip placement, trim, scale, crop, and simple fades.
+- Script block and asset reference links.
+- Basic audio alignment and subtitle placement.
+- FFmpeg-based preview / render prototype.
+- Timeline validation and render job tracking.
+- Creator review and locked clips.
+- Export to a common video format and retain source project data.
+
+### Deferred
+- Full professional nonlinear editor functionality.
+- Advanced motion graphics and compositing.
+- Complex keyframe animation and speed ramps.
+- Deep OpenCut automation until APIs are verified.
+- Universal interchange with every professional editor.
+- Fully autonomous aesthetic editing.
+
+### Acceptance criteria
+- Agent output is independent of a specific editor engine.
+- Timeline positions use a documented timebase.
+- Every clip links to a valid source and optional script block.
+- Missing or unsupported media/effects are surfaced.
+- Creator-locked clips are preserved.
+- Preview and final render are reproducible from recorded settings.
+- Render jobs can be monitored and cancelled.
+- Quality Agent can inspect the timeline and rendered output.
+
+## 16. Open Questions
+
+- Should the canonical timeline use frame-based ticks, rational time, or a hybrid representation?
+- Which interchange formats should be supported in MVP?
+- How should variable-frame-rate media be normalized?
+- Is FFmpeg sufficient for the first renderer, or is a dedicated compositing layer needed?
+- Which editor should be the first manual-refinement target?
+- What level of timeline editing must be built into Studio versus delegated to an external editor?
+- How should render caching and partial re-rendering work?
+
+Keep these decisions open until a prototype can round-trip representative timelines and render them reliably.
