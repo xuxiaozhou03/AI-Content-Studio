@@ -33,9 +33,7 @@ class Provider:
     capabilities: tuple[str, ...] = ("text-generation",)
 
 
-def _authentication_status(
-    provider_id: str, credential_configured: bool
-) -> bool | None:
+def _authentication_status(provider_id: str, credential_configured: bool) -> bool | None:
     if not credential_configured:
         return False
     return True if provider_id in _AUTHENTICATED_PROVIDERS else None
@@ -46,9 +44,7 @@ def list_providers() -> list[dict[str, Any]]:
         Provider(
             id="anthropic",
             name="Anthropic API",
-            model=os.environ.get(
-                "AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-5-5"
-            ),
+            model=os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-5-5"),
             authenticated=_authentication_status(
                 "anthropic", bool(os.environ.get("ANTHROPIC_API_KEY"))
             ),
@@ -99,9 +95,7 @@ def _validate_request(payload: Any) -> tuple[str, str, str]:
     if len(context) > MAX_CONTEXT_LENGTH:
         raise AgentError("context_too_long", "选中内容不能超过 16000 个字符。")
 
-    provider = payload.get("provider") or os.environ.get(
-        "AI_CONTENT_STUDIO_PROVIDER", ""
-    )
+    provider = payload.get("provider") or os.environ.get("AI_CONTENT_STUDIO_PROVIDER", "")
     if not isinstance(provider, str) or provider not in {"anthropic", "openai"}:
         raise AgentError(
             "provider_required",
@@ -148,9 +142,7 @@ def _request_anthropic(prompt: str, context: str) -> tuple[str, str]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(
-            request, timeout=REQUEST_TIMEOUT_SECONDS
-        ) as response:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         if error.code in {401, 403}:
@@ -160,22 +152,10 @@ def _request_anthropic(prompt: str, context: str) -> tuple[str, str]:
                 401,
             ) from error
         if error.code == 429:
-            raise AgentError(
-                "provider_rate_limited",
-                "Anthropic 请求频率受限，请稍后重试。",
-                429,
-            ) from error
-        raise AgentError(
-            "provider_request_failed",
-            "Anthropic 服务暂时无法完成请求。",
-            502,
-        ) from error
+            raise AgentError("provider_rate_limited", "Anthropic 请求频率受限，请稍后重试。", 429) from error
+        raise AgentError("provider_request_failed", "Anthropic 服务暂时无法完成请求。", 502) from error
     except (urllib.error.URLError, TimeoutError):
-        raise AgentError(
-            "provider_unreachable",
-            "无法连接 Anthropic 服务，请检查网络后重试。",
-            502,
-        ) from None
+        raise AgentError("provider_unreachable", "无法连接 Anthropic 服务，请检查网络后重试。", 502) from None
 
     text = "\n".join(
         block.get("text", "")
@@ -239,22 +219,10 @@ def _request_openai(prompt: str, context: str) -> tuple[str, str]:
                 401,
             ) from error
         if error.code == 429:
-            raise AgentError(
-                "provider_rate_limited",
-                "OpenAI 请求频率受限，请稍后重试。",
-                429,
-            ) from error
-        raise AgentError(
-            "provider_request_failed",
-            "OpenAI 服务暂时无法完成请求。",
-            502,
-        ) from error
+            raise AgentError("provider_rate_limited", "OpenAI 请求频率受限，请稍后重试。", 429) from error
+        raise AgentError("provider_request_failed", "OpenAI 服务暂时无法完成请求。", 502) from error
     except (urllib.error.URLError, TimeoutError):
-        raise AgentError(
-            "provider_unreachable",
-            "无法连接 OpenAI 服务，请检查网络后重试。",
-            502,
-        ) from None
+        raise AgentError("provider_unreachable", "无法连接 OpenAI 服务，请检查网络后重试。", 502) from None
 
     choices = result.get("choices", [])
     message = choices[0].get("message", {}) if choices else {}
