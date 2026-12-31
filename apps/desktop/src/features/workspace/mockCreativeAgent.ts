@@ -221,7 +221,8 @@ export function createMockCreativeSuggestion(
       );
       Object.assign(targetShot, nextValues);
       targetShot.assetRequest = nextValues.visual;
-      targetShot.composition = createMockShotComposition({
+      const previousComposition = targetShot.composition;
+      const composition = createMockShotComposition({
         shotId: targetShot.id,
         script: nextValues.script,
         visualSearchIntent: nextValues.visual,
@@ -231,6 +232,15 @@ export function createMockCreativeSuggestion(
           ((targetSegment?.durationSeconds ?? 8) * 1000) /
           Math.max(1, targetSegment?.shots.length ?? 1),
       });
+      changes.push({
+        id: "shot-composition",
+        label: "Shot Composition · 结构化制作计划",
+        before: previousComposition
+          ? `画面 ${previousComposition.visual.length} 段 · 声音 ${previousComposition.audio.length} 段 · 字幕 ${previousComposition.subtitle.length} 条`
+          : "尚未建立结构化制作计划",
+        after: `画面 ${composition.visual.length} 段（待素材匹配）· 声音 ${composition.audio.length} 段（配音待生成 / 音效待匹配）· 字幕 ${composition.subtitle.length} 条`,
+      });
+      targetShot.composition = composition;
       if (targetSegment) {
         targetSegment.narration = targetSegment.shots.map((shot) => shot.script).join("\n");
       }
