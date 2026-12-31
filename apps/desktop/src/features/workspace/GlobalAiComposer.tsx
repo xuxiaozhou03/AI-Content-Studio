@@ -115,7 +115,7 @@ export function GlobalAiComposer({
     const taskId = Date.now();
     const projectContext = [
       context?.projectTitle ? `项目：${context.projectTitle}` : scopeLabel,
-      context?.projectId ? `项目 ID：${context.projectId}` : "",
+      `项目标识：${context?.projectId ?? scopeKey}`,
       context?.creatorId ? `创作者 ID：${context.creatorId}` : "",
       context?.stage ? `创作阶段：${context.stage}` : "",
       context?.label ? `选中对象：${context.label}` : "",
