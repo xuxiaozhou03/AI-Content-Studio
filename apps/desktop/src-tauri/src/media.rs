@@ -376,7 +376,7 @@ fn pick_media_files() -> Result<Vec<PathBuf>, String> {
         if error.contains("User canceled") || error.contains("-128") {
             return Ok(Vec::new());
         }
-        return Err(format!("素材选择窗口执行失败：{}", error.trim()));
+        return Err("素材选择窗口执行失败，请重试。".into());
     }
 
     let selected = String::from_utf8(output.stdout)
