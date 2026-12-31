@@ -37,7 +37,7 @@ def list_providers() -> list[dict[str, Any]]:
         Provider(
             id="anthropic",
             name="Anthropic API",
-            model=os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-4-5"),
+            model=os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-5-5"),
             authenticated=None,
             credential_configured=bool(os.environ.get("ANTHROPIC_API_KEY")),
             executable=bool(os.environ.get("ANTHROPIC_API_KEY")),
@@ -45,7 +45,7 @@ def list_providers() -> list[dict[str, Any]]:
         Provider(
             id="openai",
             name="OpenAI API",
-            model=os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-4.1-mini"),
+            model=os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-6.2-sol"),
             authenticated=None,
             credential_configured=bool(os.environ.get("OPENAI_API_KEY")),
             executable=bool(os.environ.get("OPENAI_API_KEY")),
@@ -103,7 +103,7 @@ def _request_anthropic(prompt: str, context: str) -> tuple[str, str]:
             409,
         )
 
-    model = os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-4-5")
+    model = os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-5-5")
     user_content = prompt
     if context:
         user_content = "以下是当前项目与选中内容上下文，请将其作为创作背景：\n" + context + "\n\n用户请求：\n" + prompt
@@ -165,7 +165,7 @@ def _request_openai(prompt: str, context: str) -> tuple[str, str]:
             409,
         )
 
-    model = os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-4.1-mini")
+    model = os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-6.2-sol")
     user_content = prompt
     if context:
         user_content = "以下是当前项目与选中内容上下文，请将其作为创作背景：\n" + context + "\n\n用户请求：\n" + prompt
