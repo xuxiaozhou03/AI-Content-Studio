@@ -57,6 +57,6 @@ describe("desktop workspace", () => {
     fireEvent.click(await screen.findByRole("button", { name: /场景映射/ }));
 
     expect(await screen.findByRole("heading", { name: "Hook：具体问题" })).toBeInTheDocument();
-    expect(screen.getByDisplayValue(/你有没有认真想过/)).toBeInTheDocument();
+    expect(screen.getByText(/你有没有认真想过/)).toBeInTheDocument();
   });
 });
