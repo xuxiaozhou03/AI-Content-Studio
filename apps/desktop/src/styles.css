@@ -3586,7 +3586,6 @@ body {
   }
 }
 
-
 /* Project-wide direction remains shared context; shot cards define local execution. */
 .script-project-direction {
   margin: 12px 0 16px;
