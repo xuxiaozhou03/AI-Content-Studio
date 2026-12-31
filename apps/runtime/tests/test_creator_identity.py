@@ -1,4 +1,6 @@
+import json
 import unittest
+from pathlib import Path
 
 from runtime.creator_identity.engine import CreatorIdentityEngine
 from runtime.creator_identity.evaluation import EvaluationCase, evaluate_evidence
@@ -169,6 +171,20 @@ class CreatorIdentityEngineTests(unittest.TestCase):
 
         with self.assertRaisesRegex(PermissionError, "尚未获得分析许可"):
             self.engine.ingest_asset(asset, [make_observation()])
+
+    def test_evaluation_fixture_contains_source_and_dimension_annotations(self) -> None:
+        fixture_path = (
+            Path(__file__).parent / "fixtures" / "creator_identity_eval.json"
+        )
+        cases = json.loads(fixture_path.read_text(encoding="utf-8"))
+
+        self.assertGreaterEqual(len(cases), 3)
+        self.assertTrue(
+            all(
+                {"case_id", "source_kind", "dimension", "expected_property"} <= case.keys()
+                for case in cases
+            )
+        )
 
     def test_evaluation_reports_dimension_provenance_and_traceability(self) -> None:
         evidence = self.engine.ingest_asset(make_asset("practice-01"), [make_observation()])

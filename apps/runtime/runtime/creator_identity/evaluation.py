@@ -3,6 +3,12 @@ from dataclasses import dataclass
 from .models import CreatorAsset, SourceKind, StyleEvidence
 
 
+STRUCTURAL_THRESHOLDS = {
+    "provenance_accuracy": 1.0,
+    "traceability_completeness": 1.0,
+}
+
+
 @dataclass(frozen=True)
 class EvaluationCase:
     evidence_id: str

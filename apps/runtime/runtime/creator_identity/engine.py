@@ -6,6 +6,7 @@ from .models import (
     CreatorIdentitySnapshot,
     EvidenceStatus,
     FeedbackDecision,
+    FeedbackEvent,
     ProfileVersion,
     ReferenceMethod,
     SourceKind,
@@ -33,7 +34,7 @@ class CreatorIdentityEngine:
         self._evidence: dict[str, StyleEvidence] = {}
         self._hypotheses: dict[str, StyleHypothesis] = {}
         self._reference_methods: dict[str, ReferenceMethod] = {}
-        self._feedback = []
+        self._feedback: list[FeedbackEvent] = []
         self._version = 1
         self._history = [
             ProfileVersion(
@@ -105,8 +106,6 @@ class CreatorIdentityEngine:
 
         evidence.status = EvidenceStatus(decision.value)
         evidence.review_note = reason.strip()
-        from .models import FeedbackEvent
-
         self._feedback.append(
             FeedbackEvent(
                 event_id=uuid4().hex,
@@ -254,6 +253,11 @@ class CreatorIdentityEngine:
             ]
             if not remaining:
                 self._hypotheses.pop(hypothesis.hypothesis_id)
+                if hypothesis.stable:
+                    self._record_version(
+                        "稳定规则撤销",
+                        "所有支撑证据均已撤回：" + hypothesis.statement,
+                    )
                 continue
             hypothesis.source_asset_ids = list(
                 dict.fromkeys(item.source_asset_id for item in remaining)
