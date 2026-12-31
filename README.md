@@ -1,27 +1,36 @@
 # AI Content Studio
 
-**从创作方向和观点出发，由 AI 自动完成脚本、找素材、镜头设计、剪辑、配音、声音设计、质量检查并输出完整视频。**
+**一个本地优先的 AI 视频创作生产系统：从创作者的观点和创作简报出发，自动完成选题、研究、脚本、素材理解、镜头决策、声音设计、视频合成和质量检查。**
 
-创作者决定表达什么、面向谁、希望作品是什么风格；AI 负责主要创作与生产执行，创作者审核关键结果并确认成片。
+创作者负责表达方向、观点和最终审核；Studio 负责组织工作流，调用宿主 AI 工具完成推理与任务，调用媒体基础设施和 FFmpeg 完成视频生产。
 
 ## 核心工作流
 
-创作简报 → 选题/研究 → 叙事脚本与镜头计划 → 素材获取和镜头匹配 → 配音与声音设计 → 代码化视听合成 → 质量检查与自动返工 → 完整视频交付。
+创作简报 → 选题/研究 → 脚本与镜头需求 → 素材获取/理解/检索 → 镜头与声音设计 → 结构化剪辑方案 → FFmpeg 合成 → 质量检查/返工 → 成片交付。
 
-**不依赖 OpenCut 等图形化剪辑器作为生产核心。** Agent 产出结构化剪辑决策，由 Studio 的媒体执行层编译成 FFmpeg 等工具任务，直接生成视频文件。
+## 系统分工
+
+- **Client**：项目工作台、脚本审核、素材/镜头预览、制作状态和成片交付。
+- **Local Runtime**：项目、工作流、任务队列、上下文、权限和执行记录。
+- **Agent Runtime**：七个创作职责 Agent，共享运行时和统一任务协议。
+- **Provider Registry**：自动发现宿主电脑上的 Claude Code、Codex 等工具；支持按 Agent 指定、自动路由和备用 Provider。
+- **Media Intelligence**：重点拆解和复用 Captae 的素材获取、媒体解析、字幕/关键帧/向量索引及检索能力。
+- **Media Engine**：Studio 自有 Composition Schema、Media Compiler 和 FFmpeg Worker。
+- **Quality & Delivery**：自动检查、局部返工、版本记录和最终交付。
+
+## 技术原则
+
+- 本地优先，先采用模块化单体；不按 Agent 数量拆微服务。
+- Agent 是职责，不绑定某个模型或某个厂商；推理由宿主 AI Provider 执行。
+- 不假设 ChatGPT 桌面客户端可被任意调用；只集成实际支持的 CLI、SDK 或 API。
+- Captae 是素材基础设施的重点复用对象，逐模块验证代码、接口和许可证。
+- Agent 输出结构化决策；Studio 校验并编译，不允许模型任意拼接 Shell 命令。
+- FFmpeg 是核心媒体处理与渲染引擎；不依赖 OpenCut 等 GUI 编辑器作为生产核心。
+- 客户端与真实后端纵向切片开发、同步验证，不先做空壳 UI。
 
 ## 核心文档
 
 - [产品定义](docs/PRODUCT.md)
-- [系统设计](docs/SYSTEM.md)
+- [系统架构](docs/SYSTEM.md)
 - [MVP 路线图](roadmap/MVP.md)
-- [开源项目研究](research/open-source-projects.md)
-
-## 技术原则
-
-- Agent 做创作判断，不直接拼接任意 Shell 命令。
-- Studio 定义自己的版本化 Timeline/Composition Schema。
-- FFmpeg 是核心媒体处理与渲染执行引擎。
-- Python/媒体分析工具用于素材理解、镜头评分、批处理和质量检测。
-- Remotion 等代码化图形渲染工具按需用于复杂动画、动态图表和字幕包装，不作为必需依赖。
-- 所有产物可预览、可追溯、可局部重跑；原始素材非破坏性处理。
+- [开源项目与复用研究](research/open-source-projects.md)
