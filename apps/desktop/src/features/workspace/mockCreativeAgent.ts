@@ -7,7 +7,7 @@ import {
   type ScriptDocument,
   type ScriptStage,
 } from "../script-studio/model";
-import { createMockShotComposition } from "../script-studio/shot-composition";
+import { createShotCompositionPlan } from "../script-studio/shot-composition";
 import type { AiSelectionContext } from "./model";
 
 export interface MockCreativeChange {
@@ -225,7 +225,7 @@ export function createMockCreativeSuggestion(
       Object.assign(targetShot, nextValues);
       targetShot.assetRequest = nextValues.visual;
       const previousComposition = targetShot.composition;
-      const composition = createMockShotComposition({
+      const composition = createShotCompositionPlan({
         shotId: targetShot.id,
         script: nextValues.script,
         visualSearchIntent: nextValues.visual,
