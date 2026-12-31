@@ -94,7 +94,8 @@ export function GlobalAiComposer({
                     <div className="ai-task-context">引用内容：{task.contextText}</div>
                   )}
                   <div className="ai-task-notice">
-                    当前仍是交互原型：消息已记录，但尚未连接真实 Agent，不会自动整理简报或修改创作内容。
+                    当前仍是交互原型：消息已记录，但尚未连接真实
+                    Agent，不会自动整理简报或修改创作内容。
                   </div>
                 </article>
               ))}
