@@ -39,6 +39,20 @@ describe("Creator Studio prototype", () => {
     fireEvent.change(input, { target: { files: [file] } });
     fireEvent.click(screen.getByRole("button", { name: "创建导入记录" }));
     expect(await screen.findByText("测试作品")).toBeInTheDocument();
-    expect(screen.getByText(/仅保存导入元数据/)).toBeInTheDocument();
+    expect(screen.getByText("待解析 · 仅保存元数据")).toBeInTheDocument();
+    expect(screen.getByText(/不会上传文件或执行媒体分析/)).toBeInTheDocument();
+  });
+
+  it("only promotes accepted practice evidence from two distinct works", async () => {
+    render(<CreatorStudio />);
+    fireEvent.click(await screen.findByRole("button", { name: /另一个个人作品也先亮出判断/ }));
+    fireEvent.change(screen.getByLabelText("审核原因（必填，形成反馈记录）"), {
+      target: { value: "在另一份个人作品中也观察到相同表达习惯。" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "记录为个人偏好候选" }));
+    const promote = await screen.findByRole("button", { name: "确认为稳定规则" });
+    expect(promote).toBeEnabled();
+    fireEvent.click(promote);
+    expect(await screen.findByText(/v2 · 确认个人风格规则/)).toBeInTheDocument();
   });
 });

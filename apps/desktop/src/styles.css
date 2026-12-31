@@ -1121,3 +1121,57 @@ h2 {
     flex-direction: column;
   }
 }
+
+.asset-library-section {
+  margin-bottom: 29px;
+}
+.asset-library-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.asset-library-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #303137;
+  border-radius: 7px;
+  background: #191a1e;
+}
+.asset-library-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #a995e4;
+}
+.asset-library-card > strong {
+  display: block;
+  overflow: hidden;
+  margin-top: 10px;
+  color: #d8d4df;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asset-library-card > span,
+.asset-library-card > p,
+.asset-library-card > small {
+  display: block;
+  overflow: hidden;
+  margin-top: 6px;
+  color: #85838f;
+  font-size: 8px;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+}
+.asset-library-card > p {
+  min-height: 26px;
+  margin-bottom: 7px;
+}
+.asset-library-card > small {
+  color: #b3a1df;
+}
+@media (max-width: 900px) {
+  .asset-library-grid {
+    grid-template-columns: 1fr;
+  }
+}

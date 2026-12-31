@@ -102,6 +102,16 @@ const initialEvidence: StyleEvidence[] = [
     applicability: "作为节奏设计参考，需结合个人作品验证。",
     reviewStatus: "pending",
   },
+  {
+    id: "evidence-07",
+    dimension: "thinking",
+    summary: "另一个个人作品也先亮出判断，再展开原因分析。",
+    sourceAssetId: "asset-practice-02",
+    sourceExcerpt: "作品开头提出对消费现象的判断，之后再逐层解释形成原因。",
+    confidence: 0.79,
+    applicability: "观点型内容；需结合选题和受众判断是否适用。",
+    reviewStatus: "pending",
+  },
 ];
 
 const initialSnapshot: CreatorStudioSnapshot = {
@@ -213,13 +223,53 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
         }
       }
 
+      if (decision === "rejected") {
+        const candidateIds = new Set(
+          snapshot.hypotheses
+            .filter((item) => item.dimension === evidence.dimension && item.status === "candidate")
+            .map((item) => item.id),
+        );
+        snapshot = {
+          ...snapshot,
+          hypotheses: snapshot.hypotheses.flatMap((item) => {
+            if (!candidateIds.has(item.id)) return [item];
+            const acceptedEvidence = item.evidenceIds.filter((id) =>
+              snapshot.evidence.some((candidate) => candidate.id === id && candidate.reviewStatus === "accepted"),
+            );
+            if (acceptedEvidence.length === 0) return [];
+            const sourceAssetIds = acceptedEvidence
+              .map((id) => snapshot.evidence.find((candidate) => candidate.id === id)?.sourceAssetId)
+              .filter((id): id is string => Boolean(id));
+            return [{
+              ...item,
+              evidenceIds: acceptedEvidence,
+              sourceAssetIds: [...new Set(sourceAssetIds)],
+            }];
+          }),
+        };
+      }
+
       return cloneSnapshot(snapshot);
     },
     async promoteHypothesis(hypothesisId) {
       const hypothesis = snapshot.hypotheses.find((item) => item.id === hypothesisId);
       if (!hypothesis) throw new Error("找不到对应的风格假设。");
-      if (hypothesis.sourceAssetIds.length < 2) {
-        throw new Error("至少需要来自两份不同个人作品的证据，才能确认稳定规则。");
+      const supportingEvidence = hypothesis.evidenceIds
+        .map((id) => snapshot.evidence.find((item) => item.id === id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+      const supportingAssets = supportingEvidence
+        .map((item) => snapshot.assets.find((asset) => asset.id === item.sourceAssetId))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+      const distinctPracticeAssets = new Set(
+        supportingAssets.filter((asset) => asset.kind === "practice").map((asset) => asset.id),
+      );
+      if (
+        distinctPracticeAssets.size < 2 ||
+        supportingEvidence.length !== hypothesis.evidenceIds.length ||
+        supportingEvidence.some((item) => item.reviewStatus !== "accepted") ||
+        supportingAssets.some((asset) => asset.kind !== "practice")
+      ) {
+        throw new Error("至少需要来自两份不同个人作品、且均已采纳的证据，才能确认稳定规则。");
       }
       snapshot = {
         ...snapshot,

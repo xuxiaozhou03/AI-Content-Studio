@@ -179,6 +179,30 @@ export function CreatorStudio() {
         </div>
       </section>
 
+      <section className="creator-section asset-library-section">
+        <div className="creator-section-heading">
+          <div>
+            <span className="creator-kicker">SOURCE LIBRARY</span>
+            <h2>作品来源库</h2>
+          </div>
+          <span className="creator-subtle">原始作品只读 · 来源和授权可追溯</span>
+        </div>
+        <div className="asset-library-grid">
+          {snapshot.assets.map((asset) => (
+            <article className="asset-library-card" key={asset.id}>
+              <div className="asset-library-card-top">
+                <FileVideo size={16} />
+                <SourceTag kind={asset.kind} />
+              </div>
+              <strong>{asset.title}</strong>
+              <span>{asset.creator} · {asset.fileName}</span>
+              <p>{asset.rightsNote}</p>
+              <small>{asset.status === "metadata_only" ? "待解析 · 仅保存元数据" : "示例分析数据已关联"}</small>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <section className="creator-section">
         <div className="creator-section-heading">
           <div>
