@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "./App";
 
 vi.mock("../services/runtime", () => ({
@@ -103,7 +103,12 @@ describe("project-centric creative workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: /创作者档案/ }));
     fireEvent.click(screen.getByRole("button", { name: /创作者 B/ }));
 
-    const selectedText = screen.getByText("让系统理解你的表达方式，但每一条判断都由你掌控。");
+    const creatorHeading = screen.getByRole("heading", { name: "创作者 B · 创作者档案" });
+    const creatorPanel = creatorHeading.closest(".creator-detail-page");
+    expect(creatorPanel).not.toBeNull();
+    const selectedText = within(creatorPanel as HTMLElement).getByText(
+      "让系统理解你的表达方式，但每一条判断都由你掌控。",
+    );
     const range = document.createRange();
     range.selectNodeContents(selectedText);
     window.getSelection()?.removeAllRanges();
@@ -172,6 +177,6 @@ describe("project-centric creative workspace", () => {
     fireEvent.click(await screen.findByRole("button", { name: /场景映射/ }));
 
     expect(await screen.findByRole("heading", { name: "Hook：具体问题" })).toBeInTheDocument();
-    expect(screen.getByText("当前为 Mock 原型")).toBeInTheDocument();
+    expect(screen.getByText(/当前为 Mock 原型/)).toBeInTheDocument();
   });
 });
