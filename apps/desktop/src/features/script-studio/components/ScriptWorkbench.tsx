@@ -330,7 +330,9 @@ export function ScriptWorkbench({
                               }
                             >
                               {Object.entries(audioTransitionLabels).map(([value, label]) => (
-                                <option key={value} value={value}>{label}</option>
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
                               ))}
                             </select>
                           </label>
