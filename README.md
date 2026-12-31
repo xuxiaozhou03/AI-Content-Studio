@@ -42,3 +42,7 @@
 - [系统架构](docs/SYSTEM.md)
 - [MVP 路线图](roadmap/MVP.md)
 - [开源项目与复用研究](research/open-source-projects.md)
+
+## 执行与验收原则
+
+项目采用“原型 → 技术 PoC → 数据契约/架构确认 → 纵向切片 → 成片验收”的顺序。每个任务都必须定义目标、范围、依赖、交付物、验证方法、可判定的验收标准和失败处理；有测试记录或人工评审证据后才能标记通过。详细任务拆分、黄金测试案例、Definition of Done 和变更控制见 [MVP 路线图](roadmap/MVP.md)。
