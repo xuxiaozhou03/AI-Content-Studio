@@ -32,6 +32,7 @@ const providerResponse = {
 
 describe("GlobalAiComposer", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     vi.mocked(startRuntime).mockResolvedValue({
       success: true,
       status: { state: "running", message: "Runtime ready" },
