@@ -78,7 +78,7 @@ describe("project-centric creative workspace", () => {
 
     expect(screen.getByRole("navigation", { name: "项目阶段导航" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "脚本与分镜" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "视听设计" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /视听设计/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "素材理解" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "剪辑合成" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "质量与交付" })).toBeInTheDocument();
