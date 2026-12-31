@@ -81,6 +81,7 @@ describe("mock creative suggestion builder", () => {
       audio: [
         { kind: "voiceover", source: { kind: "pending-generation" } },
         { kind: "sound-effect", source: { kind: "unresolved" } },
+        { kind: "music", source: { kind: "unresolved" } },
       ],
       subtitle: [{ text: "忙了一整天，重要的事却没推进？" }],
     });
