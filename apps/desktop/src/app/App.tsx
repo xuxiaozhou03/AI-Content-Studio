@@ -16,12 +16,13 @@ import {
 } from "lucide-react";
 import type { RuntimeStatus } from "@studio/contracts";
 import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
+import { ScriptStudio } from "../features/script-studio/ScriptStudio";
 import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
 
 const navigation = [
   { label: "创作总览", icon: LayoutDashboard, view: "dashboard" },
   { label: "创作者档案", icon: Fingerprint, view: "creator" },
-  { label: "脚本与分镜", icon: Clapperboard, view: "disabled" },
+  { label: "脚本与分镜", icon: Clapperboard, view: "script" },
   { label: "视听方案", icon: AudioLines, view: "disabled" },
   { label: "素材库", icon: FolderOpen, view: "disabled" },
 ] as const;
@@ -49,7 +50,7 @@ export function App() {
     message: "正在检查本地运行时…",
   });
   const [busy, setBusy] = useState(false);
-  const [activeView, setActiveView] = useState<"dashboard" | "creator">("dashboard");
+  const [activeView, setActiveView] = useState<"dashboard" | "creator" | "script">("dashboard");
 
   async function refresh() {
     setRuntime(await getRuntimeStatus());
@@ -119,7 +120,7 @@ export function App() {
                 type="button"
                 disabled={disabled}
                 onClick={() => {
-                  if (view === "dashboard" || view === "creator") {
+                  if (view === "dashboard" || view === "creator" || view === "script") {
                     setActiveView(view);
                   }
                 }}
@@ -146,10 +147,14 @@ export function App() {
 
       <main
         className={
-          activeView === "creator" ? "main-content creator-main-content" : "main-content"
+          activeView === "creator"
+            ? "main-content creator-main-content"
+            : activeView === "script"
+              ? "main-content script-main-content"
+              : "main-content"
         }
       >
-        <div hidden={activeView === "creator"}>
+        <div hidden={activeView !== "dashboard"}>
           <header className="topbar">
             <div className="breadcrumb">
               工作空间 <span>/</span> <strong>创作总览</strong>
@@ -255,7 +260,7 @@ export function App() {
               <p>从创作简报到观点、叙事结构、脚本段落与镜头需求。</p>
               <div className="card-footer">
                 <span className="status-dot pending" />
-                P0-02 · 待开发
+                P0-02 · 原型已接入
               </div>
             </article>
   
@@ -317,6 +322,7 @@ export function App() {
           </footer>
         </div>
         {activeView === "creator" && <CreatorStudio />}
+        {activeView === "script" && <ScriptStudio />}
       </main>
     </div>
   );

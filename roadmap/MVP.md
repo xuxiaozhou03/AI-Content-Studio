@@ -79,6 +79,14 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 - **验收标准**：三阶段职责清楚；修改可定位到具体段落；ShotRequest 有叙事目的，不只是关键词；可查看生成依据和版本差异。
 - **失败处理**：若脚本看似流畅但观点空泛，先修正观点和论证流程，不以语言润色掩盖问题。
 
+- **当前实现状态**：进行中（第一版可交互原型已接入桌面导航；尚未验收）。
+- **当前交付证据**：
+  - `apps/desktop/src/features/script-studio/ScriptStudio.tsx`：观点、叙事和脚本三个独立审核阶段。
+  - `apps/desktop/src/features/script-studio/mockScriptRepository.ts`：版本化 Mock Repository，支持编辑、审核、依赖校验和单段重跑。
+  - `apps/desktop/src/features/script-studio/ScriptStudio.test.tsx`、`mockScriptRepository.test.ts`：阶段门禁、Beat 编辑和局部重跑测试。
+- **已知限制**：当前使用示例简报和模拟草稿，不包含真实资料研究、事实核验、模型生成或持久化；ShotRequest 还未接入真实素材候选。
+- **阶段验证**：尚未执行本地 Vitest、Prettier、ESLint、TypeScript 构建；待本阶段代码集中完成后统一执行 CI。真实简报与参考案例测试仍待准备。
+
 #### P0-03 Visual & Audio Direction 原型
 
 - **目标**：验证镜头、旁白、音乐、音效、字幕和时间线之间的视听表达关系。
