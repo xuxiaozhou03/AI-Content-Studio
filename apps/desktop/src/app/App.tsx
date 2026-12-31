@@ -46,7 +46,6 @@ export function App() {
   }
 
   function returnToProjects() {
-    setActiveProject(null);
     setSelectionContext(null);
     setView("projects");
   }
@@ -94,8 +93,8 @@ export function App() {
     setSelectionContext(nextContext);
   }
 
-  const scopeLabel = activeProject ? aiScopeLabel : "视频项目";
-  const scopeKey = activeProject ? `project:${activeProject.id}` : "projects";
+  const scopeLabel = view === "project" && activeProject ? aiScopeLabel : "视频项目";
+  const scopeKey = view === "project" && activeProject ? `project:${activeProject.id}` : "projects";
 
   return (
     <div className="studio-v2 studio-project-first">
@@ -108,17 +107,19 @@ export function App() {
             onCreateProject={createProject}
           />
         )}
-        {view === "project" && activeProject && (
-          <ProjectWorkspace
-            key={activeProject.id}
-            project={activeProject}
-            stage={stage}
-            scriptDocument={activeScriptDocument}
-            onBack={returnToProjects}
-            onStageChange={setStage}
-            onScriptDocumentChange={updateScriptDocument}
-            onSelectionChange={setSelectionContext}
-          />
+        {activeProject && (
+          <div hidden={view !== "project"}>
+            <ProjectWorkspace
+              key={activeProject.id}
+              project={activeProject}
+              stage={stage}
+              scriptDocument={activeScriptDocument}
+              onBack={returnToProjects}
+              onStageChange={setStage}
+              onScriptDocumentChange={updateScriptDocument}
+              onSelectionChange={setSelectionContext}
+            />
+          </div>
         )}
       </main>
       <GlobalAiComposer

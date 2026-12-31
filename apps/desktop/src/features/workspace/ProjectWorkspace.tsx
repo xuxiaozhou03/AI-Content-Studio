@@ -88,7 +88,7 @@ export function ProjectWorkspace({
   return (
     <section className="project-workspace">
       <header className="project-workspace-header">
-        <button className="project-back-link" type="button" onClick={onBack}>
+        <button aria-label="返回项目" className="project-back-link" type="button" onClick={onBack}>
           ← 返回项目
         </button>
         <div className="project-workspace-heading">
