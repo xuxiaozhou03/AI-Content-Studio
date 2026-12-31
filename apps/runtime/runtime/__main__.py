@@ -5,6 +5,10 @@ VERSION="0.1.0";CONTRACT_VERSION="1.0.0"
 class RuntimeHandler(BaseHTTPRequestHandler):
  server_version="AIContentStudioRuntime/0.1"
  def do_GET(self)->None:
+  expected=os.environ.get("AI_CONTENT_STUDIO_TOKEN")
+  if not expected or self.headers.get("Authorization")!=f"Bearer {expected}":
+   self.send_error(401,"Unauthorized")
+   return
   if self.path!="/health":
    self.send_error(404,"Not Found")
    return
@@ -16,8 +20,7 @@ class RuntimeHandler(BaseHTTPRequestHandler):
   self.send_header("Cache-Control","no-store")
   self.end_headers()
   self.wfile.write(body)
- def log_message(self,_format:str,*_args:object)->None:
-  return
+ def log_message(self,_format:str,*_args:object)->None:return
 def main()->None:
  port=int(os.environ.get("AI_CONTENT_STUDIO_PORT","8765"))
  ThreadingHTTPServer(("127.0.0.1",port),RuntimeHandler).serve_forever(poll_interval=0.25)
