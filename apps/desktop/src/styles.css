@@ -1335,7 +1335,9 @@ h2 {
   align-items: center;
   gap: 8px;
   color: #a995dc;
-  font: 9px ui-monospace, monospace;
+  font:
+    9px ui-monospace,
+    monospace;
   letter-spacing: 1px;
 }
 

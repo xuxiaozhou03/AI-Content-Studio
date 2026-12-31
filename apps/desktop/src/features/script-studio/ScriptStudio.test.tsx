@@ -30,7 +30,7 @@ describe("Script Studio prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
 
     expect(screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" })).toBeInTheDocument();
-    expect(screen.getByText(/待补充真实案例/)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(/待补充真实案例/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
     expect(screen.getByRole("heading", { name: "把论证组织成有推进感的故事" })).toBeInTheDocument();
@@ -52,4 +52,26 @@ describe("Script Studio prototype", () => {
     expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
   });
+  it("invalidates downstream stages when the thesis is changed", () => {
+    render(<ScriptStudio onBack={() => undefined} />);
+
+    fireEvent.change(screen.getByLabelText("主题 / 要讨论的问题"), {
+      target: { value: "为什么越忙越难专注" },
+    });
+    fireEvent.change(screen.getByLabelText("你的核心观点 / 立场"), {
+      target: { value: "问题不只是任务太多，而是注意力被持续切碎。" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
+    fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
+    fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
+
+    fireEvent.click(screen.getByRole("button", { name: /观点形成/ }));
+    fireEvent.change(screen.getByLabelText("核心命题"), {
+      target: { value: "修改后的核心命题。" },
+    });
+
+    expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
+  });
+
 });
