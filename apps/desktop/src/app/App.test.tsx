@@ -67,7 +67,7 @@ describe("project-centric creative workspace", () => {
     window.getSelection()?.addRange(range);
     fireEvent.mouseUp(selectedText);
 
-    fireEvent.click(screen.getByRole("button", { name: /视听设计/ }));
+    fireEvent.click(screen.getByRole("button", { name: /剪辑合成/ }));
 
     expect(screen.queryByText(/已引用 脚本与分镜选区/)).not.toBeInTheDocument();
   });
@@ -78,7 +78,7 @@ describe("project-centric creative workspace", () => {
 
     expect(screen.getByRole("navigation", { name: "项目阶段导航" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "脚本与分镜" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /视听设计/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /剪辑合成/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "素材理解" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "剪辑合成" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "质量与交付" })).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe("project-centric creative workspace", () => {
     expect(screen.getByRole("textbox", { name: "告诉 AI 你想做什么" })).toHaveValue("");
   });
 
-  it("passes the generated script into the visual direction section", async () => {
+  it("keeps visual, sound and asset requirements inside each generated shot", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
 
@@ -175,10 +175,10 @@ describe("project-centric creative workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
 
-    fireEvent.click(screen.getByRole("button", { name: /视听设计/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /场景映射/ }));
-
-    expect(await screen.findByRole("heading", { name: "Hook：具体问题" })).toBeInTheDocument();
-    expect(screen.getByText(/当前为 Mock 原型/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "把最终视频拆成段落和镜头" })).toBeInTheDocument();
+    expect(screen.getByLabelText("画面视觉 / 景别 / 运镜")).toBeInTheDocument();
+    expect(screen.getByLabelText("声音设计 / 音效")).toBeInTheDocument();
+    expect(screen.getByLabelText("素材需求 / 检索条件")).toBeInTheDocument();
+    expect(screen.getByText("待从项目素材库检索")).toBeInTheDocument();
   });
 });
