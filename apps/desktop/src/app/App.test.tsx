@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";\nimport { initialProjects } from "../features/workspace/model";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { initialProjects } from "../features/workspace/model";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "./App";
 
-describe("continuous project production workspace", () => {\n  beforeEach(() => {\n    window.localStorage.clear();\n  });
+describe("continuous project production workspace", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
   it("opens directly into a simple project list without global product navigation", () => {
     render(<App />);
 
