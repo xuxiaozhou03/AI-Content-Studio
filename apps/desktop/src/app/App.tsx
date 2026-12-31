@@ -150,9 +150,9 @@ export function App() {
         }
       >
         <div hidden={activeView === "creator"}>
-        <header className="topbar">
-          <div className="breadcrumb">
-            工作空间 <span>/</span> <strong>创作总览</strong>
+          <header className="topbar">
+            <div className="breadcrumb">
+              工作空间 <span>/</span> <strong>创作总览</strong>
           </div>
           <div className="topbar-right">
             <span className="device-label">MACOS · APPLE SILICON</span>
