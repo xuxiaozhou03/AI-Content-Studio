@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { createNarrativePlan, createScriptSegments, initialBrief } from "../script-studio/model";
+import {
+  createNarrativePlan,
+  createScriptSegments,
+  initialBrief,
+  initialProjectDirection,
+} from "../script-studio/model";
 import { VisualAudioStudio } from "./VisualAudioStudio";
 import { createMockVisualAudioRepository } from "./mockVisualAudioRepository";
 
@@ -15,7 +20,7 @@ function createScriptDocument() {
     mainThesis: brief.viewpoint,
     arguments: [],
   });
-  return { brief, segments: createScriptSegments(beats, brief) };
+  return { brief, direction: initialProjectDirection, segments: createScriptSegments(beats, brief) };
 }
 
 describe("Visual & Audio Direction prototype", () => {
