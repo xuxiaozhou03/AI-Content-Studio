@@ -28,9 +28,7 @@ class ProviderRegistryTests(unittest.TestCase):
             with patch("runtime.agent._AUTHENTICATED_PROVIDERS", set()):
                 providers = list_providers()
 
-        self.assertEqual(
-            [provider["id"] for provider in providers], ["anthropic", "openai"]
-        )
+        self.assertEqual([provider["id"] for provider in providers], ["anthropic", "openai"])
         self.assertFalse(providers[0]["authenticated"])
         self.assertIsNone(providers[1]["authenticated"])
         self.assertFalse(providers[0]["credentialConfigured"])
@@ -70,9 +68,7 @@ class AgentExecutionTests(unittest.TestCase):
             {"choices": [{"message": {"content": "建议先明确核心观点。"}}]}
         )
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
-            with patch(
-                "runtime.agent.urllib.request.urlopen", return_value=response
-            ) as urlopen:
+            with patch("runtime.agent.urllib.request.urlopen", return_value=response) as urlopen:
                 result = run_agent(
                     {
                         "provider": "openai",
@@ -113,9 +109,7 @@ class AgentExecutionTests(unittest.TestCase):
         )
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
             with patch("runtime.agent._AUTHENTICATED_PROVIDERS", set()):
-                with patch(
-                    "runtime.agent.urllib.request.urlopen", return_value=response
-                ):
+                with patch("runtime.agent.urllib.request.urlopen", return_value=response):
                     run_agent({"provider": "openai", "prompt": "验证连接"})
 
                 provider = next(
