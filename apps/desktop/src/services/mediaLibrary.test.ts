@@ -16,6 +16,10 @@ describe("local media library service", () => {
   beforeEach(() => {
     invoke.mockReset();
     isTauri.mockReturnValue(false);
+    Object.defineProperty(window.navigator, "userAgent", {
+      configurable: true,
+      value: "Macintosh",
+    });
   });
 
   it("keeps browser preview read-only and reports import as unavailable", async () => {
