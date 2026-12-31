@@ -9,7 +9,7 @@ from .agent import AgentError, list_providers, run_agent
 
 VERSION = "0.1.0"
 CONTRACT_VERSION = "1.0.0"
-MAX_REQUEST_BYTES = 24_576
+MAX_REQUEST_BYTES = 98_304
 
 
 class RuntimeHandler(BaseHTTPRequestHandler):
