@@ -241,7 +241,7 @@ queued -> running -> succeeded
 2. Asset Search 从已下载并入库的素材中，根据字幕、语义向量、视觉标签和人工收藏检索候选镜头。
 3. 匹配结果包含 Asset ID、时间范围、匹配理由、来源/授权信息和置信信息。
 4. Editing Agent 结合叙事结构、镜头语言、节奏、旁白与音频规划，生成内部 EditingPlan / TimelineDocument。
-5. OpenCut Adapter 将 Studio 的剪辑意图映射到当前版本实际支持的 OpenCut 项目结构或自动化接口，优先利用 OpenCut 完成编辑交互与精修。
+5. Editing Agent 通过受控的编辑命令/API 驱动 OpenCut：创建工程、导入/关联素材、添加轨道和片段、trim/split/move、设置效果、字幕和音频、预览并迭代。OpenCut 的 UI 主要承担时间线可视化、播放、审核和必要的人工微调；默认不要求用户逐项手动执行剪辑操作。
 6. 对 OpenCut 尚不支持或不稳定的能力，通过 Studio 适配层或受控媒体处理任务补齐；FFmpeg / ffprobe 负责必要的探测、代理、转码和辅助渲染。
 7. Quality Agent 检查音画、字幕、节奏、素材匹配、来源与潜在版权问题。
 
@@ -324,9 +324,9 @@ Agent 的自由文本回答不能代替结构化产物。涉及事实的研究�
 6. Asset Acquisition：选择一个获准的外部来源类别，打通发现/下载、来源记录和本地入库。
 7. Media Pipeline：ffprobe、缩略图、抽帧、字幕/转录索引和基础镜头评估。
 8. Timeline：定义 Studio 内部 EditingPlan / TimelineDocument 契约。
-9. OpenCut Integration：实现 OpenCut Adapter 原型，验证工程创建/打开、时间线映射、预览与人工精修；FFmpeg 作为辅助媒体处理工具。
+9. OpenCut Integration：实现 OpenCut Agent Control Adapter 原型，验证 Agent 能通过稳定的程序化命令创建/打开工程、编辑时间线、撤销/重做、预览和导出；UI 主要用于检查与审批。FFmpeg 作为辅助媒体处理工具。
 
-MVP 验收重点不是 Agent 数量，而是从项目输入到可检查、可修改的完整视频版本能否稳定完成；同时验证 OpenCut 集成路径、任务恢复能力，以及创作者对每一步的理解和控制。
+MVP 验收重点不是 Agent 数量，而是从项目输入到可检查、可修改的完整视频版本能否由 Agent 稳定生产；同时验证 OpenCut 的程序化编辑路径、任务恢复能力，以及创作者对关键决策的理解和控制。
 
 ## 11. 架构验证清单
 
@@ -349,7 +349,7 @@ MVP 验收重点不是 Agent 数量，而是从项目输入到可检查、可修
 - 向量索引的具体实现与中文检索策略。
 - 项目数据采用单一数据库还是每项目独立数据库。
 - 原始媒体采用引用管理还是提供可选托管/复制模式。
-- OpenCut 当前版本可用的自动化接口、项目格式、集成深度、许可证与维护成本；Captae 的复用边界和许可证。
+- OpenCut 当前版本可用的自动化接口、项目格式、Agent 操作覆盖率、集成深度、许可证与维护成本；Captae 的媒体理解能力、复用边界和 AGPL 许可证；QCut 的结构化 CLI 可作为 Agent 编辑对照基准。
 - 本地模型的下载、签名、更新和资源调度策略。
 
 以上问题在 MVP 技术验证前保持开放，不将候选方案误写为最终决策。
