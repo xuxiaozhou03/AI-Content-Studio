@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createNarrativePlan, createScriptSegments, initialBrief, initialProjectDirection } from "../script-studio/model";
+import {
+  createNarrativePlan,
+  createScriptSegments,
+  initialBrief,
+  initialProjectDirection,
+} from "../script-studio/model";
 import { createMockVisualAudioRepository } from "./mockVisualAudioRepository";
 
 function createScriptDocument() {
@@ -13,7 +18,11 @@ function createScriptDocument() {
     mainThesis: brief.viewpoint,
     arguments: [],
   });
-  return { brief, direction: initialProjectDirection, segments: createScriptSegments(beats, brief) };
+  return {
+    brief,
+    direction: initialProjectDirection,
+    segments: createScriptSegments(beats, brief),
+  };
 }
 
 function requireFirst<T>(items: readonly T[], description: string): T {
