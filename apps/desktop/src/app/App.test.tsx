@@ -29,4 +29,12 @@ describe("desktop workspace", () => {
     expect(screen.getByRole("heading", { name: "创作者档案" })).toBeInTheDocument();
     expect(screen.getByText("参考学习与个人实践，始终分开")).toBeInTheDocument();
   });
+
+  it("opens Script & Storyboard from the primary navigation", async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "脚本与分镜" }));
+
+    expect(await screen.findByRole("heading", { name: "脚本与分镜" })).toBeInTheDocument();
+  });
 });

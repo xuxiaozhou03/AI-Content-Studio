@@ -15,14 +15,15 @@ import {
 } from "lucide-react";
 import type { RuntimeStatus } from "@studio/contracts";
 import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
+import { ScriptStudio } from "../features/script-studio/ScriptStudio";
 import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
 
-type Page = "overview" | "creator";
+type Page = "overview" | "creator" | "script";
 
 const navigation = [
   { label: "创作总览", icon: LayoutDashboard, page: "overview" as const, enabled: true },
   { label: "创作者档案", icon: Sparkles, page: "creator" as const, enabled: true },
-  { label: "脚本与分镜", icon: Clapperboard, page: "overview" as const, enabled: false },
+  { label: "脚本与分镜", icon: Clapperboard, page: "script" as const, enabled: true },
   { label: "视听方案", icon: AudioLines, page: "overview" as const, enabled: false },
   { label: "素材库", icon: FolderOpen, page: "overview" as const, enabled: false },
 ] as const;
@@ -125,6 +126,8 @@ export function App() {
       <main className="main-content">
         {activePage === "creator" ? (
           <CreatorStudio onBack={() => setActivePage("overview")} />
+        ) : activePage === "script" ? (
+          <ScriptStudio />
         ) : (
           <>
             <header className="topbar">
@@ -170,7 +173,7 @@ export function App() {
               <article className="workflow-card">
                 <div className="card-top"><span className="card-icon blue"><Clapperboard size={18} /></span><span className="card-index">02 / STORY</span></div>
                 <h3>脚本与分镜</h3><p>从创作简报到观点、叙事结构、脚本段落与镜头需求。</p>
-                <div className="card-footer"><span className="status-dot pending" />P0-02 · 待开发</div>
+                <div className="card-footer"><span className="status-dot pending" />P0-02 · 原型已接入</div>
               </article>
               <article className="workflow-card">
                 <div className="card-top"><span className="card-icon orange"><AudioLines size={18} /></span><span className="card-index">03 / DIRECTION</span></div>
