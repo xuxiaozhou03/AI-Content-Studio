@@ -31,6 +31,15 @@ export interface NarrativeBeat {
   shotRequest: string;
 }
 
+export interface ScriptShot {
+  id: string;
+  title: string;
+  shotRequest: string;
+  visualTreatment: string;
+  soundDesign: string;
+  assetRequest: string;
+}
+
 export interface ScriptSegment {
   id: string;
   beatId: string;
@@ -38,6 +47,7 @@ export interface ScriptSegment {
   narration: string;
   durationSeconds: number;
   shotRequest: string;
+  shots: ScriptShot[];
 }
 
 export interface ScriptDocument {
@@ -140,5 +150,17 @@ export function createScriptSegments(
     narration: narrationTemplates[index] ?? "",
     durationSeconds: beat.durationSeconds,
     shotRequest: beat.shotRequest,
+    shots: [
+      {
+        id: `shot-${beat.id}-01`,
+        title: "主镜头",
+        shotRequest: beat.shotRequest,
+        visualTreatment:
+          "明确主体、动作和环境关系；景别与运镜要服务本段叙事，不用无关空镜填充。",
+        soundDesign:
+          "旁白优先；根据画面动作补充必要环境声或音效，音乐为本段情绪留出空间。",
+        assetRequest: beat.shotRequest,
+      },
+    ],
   }));
 }
