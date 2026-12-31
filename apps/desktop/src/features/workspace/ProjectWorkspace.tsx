@@ -145,9 +145,7 @@ export function ProjectWorkspace({
   async function probeMedia(mediaId: string) {
     setMediaError(null);
     setMediaMessage(null);
-    setMediaProbingIds((current) =>
-      current.includes(mediaId) ? current : [...current, mediaId],
-    );
+    setMediaProbingIds((current) => (current.includes(mediaId) ? current : [...current, mediaId]));
 
     try {
       const updatedAsset = await probeProjectMedia(project.id, mediaId);
@@ -362,9 +360,7 @@ export function ProjectWorkspace({
                       {formatMediaSize(asset.sizeBytes)}
                     </span>
                     <small>
-                      {asset.probe
-                        ? describeMediaProbe(asset.probe)
-                        : "媒体信息尚未解析"}
+                      {asset.probe ? describeMediaProbe(asset.probe) : "媒体信息尚未解析"}
                     </small>
                   </div>
                   <div className="project-media-asset-meta">
@@ -396,7 +392,8 @@ export function ProjectWorkspace({
             </ul>
           )}
           <p className="project-media-library-note">
-            当前已支持本地素材登记与基础媒体信息解析；关键帧、镜头切分、ASR 和语义索引将在后续阶段接入。
+            当前已支持本地素材登记与基础媒体信息解析；关键帧、镜头切分、ASR
+            和语义索引将在后续阶段接入。
           </p>
         </section>
       )}
