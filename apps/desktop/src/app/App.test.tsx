@@ -129,6 +129,23 @@ describe("project-centric creative workspace", () => {
     ).toBeInTheDocument();
   });
 
+  it("uses creator profile selections as AI context", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /创作者档案/ }));
+    fireEvent.click(screen.getByRole("button", { name: /创作者 B/ }));
+
+    const selectedText = screen.getByText(
+      "让系统理解你的表达方式，但每一条判断都由你掌控。",
+    );
+    const range = document.createRange();
+    range.selectNodeContents(selectedText);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    fireEvent.mouseUp(selectedText);
+
+    expect(screen.getByText(/已引用 创作者档案选区/)).toBeInTheDocument();
+  });
+
   it("keeps a global AI composer available inside a project", () => {
     render(<App />);
     fireEvent.click(
