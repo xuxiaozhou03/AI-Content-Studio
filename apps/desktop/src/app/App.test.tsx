@@ -98,6 +98,7 @@ describe("continuous project production workspace", () => {\n  beforeEach(() => 
     expect(screen.getByText(/应用建议 · Mock Agent/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "恢复此版本" }));
     expect(screen.getByText("项目版本")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "版本历史 · 2" })).toBeInTheDocument();
   });
 
   it("restores the project list from the local browser workspace snapshot", () => {
