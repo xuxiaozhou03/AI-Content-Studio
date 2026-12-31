@@ -54,6 +54,7 @@ Creator Identity Engine 是 Studio 的核心长期资产。它不是一个预先
 ### Script Agent 与视听生产流程
 
 Script Agent 仍分为三个可审核阶段：
+
 1. **观点形成**：明确核心命题、独特判断、论点和证据链，产出 Thesis/ArgumentMap。
 2. **叙事设计**：安排 Hook、Beat 顺序、信息释放、悬念/反差/转折、情绪曲线和段落目的，产出 NarrativePlan。
 3. **风格化表达**：检索相关参考案例和个人风格证据，应用适用的 CreatorProfile、StyleVariant 和 StyleRule，生成旁白、ShotRequest 和 SoundCue，产出 ScriptDocument。
@@ -84,7 +85,6 @@ Script Agent 仍分为三个可审核阶段：
 ## 客户端与 Local Runtime
 
 Local Runtime（本地运行时）随桌面应用在用户本机启动和管理，不是远程服务器后端。项目状态、任务调度、Agent 执行、素材处理和 FFmpeg 渲染默认在本机完成；Client 通过本机 IPC 或本地 API 与其通信。云端模型 API 和在线素材来源属于可选外部依赖，不承载核心项目状态。
-
 
 客户端是整个生产流程的工作台，不是剪辑引擎。主要界面：
 
@@ -140,13 +140,11 @@ Studio 应优先研究并复用 Captae 中可独立集成的能力，同时保�
 
 输入一份创作简报和明确观点，用户可以在客户端完成项目创建、连接本机 AI Provider、审核脚本、查看素材和镜头候选；系统能够生成剪辑方案，调用 FFmpeg 输出完整视频，执行质量检查并支持返工，最终交付可播放成片和来源记录。
 
-
 ## 产品验证与任务验收原则
 
 产品能力按真实创作任务验证，不以界面完成、Agent 数量或模型自评作为成功标准。先用可操作原型验证 Creator Studio、Script & Storyboard、Visual & Audio Direction，再通过真实样本 PoC 验证风格学习、镜头/声音分析、跨模态时间对齐和 Composition 合成。
 
 每项产品任务都要说明目标、范围、依赖、交付物、验证方法、验收标准和失败处理。验收重点是创作者能否理解、审核和纠正系统决策，视听选择能否关联到具体脚本段落与时间区间，以及最终作品是否达到内容、叙事、视听、技术和权利要求。风格偏好不得替代作品质量判断；技术、版权或项目限制导致的修改不能被误判为长期审美偏好。任务与阶段计划以 [MVP 路线图](../roadmap/MVP.md) 为准。
-
 
 ## 产品交付形态与原型原则
 

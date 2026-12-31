@@ -1,0 +1,20 @@
+{
+  "name": "ai-content-studio",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "dev": "pnpm --filter @studio/desktop tauri dev",
+    "dev:web": "pnpm --filter @studio/desktop dev",
+    "build": "pnpm --filter @studio/desktop build",
+    "lint": "pnpm --filter @studio/desktop lint && ruff check apps/runtime",
+    "format:write": "prettier --write . && cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all && ruff format apps/runtime",
+    "format:check": "prettier --check . && cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all -- --check && ruff format --check apps/runtime",
+    "typecheck": "pnpm --filter @studio/contracts typecheck && pnpm --filter @studio/desktop typecheck",
+    "test": "pnpm --filter @studio/contracts test && pnpm --filter @studio/desktop test && cd apps/runtime && python -m unittest discover -s tests -v",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "prettier": "3.5.3"
+  }
+}

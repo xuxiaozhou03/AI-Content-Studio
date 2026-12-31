@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  # Run once when a PR is opened or explicitly moved out of draft.
+  # Subsequent commits are validated at deliberate stage checkpoints.
+  pull_request:
+    branches: [main, feature/p0-00-desktop-foundation]
+    types: [opened, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      run_native:
+        description: "Also run the macOS native desktop compile (P0-00 integration checkpoint)"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: p0-00-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend quality gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python quality tools
+        run: python -m pip install -r apps/runtime/requirements-dev.txt
+      - run: pnpm install --frozen-lockfile
+      - name: Check formatting (Prettier, rustfmt, Ruff)
+        run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Run frontend and contract tests
+        run: pnpm --filter @studio/contracts test && pnpm --filter @studio/desktop test
+      - run: pnpm build
+
+  runtime:
+    name: Python runtime tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Python runtime tests
+        run: cd apps/runtime && python -m unittest discover -s tests -v
+
+  native:
+    name: macOS Apple Silicon desktop compile
+    if: github.event_name == 'workflow_dispatch' && inputs.run_native
+    needs: frontend
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile
+      - name: Compile Tauri desktop host
+        run: pnpm --filter @studio/desktop tauri build --no-bundle
+      - name: Record target environment
+        run: |
+          sw_vers
+          uname -m
+          rustc --version
+          cargo --version
+          node --version
+          pnpm --version
+          python3 --version
