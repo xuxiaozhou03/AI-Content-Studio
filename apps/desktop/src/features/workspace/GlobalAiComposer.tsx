@@ -1,142 +1,64 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, AudioLines, ChevronUp, Paperclip, Sparkles, X } from "lucide-react";
-import type { AgentProviderId } from "@studio/contracts";
+import type { ScriptDocument } from "../script-studio/model";
+import type { AiSelectionContext, WorkspaceStage } from "./model";
 import {
-  getAgentProviders,
-  getRuntimeStatus,
-  runAgent,
-  startRuntime,
-} from "../../services/runtime";
-import type { AiSelectionContext } from "./model";
+  createMockCreativeSuggestion,
+  type MockCreativeSuggestion,
+} from "./mockCreativeAgent";
 
 interface GlobalAiComposerProps {
   scopeLabel: string;
   scopeKey: string;
   context: AiSelectionContext | null;
+  activeStage: WorkspaceStage;
+  scriptDocument: ScriptDocument | null;
+  onDocumentChange: (document: ScriptDocument | null) => void;
   onClearContext: () => void;
 }
 
 interface LocalTask {
-  id: number;
+  id: string;
   prompt: string;
   contextLabel: string;
-  contextText: string;
-  status: "running" | "completed" | "error";
-  assistantMessage?: string;
-  errorMessage?: string;
-  provider?: string;
+  status: "suggestion" | "applied" | "undone";
+  suggestion: MockCreativeSuggestion;
 }
 
 export function GlobalAiComposer({
   scopeLabel,
   scopeKey,
   context,
+  activeStage,
+  scriptDocument,
+  onDocumentChange,
   onClearContext,
 }: GlobalAiComposerProps) {
   const [prompt, setPrompt] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [tasksByScope, setTasksByScope] = useState<Record<string, LocalTask[]>>({});
-  const [providers, setProviders] = useState<
-    { id: AgentProviderId; name: string; executable: boolean; model: string }[]
-  >([]);
-  const [selectedProvider, setSelectedProvider] = useState<AgentProviderId | "">("");
-  const [runtimeMessage, setRuntimeMessage] = useState("正在连接本地 Agent Runtime…");
   const tasks = tasksByScope[scopeKey] ?? [];
 
-  useEffect(() => {
-    let active = true;
-
-    async function connectRuntime() {
-      try {
-        const started = await startRuntime();
-        if (!started.success) {
-          throw new Error(started.status.message);
-        }
-
-        let runtimeStatus = started.status;
-        const deadline = Date.now() + 8_000;
-        while (runtimeStatus.state !== "running" && Date.now() < deadline) {
-          await new Promise((resolve) => window.setTimeout(resolve, 150));
-          runtimeStatus = await getRuntimeStatus();
-          if (runtimeStatus.state === "error" || runtimeStatus.state === "unavailable") {
-            throw new Error(runtimeStatus.message);
-          }
-        }
-        if (runtimeStatus.state !== "running") {
-          throw new Error("本地 Agent Runtime 启动超时，请重启应用后重试。");
-        }
-
-        const result = await getAgentProviders();
-        if (!active) return;
-        const available = result.providers.filter((provider) => provider.executable);
-        setProviders(available);
-        setSelectedProvider((current) => {
-          if (current && available.some((provider) => provider.id === current)) {
-            return current;
-          }
-          return available[0]?.id ?? "";
-        });
-        setRuntimeMessage(
-          available.length > 0
-            ? "本地 Agent Runtime 已连接"
-            : "Runtime 已连接 · 请配置 Anthropic 或 OpenAI API Key",
-        );
-      } catch (error) {
-        if (!active) return;
-        setRuntimeMessage(error instanceof Error ? error.message : "无法连接本地 Agent Runtime。");
-      }
-    }
-
-    void connectRuntime();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    setPrompt("");
-  }, [scopeKey]);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = prompt.trim();
-    if (!value || !selectedProvider) return;
+    if (!value) return;
 
-    const taskId = Date.now();
-    const projectContext = [
-      context?.projectTitle ? `项目：${context.projectTitle}` : scopeLabel,
-      `项目标识：${context?.projectId ?? scopeKey}`,
-      context?.creatorId ? `创作者 ID：${context.creatorId}` : "",
-      context?.stage ? `创作阶段：${context.stage}` : "",
-      context?.label ? `选中对象：${context.label}` : "",
-      context?.text ? `对象内容：\\n${context.text}` : "",
-    ]
-      .filter(Boolean)
-      .join("\\n");
-    const conversationHistory = tasks
-      .slice()
-      .reverse()
-      .flatMap((task) => [
-        `用户：${task.prompt}`,
-        ...(task.assistantMessage ? [`Agent：${task.assistantMessage}`] : []),
-      ])
-      .join("\\n")
-      .slice(-8_000);
-    const contextText = [
-      projectContext,
-      conversationHistory ? `此前对话：\\n${conversationHistory}` : "",
-    ]
-      .filter(Boolean)
-      .join("\\n\\n")
-      .slice(0, 16_000);
-
+    const requestContext: AiSelectionContext = {
+      label: context?.label ?? scopeLabel,
+      text: context?.text ?? "",
+      projectId: context?.projectId,
+      projectTitle: context?.projectTitle,
+      creatorId: context?.creatorId,
+      stage: context?.stage ?? activeStage,
+    };
+    const suggestion = createMockCreativeSuggestion(scriptDocument, requestContext, value);
     const task: LocalTask = {
-      id: taskId,
+      id: suggestion.id,
       prompt: value,
-      contextLabel: context?.label ?? scopeLabel,
-      contextText,
-      status: "running",
-      provider: selectedProvider,
+      contextLabel: requestContext.label,
+      status: "suggestion",
+      suggestion,
     };
 
     setTasksByScope((current) => ({
@@ -145,44 +67,24 @@ export function GlobalAiComposer({
     }));
     setPrompt("");
     setExpanded(true);
+  }
 
-    try {
-      const response = await runAgent({
-        provider: selectedProvider,
-        prompt: value,
-        context: contextText,
-      });
-      if ("error" in response) {
-        throw new Error(response.error.message);
-      }
-      setTasksByScope((current) => ({
-        ...current,
-        [scopeKey]: (current[scopeKey] ?? []).map((item) =>
-          item.id === taskId
-            ? {
-                ...item,
-                status: "completed" as const,
-                assistantMessage: response.assistantMessage,
-                provider: response.provider,
-              }
-            : item,
-        ),
-      }));
-    } catch (error) {
-      setTasksByScope((current) => ({
-        ...current,
-        [scopeKey]: (current[scopeKey] ?? []).map((item) =>
-          item.id === taskId
-            ? {
-                ...item,
-                status: "error" as const,
-                errorMessage:
-                  error instanceof Error ? error.message : "Agent 请求失败，请稍后重试。",
-              }
-            : item,
-        ),
-      }));
+  function updateTask(taskId: string, status: LocalTask["status"]) {
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
+
+    if (status === "applied") {
+      onDocumentChange(task.suggestion.proposedDocument);
+    } else if (status === "undone") {
+      onDocumentChange(task.suggestion.beforeDocument);
     }
+
+    setTasksByScope((current) => ({
+      ...current,
+      [scopeKey]: (current[scopeKey] ?? []).map((item) =>
+        item.id === taskId ? { ...item, status } : item,
+      ),
+    }));
   }
 
   return (
@@ -194,7 +96,7 @@ export function GlobalAiComposer({
         <div className="ai-console-expanded-content">
           <div className="ai-console-expanded-heading">
             <div>
-              <span className="studio-eyebrow">AI WORKSPACE</span>
+              <span className="studio-eyebrow">MOCK CREATIVE WORKSPACE</span>
               <h2>创作对话</h2>
             </div>
             <button
@@ -209,45 +111,77 @@ export function GlobalAiComposer({
           {tasks.length === 0 ? (
             <div className="ai-console-empty">
               <Sparkles size={20} />
-              <strong>把目标交给 AI，继续你的创作。</strong>
-              <span>Agent 会结合项目与选中内容给出建议；应用修改仍需后续审核确认。</span>
+              <strong>先用 Mock Agent 跑通创作审核流程。</strong>
+              <span>提出修改要求后，会生成结构化建议；确认前不会修改项目内容。</span>
             </div>
           ) : (
             <div className="ai-task-list" aria-live="polite">
               {tasks.map((task) => (
-                <article className="ai-task-card" key={task.id}>
+                <article className="ai-task-card mock-ai-task-card" key={task.id}>
                   <div className="ai-task-card-heading">
                     <span>
-                      <Sparkles size={14} /> 创作请求 · {task.contextLabel}
+                      <Sparkles size={14} /> {task.suggestion.title}
                     </span>
                     <span className={`ai-prototype-status ai-task-status-${task.status}`}>
-                      {task.status === "running"
-                        ? "正在思考"
-                        : task.status === "completed"
-                          ? "已生成建议 · 未应用"
-                          : "执行失败"}
+                      {task.status === "applied"
+                        ? "已应用"
+                        : task.status === "undone"
+                          ? "已撤销"
+                          : "待审核"}
                     </span>
                   </div>
                   <p>{task.prompt}</p>
-                  {task.contextText && (
-                    <div className="ai-task-context">项目上下文：{task.contextText}</div>
-                  )}
-                  {task.status === "running" && (
-                    <div className="ai-task-notice">正在调用本地 Runtime 中已配置的 Provider…</div>
-                  )}
-                  {task.assistantMessage && (
-                    <div className="ai-task-response">{task.assistantMessage}</div>
-                  )}
-                  {task.errorMessage && (
-                    <div className="ai-task-error" role="alert">
-                      {task.errorMessage}
-                    </div>
-                  )}
-                  {task.status === "completed" && (
-                    <div className="ai-task-notice">
-                      当前返回的是创作建议，尚未写入项目。确认应用与版本记录将在后续闭环中接入。
-                    </div>
-                  )}
+                  <div className="mock-suggestion-summary">{task.suggestion.summary}</div>
+                  <div className="mock-change-list">
+                    {task.suggestion.changes.map((change) => (
+                      <section className="mock-change-item" key={change.id}>
+                        <strong>{change.label}</strong>
+                        <div className="mock-change-columns">
+                          <div>
+                            <span>修改前</span>
+                            <p>{change.before}</p>
+                          </div>
+                          <div>
+                            <span>建议修改</span>
+                            <p>{change.after}</p>
+                          </div>
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                  <div className="mock-suggestion-disclaimer">
+                    <span>MOCK DATA</span>
+                    <p>本地模拟结果，仅验证结构化输出、差异审核与版本操作，不代表真实 Agent 研究结论。</p>
+                  </div>
+                  <div className="mock-suggestion-actions">
+                    {task.status === "suggestion" && (
+                      <button
+                        className="studio-primary-button"
+                        type="button"
+                        onClick={() => updateTask(task.id, "applied")}
+                      >
+                        确认应用修改
+                      </button>
+                    )}
+                    {task.status === "applied" && (
+                      <button
+                        className="studio-secondary-button"
+                        type="button"
+                        onClick={() => updateTask(task.id, "undone")}
+                      >
+                        撤销本次应用
+                      </button>
+                    )}
+                    {task.status === "undone" && (
+                      <button
+                        className="studio-primary-button"
+                        type="button"
+                        onClick={() => updateTask(task.id, "applied")}
+                      >
+                        恢复此版本
+                      </button>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
@@ -261,27 +195,13 @@ export function GlobalAiComposer({
             <span className="ai-composer-mark">
               <Sparkles size={15} />
             </span>
-            <strong>AI 创作 Agent</strong>
+            <strong>Mock 创作 Agent</strong>
             <span className="ai-scope-label">
               {context ? `针对：${context.label}` : scopeLabel}
             </span>
           </div>
           <div className="ai-composer-controls">
-            {providers.length > 0 ? (
-              <select
-                aria-label="选择 AI Provider"
-                value={selectedProvider}
-                onChange={(event) => setSelectedProvider(event.target.value as AgentProviderId)}
-              >
-                {providers.map((provider) => (
-                  <option key={provider.id} value={provider.id}>
-                    {provider.name} · {provider.model}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="ai-provider-unavailable">未配置 Provider</span>
-            )}
+            <span className="mock-mode-indicator">本地模拟</span>
             <button
               className="ai-console-icon-button"
               type="button"
@@ -316,13 +236,13 @@ export function GlobalAiComposer({
                 event.currentTarget.form?.requestSubmit();
               }
             }}
-            placeholder="描述目标、提出修改，或把整个创作任务交给 AI……"
+            placeholder="描述目标、提出修改，Mock Agent 将生成可审核的结构化建议……"
             rows={1}
           />
           <button
             className="ai-composer-submit"
             type="submit"
-            disabled={!prompt.trim() || !selectedProvider}
+            disabled={!prompt.trim()}
             aria-label="提交给 AI"
           >
             <ArrowUp size={17} />
@@ -330,7 +250,7 @@ export function GlobalAiComposer({
         </div>
         <div className="ai-composer-footer">
           <span>
-            <AudioLines size={12} /> {runtimeMessage} · 对话和引用内容将发送至所选模型服务
+            <AudioLines size={12} /> Mock 模式 · 不调用外部模型，不发送项目内容
           </span>
           <span>Enter 发送 · Shift + Enter 换行</span>
         </div>
