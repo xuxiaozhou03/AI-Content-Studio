@@ -1,14 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CreatorStudio } from "./CreatorStudio";
+import { createMockCreatorStudioRepository } from "./mockCreatorStudioRepository";
 
 describe("Creator Studio prototype", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
+  function renderStudio() {
+    return render(<CreatorStudio repository={createMockCreatorStudioRepository()} />);
+  }
 
   it("shows separate reference and practice sources with traceable evidence", async () => {
-    render(<CreatorStudio />);
+    renderStudio();
     expect(await screen.findByRole("heading", { name: "六维表达画像" })).toBeInTheDocument();
     expect(screen.getByText("参考学习与个人实践分开管理")).toBeInTheDocument();
     expect(screen.getByText("来源片段 / 分析依据")).toBeInTheDocument();
@@ -16,7 +17,7 @@ describe("Creator Studio prototype", () => {
   });
 
   it("requires a reason before accepting evidence", async () => {
-    render(<CreatorStudio />);
+    renderStudio();
     const accept = await screen.findByRole("button", { name: "记录为个人偏好候选" });
     expect(accept).toBeDisabled();
     fireEvent.change(screen.getByLabelText("审核原因（必填，形成反馈记录）"), {
@@ -28,7 +29,7 @@ describe("Creator Studio prototype", () => {
   });
 
   it("imports source metadata without claiming media analysis", async () => {
-    render(<CreatorStudio />);
+    renderStudio();
     fireEvent.click(screen.getByRole("button", { name: "导入作品" }));
     fireEvent.change(screen.getByLabelText("作品名称"), { target: { value: "测试作品" } });
     fireEvent.change(screen.getByLabelText("来源与授权范围"), {
@@ -44,15 +45,16 @@ describe("Creator Studio prototype", () => {
   });
 
   it("only promotes accepted practice evidence from two distinct works", async () => {
-    render(<CreatorStudio />);
+    renderStudio();
     fireEvent.click(await screen.findByRole("button", { name: /另一个个人作品也先亮出判断/ }));
     fireEvent.change(screen.getByLabelText("审核原因（必填，形成反馈记录）"), {
       target: { value: "在另一份个人作品中也观察到相同表达习惯。" },
     });
     fireEvent.click(screen.getByRole("button", { name: "记录为个人偏好候选" }));
     const promote = await screen.findByRole("button", { name: "确认为稳定规则" });
+    expect(promote).toBeDefined();
     expect(promote).toBeEnabled();
-    fireEvent.click(promote);
+    fireEvent.click(promote!);
     expect(await screen.findByText(/v2 · 确认个人风格规则/)).toBeInTheDocument();
   });
 });

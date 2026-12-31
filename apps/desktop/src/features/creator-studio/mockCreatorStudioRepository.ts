@@ -114,6 +114,13 @@ const initialEvidence: StyleEvidence[] = [
   },
 ];
 
+let generatedId = 0;
+
+function nextId(prefix: string): string {
+  generatedId += 1;
+  return `${prefix}-${generatedId}`;
+}
+
 const initialSnapshot: CreatorStudioSnapshot = {
   assets: initialAssets,
   evidence: initialEvidence,
@@ -155,7 +162,7 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
     async addAsset(input: NewCreatorAsset) {
       const asset: CreatorAsset = {
         ...input,
-        id: crypto.randomUUID(),
+        id: nextId("creator-event"),
         importedAt: new Date().toISOString().slice(0, 10),
         status: "metadata_only",
       };
@@ -178,7 +185,7 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
         ),
         feedback: [
           {
-            id: crypto.randomUUID(),
+            id: nextId("creator-event"),
             evidenceId,
             decision,
             reason: reason.trim(),
@@ -210,7 +217,7 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
             ...snapshot,
             hypotheses: [
               {
-                id: crypto.randomUUID(),
+                id: nextId("creator-event"),
                 dimension: evidence.dimension,
                 statement: evidence.summary,
                 evidenceIds: [evidence.id],

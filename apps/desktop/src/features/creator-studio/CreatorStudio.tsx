@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { creatorStudioRepository } from "./mockCreatorStudioRepository";
+import type { CreatorStudioRepository } from "./types";
 import { STYLE_DIMENSIONS, type CreatorSourceKind, type CreatorStudioSnapshot, type StyleEvidence } from "./types";
 
 const dimensionLabel = (id: string) =>
@@ -33,12 +34,16 @@ function SourceTag({ kind }: { kind: CreatorSourceKind }) {
 
 function StatusTag({ status }: { status: StyleEvidence["reviewStatus"] }) {
   const label = status === "accepted" ? "已采纳" : status === "rejected" ? "已拒绝" : "待审核";
-  return <span className={\`review-tag \${status}\`}>{label}</span>;
+  return <span className={\`review-tag ${status}\`}>{label}</span>;
 }
 
-export function CreatorStudio() {
+export function CreatorStudio({
+  repository = creatorStudioRepository,
+}: {
+  repository?: CreatorStudioRepository;
+}) {
   const [snapshot, setSnapshot] = useState<CreatorStudioSnapshot | null>(null);
-  const [selectedEvidenceId, setSelectedEvidenceId] = useState("evidence-01");
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState("evidence-04");
   const [filter, setFilter] = useState<"all" | CreatorSourceKind>("all");
   const [showImport, setShowImport] = useState(false);
   const [sourceKind, setSourceKind] = useState<CreatorSourceKind>("practice");
@@ -51,7 +56,7 @@ export function CreatorStudio() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void creatorStudioRepository.getSnapshot().then(setSnapshot);
+    void repository.getSnapshot().then(setSnapshot);
   }, []);
 
   const selectedEvidence = snapshot?.evidence.find((item) => item.id === selectedEvidenceId);
@@ -65,7 +70,7 @@ export function CreatorStudio() {
   }, [filter, snapshot]);
 
   async function refresh() {
-    setSnapshot(await creatorStudioRepository.getSnapshot());
+    setSnapshot(await repository.getSnapshot());
   }
 
   async function submitImport(event: React.FormEvent<HTMLFormElement>) {
@@ -77,7 +82,7 @@ export function CreatorStudio() {
     setBusy(true);
     setError("");
     try {
-      const next = await creatorStudioRepository.addAsset({
+      const next = await repository.addAsset({
         kind: sourceKind,
         title: title.trim(),
         creator: creator.trim() || (sourceKind === "practice" ? "我自己的作品" : "未填写"),
@@ -102,7 +107,7 @@ export function CreatorStudio() {
     setBusy(true);
     setError("");
     try {
-      const next = await creatorStudioRepository.reviewEvidence(
+      const next = await repository.reviewEvidence(
         selectedEvidence.id,
         decision,
         reviewReason,
@@ -120,7 +125,7 @@ export function CreatorStudio() {
     setBusy(true);
     setError("");
     try {
-      setSnapshot(await creatorStudioRepository.promoteHypothesis(hypothesisId));
+      setSnapshot(await repository.promoteHypothesis(hypothesisId));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "确认规则失败。");
     } finally {
@@ -224,7 +229,7 @@ export function CreatorStudio() {
                   <span>{String(count).padStart(2, "0")}</span>
                 </div>
                 <p>{dimension.description}</p>
-                <div className="dimension-progress"><span style={{ width: \`\${count ? (accepted / count) * 100 : 0}%\` }} /></div>
+                <div className="dimension-progress"><span style={{ width: \`${count ? (accepted / count) * 100 : 0}%\` }} /></div>
                 <small>{accepted} / {count} 项证据已采纳</small>
               </article>
             );
