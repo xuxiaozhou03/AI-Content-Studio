@@ -216,6 +216,9 @@ export function createMockCreativeSuggestion(
         },
       );
       Object.assign(targetShot, nextValues);
+      if (targetSegment) {
+        targetSegment.narration = targetSegment.shots.map((shot) => shot.script).join("\\n");
+      }
     }
     document.segments = segments;
   }
