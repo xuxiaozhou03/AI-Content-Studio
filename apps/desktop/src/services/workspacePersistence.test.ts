@@ -35,7 +35,6 @@ describe("workspace persistence", () => {
     expect(loaded.schemaVersion).toBe(1);
   });
 
-
   it("persists structured Shot composition inside project documents and versions", async () => {
     const snapshot = createInitialWorkspace(initialProjects);
     const brief = {
