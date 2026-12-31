@@ -18,7 +18,8 @@ interface LocalTask {
   id: string;
   prompt: string;
   contextLabel: string;
-  status: "suggestion" | "applied" | "undone";
+  status: "suggestion" | "applied" | "undone" | "rejected" | "conflict";
+  context: AiSelectionContext;
   suggestion: MockCreativeSuggestion;
 }
 
@@ -59,6 +60,7 @@ export function GlobalAiComposer({
       id: suggestion.id,
       prompt: value,
       contextLabel: requestContext.label,
+      context: requestContext,
       status: "suggestion",
       suggestion,
     };
@@ -75,6 +77,21 @@ export function GlobalAiComposer({
     const task = tasks.find((item) => item.id === taskId);
     if (!task) return;
 
+    const expectedDocument =
+      status === "undone" ? task.suggestion.proposedDocument : task.suggestion.beforeDocument;
+    if (
+      (status === "applied" || status === "undone") &&
+      JSON.stringify(scriptDocument) !== JSON.stringify(expectedDocument)
+    ) {
+      setTasksByScope((current) => ({
+        ...current,
+        [scopeKey]: (current[scopeKey] ?? []).map((item) =>
+          item.id === taskId ? { ...item, status: "conflict" } : item,
+        ),
+      }));
+      return;
+    }
+
     if (status === "applied") {
       const action = task.status === "undone" ? "恢复建议" : "应用建议";
       onDocumentChange(task.suggestion.proposedDocument, `${action} · ${task.suggestion.title}`);
@@ -86,6 +103,19 @@ export function GlobalAiComposer({
       ...current,
       [scopeKey]: (current[scopeKey] ?? []).map((item) =>
         item.id === taskId ? { ...item, status } : item,
+      ),
+    }));
+  }
+
+  function regenerateTask(taskId: string) {
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
+
+    const suggestion = createMockCreativeSuggestion(scriptDocument, task.context, task.prompt);
+    setTasksByScope((current) => ({
+      ...current,
+      [scopeKey]: (current[scopeKey] ?? []).map((item) =>
+        item.id === taskId ? { ...item, suggestion, status: "suggestion" } : item,
       ),
     }));
   }
@@ -130,7 +160,11 @@ export function GlobalAiComposer({
                         ? "已应用"
                         : task.status === "undone"
                           ? "已撤销"
-                          : "待审核"}
+                          : task.status === "rejected"
+                            ? "已拒绝"
+                            : task.status === "conflict"
+                              ? "内容已变化"
+                              : "待审核"}
                     </span>
                   </div>
                   <p>{task.prompt}</p>
@@ -156,18 +190,27 @@ export function GlobalAiComposer({
                     <span>MOCK DATA</span>
                     <p>
                       本地模拟结果，仅验证结构化输出、差异审核与版本操作，不代表真实 Agent
-                      研究结论。修改仅保存在当前应用会话，尚未写入本地项目数据库。
+                      研究结论。未审核建议仅保存在当前会话；确认应用后会保存到本机项目和版本历史。
                     </p>
                   </div>
                   <div className="mock-suggestion-actions">
                     {task.status === "suggestion" && (
-                      <button
-                        className="studio-primary-button"
-                        type="button"
-                        onClick={() => updateTask(task.id, "applied")}
-                      >
-                        确认应用修改
-                      </button>
+                      <>
+                        <button
+                          className="studio-secondary-button"
+                          type="button"
+                          onClick={() => updateTask(task.id, "rejected")}
+                        >
+                          拒绝建议
+                        </button>
+                        <button
+                          className="studio-primary-button"
+                          type="button"
+                          onClick={() => updateTask(task.id, "applied")}
+                        >
+                          确认应用修改
+                        </button>
+                      </>
                     )}
                     {task.status === "applied" && (
                       <button
@@ -185,6 +228,15 @@ export function GlobalAiComposer({
                         onClick={() => updateTask(task.id, "applied")}
                       >
                         恢复此版本
+                      </button>
+                    )}
+                    {task.status === "conflict" && (
+                      <button
+                        className="studio-primary-button"
+                        type="button"
+                        onClick={() => regenerateTask(task.id)}
+                      >
+                        基于最新内容重新生成
                       </button>
                     )}
                   </div>

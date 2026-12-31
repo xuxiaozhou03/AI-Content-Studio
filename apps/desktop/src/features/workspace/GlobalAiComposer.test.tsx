@@ -1,18 +1,42 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ScriptDocument } from "../script-studio/model";
 import { GlobalAiComposer } from "./GlobalAiComposer";
 
-describe("GlobalAiComposer mock review flow", () => {
-  const context = {
-    label: "观点阶段",
-    text: "请完善核心命题与论点",
-    projectId: "project-1",
-    projectTitle: "为什么越忙，越难专注？",
-    creatorId: "creator-a",
-    stage: "thesis" as const,
-  };
+const context = {
+  label: "观点阶段",
+  text: "请完善核心命题与论点",
+  projectId: "project-1",
+  projectTitle: "为什么越忙，越难专注？",
+  creatorId: "creator-a",
+  stage: "thesis" as const,
+};
 
+function ControlledComposer({
+  onDocumentChange,
+}: {
+  onDocumentChange: (document: ScriptDocument | null, label?: string) => void;
+}) {
+  const [document, setDocument] = useState<ScriptDocument | null>(null);
+
+  return (
+    <GlobalAiComposer
+      scopeLabel="项目创作"
+      scopeKey="project:project-1"
+      context={context}
+      activeStage="thesis"
+      scriptDocument={document}
+      onDocumentChange={(nextDocument, label) => {
+        setDocument(nextDocument);
+        onDocumentChange(nextDocument, label);
+      }}
+      onClearContext={vi.fn()}
+    />
+  );
+}
+
+describe("GlobalAiComposer mock review flow", () => {
   it("creates a structured mock suggestion without calling an external provider", () => {
     const onDocumentChange = vi.fn();
     render(
@@ -42,17 +66,7 @@ describe("GlobalAiComposer mock review flow", () => {
 
   it("applies only after confirmation and supports undo and restore", () => {
     const onDocumentChange = vi.fn();
-    render(
-      <GlobalAiComposer
-        scopeLabel="项目创作"
-        scopeKey="project:project-1"
-        context={context}
-        activeStage="thesis"
-        scriptDocument={null}
-        onDocumentChange={onDocumentChange}
-        onClearContext={vi.fn()}
-      />,
-    );
+    render(<ControlledComposer onDocumentChange={onDocumentChange} />);
 
     fireEvent.change(screen.getByRole("textbox", { name: "告诉 AI 你想做什么" }), {
       target: { value: "完善观点" },
@@ -77,6 +91,53 @@ describe("GlobalAiComposer mock review flow", () => {
       "恢复建议 · Mock Agent · 观点结构修改建议",
     );
     expect(screen.getByText("已应用")).toBeInTheDocument();
+  });
+
+  it("rejects a suggestion without changing the project", () => {
+    const onDocumentChange = vi.fn();
+    render(
+      <GlobalAiComposer
+        scopeLabel="项目创作"
+        scopeKey="project:project-1"
+        context={context}
+        activeStage="thesis"
+        scriptDocument={null}
+        onDocumentChange={onDocumentChange}
+        onClearContext={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole("textbox", { name: "告诉 AI 你想做什么" }), {
+      target: { value: "尝试另一种观点" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
+    fireEvent.click(screen.getByRole("button", { name: "拒绝建议" }));
+
+    expect(screen.getByText("已拒绝")).toBeInTheDocument();
+    expect(onDocumentChange).not.toHaveBeenCalled();
+  });
+
+  it("blocks stale proposals and can regenerate against the latest document", () => {
+    const onDocumentChange = vi.fn();
+    render(<ControlledComposer onDocumentChange={onDocumentChange} />);
+
+    const prompt = screen.getByRole("textbox", { name: "告诉 AI 你想做什么" });
+    fireEvent.change(prompt, { target: { value: "第一条观点建议" } });
+    fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
+    fireEvent.change(prompt, { target: { value: "第二条观点建议" } });
+    fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
+
+    const articles = screen.getAllByRole("article");
+    fireEvent.click(within(articles[1]!).getByRole("button", { name: "确认应用修改" }));
+    fireEvent.click(within(articles[0]!).getByRole("button", { name: "确认应用修改" }));
+
+    expect(onDocumentChange).toHaveBeenCalledTimes(1);
+    expect(within(articles[0]!).getByText("内容已变化")).toBeInTheDocument();
+    fireEvent.click(within(articles[0]!).getByRole("button", { name: "基于最新内容重新生成" }));
+    fireEvent.click(within(articles[0]!).getByRole("button", { name: "确认应用修改" }));
+
+    expect(onDocumentChange).toHaveBeenCalledTimes(2);
+    expect(within(articles[0]!).getByText("已应用")).toBeInTheDocument();
   });
 
   it("uses the active stage when the user has not selected a specific block", () => {
