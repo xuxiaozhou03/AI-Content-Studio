@@ -62,10 +62,18 @@ describe("continuous Script Studio", () => {
     fireEvent.change(screen.getAllByLabelText("Visual · 镜头画面")[0], {
       target: { value: "人物近景，缓慢推进。" },
     });
+    fireEvent.change(screen.getAllByLabelText("Subtitle · 字幕 / 屏幕文字")[0], {
+      target: { value: "注意力正在被切碎" },
+    });
+    fireEvent.change(screen.getAllByLabelText("画面衔接")[0], {
+      target: { value: "dissolve" },
+    });
 
     expect(screen.getByDisplayValue("全片采用冷静的观察视角。")).toBeInTheDocument();
     expect(screen.getByDisplayValue("整体保持克制，音乐只在转折处进入。")).toBeInTheDocument();
     expect(screen.getByDisplayValue("人物近景，缓慢推进。")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("注意力正在被切碎")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("画面衔接")[0]).toHaveValue("dissolve");
   });
 
   it("invalidates downstream artifacts when an upstream decision changes", () => {

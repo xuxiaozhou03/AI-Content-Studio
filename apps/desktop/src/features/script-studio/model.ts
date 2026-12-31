@@ -57,6 +57,7 @@ export interface ScriptSegment {
   id: string;
   beatId: string;
   title: string;
+  /** Aggregate projection retained for existing scene-analysis adapters; Shot.script is authoritative. */
   narration: string;
   durationSeconds: number;
   shotRequest: string;
@@ -203,13 +204,18 @@ export function createScriptSegments(
 export function createDefaultTransitions(segments: ScriptSegment[]): ShotTransition[] {
   const shots = segments.flatMap((segment) => segment.shots);
 
-  return shots.slice(0, -1).map((shot, index) => ({
-    id: `transition-${shot.id}-${shots[index + 1]!.id}`,
-    fromShotId: shot.id,
-    toShotId: shots[index + 1]!.id,
-    visualType: "cut",
-    durationSeconds: 0,
-    audioType: "continuous",
-    note: "根据前后镜头的叙事关系决定是否需要更明显的衔接。",
-  }));
+  return shots.slice(0, -1).flatMap((shot, index) => {
+    const nextShot = shots[index + 1];
+    if (!nextShot) return [];
+
+    return [{
+      id: `transition-${shot.id}-${nextShot.id}`,
+      fromShotId: shot.id,
+      toShotId: nextShot.id,
+      visualType: "cut" as const,
+      durationSeconds: 0,
+      audioType: "continuous" as const,
+      note: "根据前后镜头的叙事关系决定是否需要更明显的衔接。",
+    }];
+  });
 }

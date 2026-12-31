@@ -88,11 +88,11 @@ export function ScriptWorkbench({
     );
   }
 
-  function updateTransition(
+  function updateTransition<Field extends keyof Omit<ShotTransition, "id" | "fromShotId" | "toShotId">>(
     fromShotId: string,
     toShotId: string,
-    field: keyof Omit<ShotTransition, "id" | "fromShotId" | "toShotId">,
-    value: string | number,
+    field: Field,
+    value: ShotTransition[Field],
   ) {
     const existing = transitions.find(
       (transition) =>
