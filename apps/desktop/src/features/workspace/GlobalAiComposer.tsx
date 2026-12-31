@@ -330,7 +330,7 @@ export function GlobalAiComposer({
         </div>
         <div className="ai-composer-footer">
           <span>
-            <AudioLines size={12} /> {runtimeMessage} · 选中内容后可进行局部讨论
+            <AudioLines size={12} /> {runtimeMessage} · 对话和引用内容将发送至所选模型服务
           </span>
           <span>Enter 发送 · Shift + Enter 换行</span>
         </div>
