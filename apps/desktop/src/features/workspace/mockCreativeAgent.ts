@@ -7,6 +7,7 @@ import {
   type ScriptDocument,
   type ScriptStage,
 } from "../script-studio/model";
+import { createMockShotComposition } from "../script-studio/shot-composition";
 import type { AiSelectionContext } from "./model";
 
 export interface MockCreativeChange {
@@ -175,11 +176,13 @@ export function createMockCreativeSuggestion(
           shots: segment.shots.map((shot) => ({ ...shot })),
         }))
       : createScriptSegments(document.beats, document.brief);
-    const targetSegment =
-      segments.find((segment) => context.label.includes(segment.title)) ?? segments[0];
-    const targetShot =
-      targetSegment?.shots.find((shot) => context.label.includes(shot.title)) ??
-      targetSegment?.shots[0];
+    const targetSegment = context.targetId
+      ? segments.find((segment) => segment.shots.some((shot) => shot.id === context.targetId))
+      : segments.find((segment) => context.label.includes(segment.title)) ?? segments[0];
+    const targetShot = context.targetId
+      ? targetSegment?.shots.find((shot) => shot.id === context.targetId)
+      : targetSegment?.shots.find((shot) => context.label.includes(shot.title)) ??
+        targetSegment?.shots[0];
 
     if (targetShot) {
       const nextValues = {
@@ -217,6 +220,17 @@ export function createMockCreativeSuggestion(
         },
       );
       Object.assign(targetShot, nextValues);
+      targetShot.assetRequest = nextValues.visual;
+      targetShot.composition = createMockShotComposition({
+        shotId: targetShot.id,
+        script: nextValues.script,
+        visualSearchIntent: nextValues.visual,
+        audioDescription: nextValues.audio,
+        subtitleText: nextValues.subtitle,
+        durationMs:
+          ((targetSegment?.durationSeconds ?? 8) * 1000) /
+          Math.max(1, targetSegment?.shots.length ?? 1),
+      });
       if (targetSegment) {
         targetSegment.narration = targetSegment.shots.map((shot) => shot.script).join("\n");
       }
