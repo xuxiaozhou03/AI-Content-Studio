@@ -1,177 +1,85 @@
-# MVP 开发路线图
+# MVP 路线图
 
-> Version: V0.3  
-> Status: Proposed sequence; target platform, first creator segment, and release scope still require product acceptance.  
-> Guiding principle: validate one complete, observable, recoverable creator workflow before expanding Agent autonomy.
+> 目标不是先做出一套素材管理工具或一堆 Agent，而是尽快验证“脚本到高质量完整视频”的真实生产闭环。
 
-## 1. MVP Goal
+## MVP 最终验收
 
-Validate whether a creator can start from a topic idea, use AI to research and draft a script, acquire media from approved external sources into a local library, index and evaluate shots, produce an advanced automated edit through an OpenCut-first workflow, and review it before export.
+给系统一份创作简报（主题、观点/立场、受众、时长、风格和平台），系统能够：
 
-The MVP prioritizes a complete video-production loop. Advanced automatic editing is the product target and will be delivered progressively; the first release must establish a reliable end-to-end editing workflow and OpenCut integration path, without claiming to replace every capability of a mature professional editor. It should prove that project context, structured artifacts, downloaded asset references, and creator decisions can flow through one desktop workflow.
+1. 形成可审核的叙事脚本和逐段镜头/声音计划。
+2. 为脚本找到可用素材，定位到具体镜头和时间区间，并说明匹配理由。
+3. 生成或导入配音，完成字幕和基础音乐/音效设计。
+4. 由 Agent 操作剪辑引擎，制作完整、可播放、可编辑的时间线和视频。
+5. 检查叙事、镜头、节奏、声音、字幕、技术和权利问题。
+6. 对可修复问题自动返工并复检，最后由创作者审核导出。
 
-## 2. Scope Guardrails
+评价重点：成片表达质量、镜头适配、视听节奏、稳定性，以及创作者需要介入的时间和修改量。
 
-Do not make the first release depend on:
-- Fully autonomous multi-Agent conversations.
-- A professional-grade nonlinear editor.
-- Production dependence on unverified or undocumented OpenCut automation APIs; OpenCut remains the preferred engine direction, but integration depth must follow capability verification.
-- Direct reuse of Captae internals before license and integration review.
-- Every TTS model, every video platform, or every media format.
-- Automatic copyright clearance or legal certification.
-- Automated publishing without creator confirmation.
+## 阶段 0：关键风险验证
 
-Prefer one target creator segment, one primary operating system if necessary, a small set of media formats, one text-model provider adapter, and one reliable rendering path.
+- OpenCut 当前版本是否能被 Agent 稳定程序化操作：项目/素材/轨道/片段/字幕/音频/效果/撤销重做/预览/导出。
+- 用一条真实脚本验证从 ShotRequest 到准确镜头匹配的可行性。
+- 验证一个 TTS/录音方案、ASR/字幕对齐和基本混音。
+- 验证桌面应用后台任务、持久化、取消、重试和中断恢复。
+- 审查所有候选代码、依赖、模型权重和媒体许可。
 
-## 3. Phase 0: Product and Technical Validation
+**退出条件：** 至少有一条短视频纵切片能够由 Agent 自动完成“找镜头—配音—排时间线—预览渲染”。
 
-### Product validation
-- Select the first creator segment and representative video format.
-- Confirm the minimum useful workflow and expected output.
-- Test the three-column desktop workspace with clickable prototypes.
-- Define progressive advanced-editing quality levels, OpenCut integration acceptance tests, and what can be delegated to supported OpenCut workflows.
+## 阶段 1：创作简报、研究和脚本
 
-### Technical validation
-- Validate desktop shell, local file permissions, and packaging.
-- Prove background task persistence, cancellation, restart recovery, and error reporting.
-- Test one model call through Model Gateway.
-- Test one approved external media acquisition/download path, local media indexing, and an OpenCut project/automation spike; use FFmpeg for supporting media operations as needed.
-- Define initial Project, Asset, Task, AgentRun, and Artifact persistence.
-- Review third-party code and model licenses before adoption.
+- 项目创建和创作简报。
+- Topic/Research/Script 以统一 Runtime 执行。
+- 输出观点/论证结构、来源证据、旁白脚本、Beat、ShotRequest 和 SoundCue。
+- 支持用户编辑、确认、锁定和局部重跑。
+- 保存版本和来源引用。
 
-**Exit criteria:** a thin end-to-end prototype can create a project, persist a task, call a model, process a local media file, and render a short preview without losing state.
+**退出条件：** 从想法到可制作的脚本与视听蓝图，过程可追溯、可修改。
 
-## 4. Phase 1: Desktop Workspace and Agent Runtime Foundation
+## 阶段 2：素材理解和镜头匹配
 
-### Desktop and project
-- Project create / open / rename / archive.
-- Three-column workspace: flow navigation, work area, Agent assistant.
-- Local project database and file-reference conventions.
-- Basic asset import and metadata probing.
-- Task center with progress, logs, failure states, and recovery prompts.
+- 外部素材发现/下载适配器与手动导入。
+- 本地资产登记、来源/许可信息、媒体探测和代理文件。
+- 字幕/ASR、时间码、镜头切分、关键帧和视觉检索。
+- 对镜头记录语义、动作、构图、技术质量、叙事功能和可用区间。
+- 根据 ShotRequest 返回多个候选镜头、时间范围、匹配理由和权利状态。
 
-### Runtime and safety
-- Agent Contract and versioned Artifact envelope.
-- WorkflowRun, AgentRun, ToolCall, ApprovalRequest, and Task persistence.
-- Model Gateway with one text model adapter.
-- Tool Registry with typed input/output schemas.
-- Context Builder for project brief and selected artifact references.
-- Permission checks, risk levels, approval, cancellation, retry, and execution limits.
-- Event-driven UI updates and idempotent task start commands.
+**退出条件：** 对代表性脚本段落能稳定找到可用镜头，并能定位、预览和替换具体片段。
 
-**Exit criteria:** a single Agent can run through the Runtime, call an authorized tool, save a structured artifact, survive application restart, and show an inspectable run history.
+## 阶段 3：声音与 Agent 自动剪辑
 
-## 5. Phase 2: Topic, Research, and Script Workflow
+- 一种可用配音路径（TTS 或创作者录音）。
+- 旁白与脚本、字幕、镜头时间对齐。
+- 基础音乐/音效 cue 和混音。
+- Studio Timeline/EditingPlan。
+- Agent 通过 OpenCut Adapter 执行剪辑操作；若接口未达标，明确记录限制和可验证的临时方案。
+- 完整时间线、分段预览、版本、锁定和撤销。
 
-- Topic Agent accepts a creator idea and returns several distinct angles with explainable evaluation.
-- Research Agent returns a source catalog, claim ledger, evidence references, disputes, and unknowns.
-- Script Agent generates an argument map, beat sheet, block-based narration, and ShotRequests.
-- TopicBrief, ResearchPack, and ScriptDocument use versioned schemas.
-- Creator can edit, approve, reject, lock, compare versions, and rerun individual steps.
-- Upstream changes mark dependent artifacts as needing review.
+**退出条件：** Agent 可以从已批准脚本、镜头和声音产物生成完整可播放视频，创作者无需手动完成常规时间线编辑。
 
-**Exit criteria:** a creator can move from idea to an approved, source-traceable script and visual plan without copying chat history between Agents.
+## 阶段 4：质量闭环和成片交付
 
-## 6. Phase 3: External Acquisition, Local Asset Indexing, and Matching
+- 自动检查内容、叙事、画面、剪辑、声音、字幕、技术和权利。
+- 质量问题定位到脚本段落、镜头、时间码或音轨。
+- 对安全可逆的问题自动修复，重新渲染受影响部分并复检。
+- 创作者可接受、驳回、标记为有意设计或锁定修改。
+- 输出成片、项目文件和必要的来源/许可清单。
 
-- One approved external-source discovery/download adapter; record provider, source URL, retrieval time, and acquisition provenance.
-- Download inbox / managed local library and manual import of already downloaded media.
-- Validate provider rules, URL safety, source authorization, and rights status before acquisition where possible.
-- Local video / audio / image import with stable asset IDs.
-- Technical metadata, thumbnails, proxies, and preview generation.
-- ASR / subtitle extraction for the first target language.
-- Transcript full-text search with timecodes.
-- Keyframe sampling and one replaceable visual embedding pipeline.
-- Basic shot segmentation and searchable shot records.
-- Basic multi-dimensional shot evaluation (technical quality, visual signals, event/highlight cues, and script relevance) with confidence and evidence; do not collapse into one universal score.
-- ShotRequest-to-asset matching with preview, time range, reason, and rights status.
-- Manual tagging, correction, and match approval.
+**退出条件：** 能完成一条可交付视频，所有未解决问题明确展示，导出由创作者确认。
 
-**Exit criteria:** a creator can acquire approved external media into the local library, index it, and find/approve useful, correctly timed shots for a meaningful portion of script ShotRequests.
+## 后续增强（不阻塞首条闭环）
 
-## 7. Phase 4: Audio and OpenCut-First Advanced Automatic Editing
+- 更强的镜头语言、动作理解、精彩度和情绪识别。
+- 多博主创作方法融合与指定创作者深度研究。
+- 创作者风格画像从历史作品和修改反馈中持续学习。
+- 更丰富的动态字幕、图形、调色、转场和声音设计。
+- 更多素材来源、语言、模型和平台输出规格。
+- 更自动化的发布和数据反馈闭环（须有用户授权）。
 
-### Audio
-- Creator recording import and/or one selected TTS provider.
-- Block-level audio generation or import.
-- Basic pronunciation controls and alignment.
-- Music / SFX cue references and basic stem handling.
-- Voice and media rights metadata.
+## 全程工程要求
 
-### Editing
-- Versioned Studio EditingPlan / TimelineDocument with documented timebase and creative-intent references.
-- OpenCut-first integration spike and adapter prototype; verify project format, editing APIs, scripting / Headless / MCP support, preview and export path.
-- Agent-generated shot order, timing, framing, transitions, narration, music, SFX, and subtitles.
-- Progressive automatic-editing capabilities: reliable full-sequence assembly first, then narrative pacing and shot-language decisions, then richer visual/audio treatments.
-- FFmpeg / ffprobe for supporting media operations, not as the primary editing experience.
-- Section-level preview, creator review, locked regions, version tracking, and render task monitoring.
-- Exportable media and retained Studio/OpenCut project data where supported.
-
-**Exit criteria:** approved script, downloaded/approved shots, and audio can produce a complete, playable, editable video version through the verified OpenCut-first path or an explicitly documented fallback. Unsupported features and missing assets are visible rather than silently omitted.
-
-## 8. Phase 5: Quality Review and Delivery
-
-- Pre-render checks for missing references, invalid timeline, and rights warnings.
-- Post-render checks for decode, duration, resolution, frame rate, black frames, silence, clipping, and synchronization where feasible.
-- Claim-to-source traceability checks.
-- Basic shot-to-script and subtitle review.
-- Structured QualityReport with severity, confidence, location, and recommended action.
-- Creator can accept, reject, or mark findings intentional.
-- Recheck affected regions after changes.
-- Final export confirmation remains with the creator.
-
-**Exit criteria:** a creator can inspect a complete draft, understand its factual / technical / rights warnings, fix or explicitly override findings, and export a deliverable.
-
-## 9. Cross-Phase Non-Functional Requirements
-
-These requirements apply throughout MVP development:
-- Non-destructive handling of original media.
-- Versioned schemas and artifacts.
-- Traceability from output to input, model, tool, and human edits.
-- Background tasks do not block the UI.
-- Task states persist across application restart.
-- Explicit file and cloud-data permissions.
-- API keys and sensitive data are not written to ordinary logs.
-- Tool calls have timeouts, limits, and auditable outcomes.
-- High-impact actions require approval.
-- Backup, restore, and database migration are tested.
-- License and usage-rights uncertainty remains visible.
-
-## 10. MVP Success Metrics
-
-Set numeric targets only after baseline testing. Measure:
-- Idea-to-approved-script completion rate and elapsed time.
-- Research claim traceability and factual correction rate.
-- Asset search success / acceptance rate and manual selection time.
-- Share of ShotRequests with usable candidate footage.
-- Percentage of first-draft timeline segments retained by the creator.
-- Time from approved script to playable preview.
-- Agent result acceptance, edit, and rejection rates.
-- Total creator time to complete a video.
-- Repeat usage across subsequent projects.
-
-Do not use views alone as a measure of topic or Agent quality; distribution, packaging, and platform conditions also affect performance.
-
-## 11. Release Gates
-
-Before external release:
-- Privacy and local file security review.
-- Task persistence, cancellation, and recovery tests.
-- Backup / restore and migration tests.
-- Model, code, and model-weight license review.
-- Voice authorization and media-rights workflow.
-- Export stability and media compatibility.
-- Clear limitations for automated factual, aesthetic, and rights checks.
-
-## 12. Decisions Required Before Implementation Commitment
-
-- First target operating system.
-- First creator segment and video format.
-- Local-only versus optional cloud model policy.
-- First supported media formats and languages.
-- Whether MVP requires a playable render or may initially hand off to an external editor.
-- Initial TTS strategy: creator recording, generic TTS, or authorized creator voice.
-- Which Captae capabilities, if any, can be reused.
-- Which OpenCut release and automation/project integration surface is production-viable.
-
-Keep these decisions explicit. Do not treat candidate technologies or research prototypes as selected dependencies until validated.
+- 原始素材不被破坏；时间线和产物版本化。
+- 所有任务可观察、可取消、可恢复、可局部重跑。
+- 记录模型、工具、引擎版本和输入引用。
+- 工具权限最小化；删除、覆盖、发布、付费和声音克隆等高风险动作需确认。
+- 素材来源、授权和不确定性始终可见。
+- 先做模块化单体，不为“多 Agent”而过早拆微服务。
