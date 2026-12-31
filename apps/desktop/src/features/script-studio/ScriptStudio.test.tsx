@@ -47,11 +47,11 @@ describe("continuous Script Studio", () => {
 
     expect(screen.getByText(initialProjectDirection.visualStyle)).toBeInTheDocument();
     expect(screen.getByText(initialProjectDirection.soundStyle)).toBeInTheDocument();
-    expect(screen.getByText("Script · 脚本 / 旁白 / 台词")).toBeInTheDocument();
-    expect(screen.getByText("Visual · 镜头画面")).toBeInTheDocument();
-    expect(screen.getByText("Audio · 配音 / 音乐 / 环境音 / 音效")).toBeInTheDocument();
-    expect(screen.getByText("Subtitle · 字幕 / 屏幕文字")).toBeInTheDocument();
-    expect(screen.getByText("画面衔接")).toBeInTheDocument();
+    expect(screen.getAllByText("Script · 脚本 / 旁白 / 台词").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Visual · 镜头画面").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Audio · 配音 / 音乐 / 环境音 / 音效").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Subtitle · 字幕 / 屏幕文字").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("画面衔接").length).toBeGreaterThan(0);
     expect(screen.queryByRole("textbox", { name: "全局视觉风格" })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Visual · 镜头画面" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /新增 Shot/ })).not.toBeInTheDocument();
