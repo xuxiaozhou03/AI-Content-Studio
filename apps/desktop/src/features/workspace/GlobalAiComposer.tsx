@@ -113,7 +113,7 @@ export function GlobalAiComposer({
     if (!value || !selectedProvider) return;
 
     const taskId = Date.now();
-    const contextText = [
+    const projectContext = [
       context?.projectTitle ? `项目：${context.projectTitle}` : scopeLabel,
       context?.projectId ? `项目 ID：${context.projectId}` : "",
       context?.creatorId ? `创作者 ID：${context.creatorId}` : "",
@@ -123,6 +123,22 @@ export function GlobalAiComposer({
     ]
       .filter(Boolean)
       .join("\\n");
+    const conversationHistory = tasks
+      .slice()
+      .reverse()
+      .flatMap((task) => [
+        `用户：${task.prompt}`,
+        ...(task.assistantMessage ? [`Agent：${task.assistantMessage}`] : []),
+      ])
+      .join("\\n")
+      .slice(-8_000);
+    const contextText = [
+      projectContext,
+      conversationHistory ? `此前对话：\\n${conversationHistory}` : "",
+    ]
+      .filter(Boolean)
+      .join("\\n\\n")
+      .slice(0, 16_000);
 
     const task: LocalTask = {
       id: taskId,
