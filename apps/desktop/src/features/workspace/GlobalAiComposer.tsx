@@ -9,7 +9,12 @@ import {
   X,
 } from "lucide-react";
 import type { AgentProviderId } from "@studio/contracts";
-import { getAgentProviders, runAgent, startRuntime } from "../../services/runtime";
+import {
+  getAgentProviders,
+  getRuntimeStatus,
+  runAgent,
+  startRuntime,
+} from "../../services/runtime";
 import type { AiSelectionContext } from "./model";
 
 interface GlobalAiComposerProps {
@@ -55,6 +60,20 @@ export function GlobalAiComposer({
         if (!started.success) {
           throw new Error(started.status.message);
         }
+
+        let runtimeStatus = started.status;
+        const deadline = Date.now() + 8_000;
+        while (runtimeStatus.state !== "running" && Date.now() < deadline) {
+          await new Promise((resolve) => window.setTimeout(resolve, 150));
+          runtimeStatus = await getRuntimeStatus();
+          if (runtimeStatus.state === "error" || runtimeStatus.state === "unavailable") {
+            throw new Error(runtimeStatus.message);
+          }
+        }
+        if (runtimeStatus.state !== "running") {
+          throw new Error("本地 Agent Runtime 启动超时，请重启应用后重试。");
+        }
+
         const result = await getAgentProviders();
         if (!active) return;
         const available = result.providers.filter((provider) => provider.executable);
