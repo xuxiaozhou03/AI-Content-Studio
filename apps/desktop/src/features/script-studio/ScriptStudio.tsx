@@ -101,8 +101,8 @@ export function ScriptStudio({ onBack }: ScriptStudioProps) {
         <div>
           <strong>{brief.title.trim() || "未命名创作项目"}</strong>
           <span>
-            {brief.topic.trim() || "尚未填写主题"} ·{" "}
-            {brief.audience.trim() || "未设定受众"} · {brief.platform} · {brief.durationSeconds} 秒
+            {brief.topic.trim() || "尚未填写主题"} · {brief.audience.trim() || "未设定受众"} ·{" "}
+            {brief.platform} · {brief.durationSeconds} 秒
           </span>
         </div>
         <span className="script-intent-state">{segments ? "脚本草稿已生成" : "创作中"}</span>
