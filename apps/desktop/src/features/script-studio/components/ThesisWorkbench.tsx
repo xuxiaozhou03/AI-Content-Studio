@@ -15,7 +15,9 @@ export function ThesisWorkbench({ plan, onChange, onSelect }: ThesisWorkbenchPro
         <div>
           <span className="script-eyebrow">STAGE 02 / THESIS & ARGUMENT</span>
           <h2>先把观点讲清楚，再决定怎么讲</h2>
-          <p>浏览核心命题、论点、证据缺口和反方边界。选中内容后，在底部对话中继续研究或修改。</p>
+          <p>
+            浏览核心命题、论点、证据缺口和反方边界。选中内容后，在底部对话中继续研究或修改。
+          </p>
         </div>
         <span className="script-step-index">02</span>
       </div>
