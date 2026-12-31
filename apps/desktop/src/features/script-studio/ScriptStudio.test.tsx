@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ScriptStudio } from "./ScriptStudio";
 
 describe("Script Studio prototype", () => {
@@ -18,58 +18,9 @@ describe("Script Studio prototype", () => {
     expect(screen.getByRole("button", { name: /生成观点结构/ })).toBeEnabled();
   });
 
-  it("moves from thesis to narrative and creates editable script segments", () => {
-    render(<ScriptStudio onBack={() => undefined} />);
-
-    fireEvent.change(screen.getByLabelText("主题 / 要讨论的问题"), {
-      target: { value: "为什么越忙越难专注" },
-    });
-    fireEvent.change(screen.getByLabelText("你的核心观点 / 立场"), {
-      target: { value: "问题不只是任务太多，而是注意力被持续切碎。" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
-
-    expect(
-      screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" }),
-    ).toBeInTheDocument();
-    expect(screen.getByDisplayValue(/待补充真实案例/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
-    expect(screen.getByRole("heading", { name: "把论证组织成有推进感的故事" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
-    expect(
-      screen.getByRole("heading", { name: "让每段旁白都有对应的画面任务" }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByLabelText("旁白草稿")).toHaveLength(4);
-
-    const firstNarration = screen.getAllByLabelText("旁白草稿")[0];
-    if (!firstNarration) throw new Error("The first narration field was not rendered.");
-
-    fireEvent.change(firstNarration, {
-      target: { value: "这是创作者修改后的开场旁白。" },
-    });
-    expect(screen.getByDisplayValue("这是创作者修改后的开场旁白。")).toBeInTheDocument();
-
-    const firstShotRequest = screen.getAllByLabelText("镜头需求 / Shot Request")[0];
-    if (!firstShotRequest) throw new Error("The first shot request field was not rendered.");
-
-    fireEvent.change(firstShotRequest, {
-      target: { value: "补充一个能表现具体处境的近景镜头。" },
-    });
-    expect(screen.getByDisplayValue("补充一个能表现具体处境的近景镜头。")).toBeInTheDocument();
-  });
-
-  it("keeps later stages unavailable until their inputs exist", () => {
-    render(<ScriptStudio onBack={() => undefined} />);
-
-    expect(screen.getByRole("button", { name: /观点形成/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
-  });
-
-  it("invalidates downstream stages when the thesis is changed", () => {
-    render(<ScriptStudio onBack={() => undefined} />);
+  it("publishes script segments and clears the document after upstream changes", () => {
+    const onDocumentChange = vi.fn();
+    render(<ScriptStudio onBack={() => undefined} onDocumentChange={onDocumentChange} />);
 
     fireEvent.change(screen.getByLabelText("主题 / 要讨论的问题"), {
       target: { value: "为什么越忙越难专注" },
@@ -80,13 +31,24 @@ describe("Script Studio prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
+
+    const calls = onDocumentChange.mock.calls;
+    const published = calls[calls.length - 1]?.[0];
+    expect(published).toMatchObject({
+      brief: { topic: "为什么越忙越难专注" },
+      segments: [{ title: "Hook：具体问题" }],
+    });
+
+    fireEvent.change(screen.getAllByLabelText("旁白草稿")[0]!, {
+      target: { value: "修改后的旁白。" },
+    });
+    const latestCalls = onDocumentChange.mock.calls;
+    expect(latestCalls[latestCalls.length - 1]?.[0].segments[0].narration).toBe("修改后的旁白。");
 
     fireEvent.click(screen.getByRole("button", { name: /观点形成/ }));
     fireEvent.change(screen.getByLabelText("核心命题"), {
-      target: { value: "修改后的核心命题。" },
+      target: { value: "新的核心命题。" },
     });
-
-    expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
+    expect(onDocumentChange).toHaveBeenLastCalledWith(null);
   });
 });

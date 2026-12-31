@@ -38,4 +38,12 @@ describe("desktop workspace", () => {
     expect(screen.getByRole("heading", { name: "创作者档案" })).toBeInTheDocument();
     expect(screen.getByText("参考学习与个人实践，始终分开")).toBeInTheDocument();
   });
+
+  it("opens Visual & Audio Direction from the primary navigation", () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "视听方案" }));
+
+    expect(screen.getByRole("heading", { name: "视听方案" })).toBeInTheDocument();
+  });
 });
