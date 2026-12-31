@@ -73,7 +73,7 @@ export function ProjectWorkspace({
     onSelectionChange(null);
     document
       .getElementById(`project-stage-${nextStage}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      ?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }
 
   return (
@@ -126,7 +126,7 @@ export function ProjectWorkspace({
             <span className="project-production-stage-number">01</span>
             <div>
               <span className="studio-eyebrow">SCRIPT & STORYBOARD</span>
-              <h2>脚本与分镜</h2>
+              <h2>01 · 脚本与分镜</h2>
               <p>从创作观点出发，形成叙事结构、旁白脚本与镜头需求。</p>
             </div>
           </div>
@@ -145,7 +145,7 @@ export function ProjectWorkspace({
             <span className="project-production-stage-number">02</span>
             <div>
               <span className="studio-eyebrow">VISUAL & AUDIO DIRECTION</span>
-              <h2>视听设计</h2>
+              <h2>02 · 视听设计</h2>
               <p>承接脚本与镜头需求，定义画面表达、声音氛围和整体节奏。</p>
             </div>
           </div>
