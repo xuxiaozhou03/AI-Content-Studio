@@ -1,6 +1,11 @@
-import json, threading, unittest, urllib.error, urllib.request
+import json
+import threading
+import unittest
+import urllib.error
+import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
+
 from runtime.__main__ import RuntimeHandler, main
 
 
