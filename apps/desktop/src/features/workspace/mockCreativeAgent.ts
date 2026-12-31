@@ -111,8 +111,7 @@ export function createMockCreativeSuggestion(
       audience: document.brief.audience || "关注效率与工作方式的年轻职场人",
     };
   } else if (stage === "thesis") {
-    const mainThesis =
-      "越忙越难专注，不只是时间不够，而是频繁切换任务让注意力无法持续投入。";
+    const mainThesis = "越忙越难专注，不只是时间不够，而是频繁切换任务让注意力无法持续投入。";
     const nextPlan = createThesisPlan({
       ...document.brief,
       viewpoint: mainThesis,
@@ -152,17 +151,20 @@ export function createMockCreativeSuggestion(
   } else if (stage === "narrative") {
     const beats = createNarrativePlan(document.brief, document.thesis).map((beat, index) => ({
       ...beat,
-      title: [
-        "Hook：越忙，为什么越做不完？",
-        "铺垫：一天被切成多少碎片",
-        "转折：真正消耗的是切换成本",
-        "收束：给重要任务留出连续时间",
-      ][index] ?? beat.title,
+      title:
+        [
+          "Hook：越忙，为什么越做不完？",
+          "铺垫：一天被切成多少碎片",
+          "转折：真正消耗的是切换成本",
+          "收束：给重要任务留出连续时间",
+        ][index] ?? beat.title,
     }));
     changes.push({
       id: "narrative-beats",
       label: "叙事结构",
-      before: document.beats.length ? document.beats.map((beat) => beat.title).join(" → ") : "尚未形成",
+      before: document.beats.length
+        ? document.beats.map((beat) => beat.title).join(" → ")
+        : "尚未形成",
       after: beats.map((beat) => beat.title).join(" → "),
     });
     document.beats = beats;
@@ -185,8 +187,7 @@ export function createMockCreativeSuggestion(
           "你有没有发现，有时候一天从早忙到晚，真正重要的事情却一件也没推进？问题可能不是时间太少，而是注意力一直在被打断。",
         visual:
           "桌面近景：消息提示不断亮起，人物在多个窗口间切换；镜头缓慢推近，突出注意力被打断的状态。",
-        audio:
-          "近距离键盘声与消息提示音逐渐叠加；旁白进入后压低提示音，音乐保持克制。",
+        audio: "近距离键盘声与消息提示音逐渐叠加；旁白进入后压低提示音，音乐保持克制。",
         subtitle: "忙了一整天，重要的事却没推进？",
       };
       changes.push(
