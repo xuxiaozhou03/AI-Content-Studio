@@ -49,7 +49,6 @@ const stages: {
   { id: "delivery", label: "交付", detail: "确认并导出", icon: Download },
 ];
 
-
 function formatMediaSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -330,7 +329,8 @@ export function ProjectWorkspace({
             </ul>
           )}
           <p className="project-media-library-note">
-            当前完成本地素材登记与引用；时长、分辨率、关键帧、ASR 和语义索引将在后续 Media\n            Intelligence 阶段接入。
+            当前完成本地素材登记与引用；时长、分辨率、关键帧、ASR 和语义索引将在后续 Media
+            Intelligence 阶段接入。
           </p>
         </section>
       )}
