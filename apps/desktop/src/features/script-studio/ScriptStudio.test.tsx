@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, vi } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import {
   createNarrativePlan,
   createScriptSegments,
@@ -8,6 +8,14 @@ import {
   initialProjectDirection,
 } from "./model";
 import { ScriptStudio } from "./ScriptStudio";
+
+function requireFirst<T>(items: readonly T[], label: string): T {
+  const first = items[0];
+  if (!first) {
+    throw new Error(`Expected a ${label} field.`);
+  }
+  return first;
+}
 
 describe("continuous Script Studio", () => {
   it("renders all four creative stages in sequence without stage switching", () => {
@@ -61,13 +69,15 @@ describe("continuous Script Studio", () => {
     fireEvent.change(screen.getByLabelText("整体声音风格"), {
       target: { value: "整体保持克制，音乐只在转折处进入。" },
     });
-    fireEvent.change(screen.getAllByLabelText("Visual · 镜头画面")[0], {
+    fireEvent.change(requireFirst(screen.getAllByLabelText("Visual · 镜头画面"), "visual"), {
       target: { value: "人物近景，缓慢推进。" },
     });
-    fireEvent.change(screen.getAllByLabelText("Subtitle · 字幕 / 屏幕文字")[0], {
+    fireEvent.change(
+      requireFirst(screen.getAllByLabelText("Subtitle · 字幕 / 屏幕文字"), "subtitle"),
+      {
       target: { value: "注意力正在被切碎" },
     });
-    fireEvent.change(screen.getAllByLabelText("画面衔接")[0], {
+    fireEvent.change(requireFirst(screen.getAllByLabelText("画面衔接"), "transition"), {
       target: { value: "dissolve" },
     });
 
@@ -75,7 +85,9 @@ describe("continuous Script Studio", () => {
     expect(screen.getByDisplayValue("整体保持克制，音乐只在转折处进入。")).toBeInTheDocument();
     expect(screen.getByDisplayValue("人物近景，缓慢推进。")).toBeInTheDocument();
     expect(screen.getByDisplayValue("注意力正在被切碎")).toBeInTheDocument();
-    expect(screen.getAllByLabelText("画面衔接")[0]).toHaveValue("dissolve");
+    expect(requireFirst(screen.getAllByLabelText("画面衔接"), "transition")).toHaveValue(
+      "dissolve",
+    );
   });
 
   it("invalidates downstream artifacts when an upstream decision changes", () => {

@@ -1,3 +1,5 @@
+export type ScriptStage = "brief" | "thesis" | "narrative" | "script";
+
 export interface CreativeBrief {
   title: string;
   topic: string;

@@ -305,7 +305,7 @@ export function ScriptWorkbench({
                                   shot.id,
                                   nextShot.id,
                                   "visualType",
-                                  event.target.value,
+                                  event.target.value as VisualTransitionType,
                                 )
                               }
                             >
@@ -325,7 +325,7 @@ export function ScriptWorkbench({
                                   shot.id,
                                   nextShot.id,
                                   "audioType",
-                                  event.target.value,
+                                  event.target.value as AudioTransitionType,
                                 )
                               }
                             >
