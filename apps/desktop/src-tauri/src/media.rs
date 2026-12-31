@@ -788,7 +788,13 @@ pub fn media_scene_thumbnails(
         }
         let path = directory.join(file_name);
         let bytes = match fs::read(path) {
-            Ok(bytes) if bytes.len() <= MAX_THUMBNAIL_BYTES => bytes,
+            Ok(bytes)
+                if bytes.len() <= MAX_THUMBNAIL_BYTES
+                    && bytes.starts_with(&[0xff, 0xd8])
+                    && bytes.ends_with(&[0xff, 0xd9]) =>
+            {
+                bytes
+            }
             _ => continue,
         };
         thumbnails.push(MediaSceneThumbnailSummary {
