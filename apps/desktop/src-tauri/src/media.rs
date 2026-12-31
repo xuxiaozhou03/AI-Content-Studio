@@ -263,8 +263,7 @@ fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSumma
         .map_err(|error| format!("无法启动 ffprobe：{error}"))?;
 
     if !output.status.success() {
-        let error = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("ffprobe 解析失败：{}", error.trim()));
+        return Err("ffprobe 无法解析该文件，请确认文件未损坏且格式受支持。".into());
     }
     if output.stdout.len() > MAX_FFPROBE_OUTPUT_BYTES {
         return Err("ffprobe 返回的媒体信息超过 1 MB 安全限制。".into());
