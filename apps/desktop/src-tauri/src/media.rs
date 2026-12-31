@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::{
+    env,
     fs::{self, File},
     io::Write,
     path::PathBuf,
@@ -24,6 +25,25 @@ struct MediaAssetRecord {
     extension: String,
     size_bytes: u64,
     imported_at_ms: u64,
+    #[serde(default)]
+    probe: Option<MediaProbeSummary>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaProbeSummary {
+    duration_ms: Option<u64>,
+    width: Option<u32>,
+    height: Option<u32>,
+    frame_rate: Option<f64>,
+    video_codec: Option<String>,
+    audio_codec: Option<String>,
+    sample_rate: Option<u32>,
+    channels: Option<u32>,
+    has_video: bool,
+    has_audio: bool,
+    format_name: Option<String>,
+    probed_at_ms: u64,
 }
 
 #[derive(Serialize, Clone)]
@@ -37,6 +57,7 @@ pub struct MediaAssetSummary {
     size_bytes: u64,
     imported_at_ms: u64,
     availability: String,
+    probe: Option<MediaProbeSummary>,
 }
 
 #[derive(Serialize)]
@@ -149,7 +170,186 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         } else {
             "missing".into()
         },
+        probe: record.probe.clone(),
     }
+}
+
+
+const MAX_FFPROBE_OUTPUT_BYTES: usize = 1024 * 1024;
+
+fn find_ffprobe() -> Result<PathBuf, String> {
+    if let Some(configured) = env::var_os("AI_CONTENT_STUDIO_FFPROBE") {
+        let path = PathBuf::from(configured);
+        if path.is_file() {
+            return Ok(path);
+        }
+        return Err("AI_CONTENT_STUDIO_FFPROBE 指向的 ffprobe 文件不存在。".into());
+    }
+
+    if let Some(path) = env::var_os("PATH") {
+        for directory in env::split_paths(&path) {
+            let candidate = directory.join("ffprobe");
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    for candidate in ["/opt/homebrew/bin/ffprobe", "/usr/local/bin/ffprobe"] {
+        let path = PathBuf::from(candidate);
+        if path.is_file() {
+            return Ok(path);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let path = PathBuf::from("/usr/bin/ffprobe");
+        if path.is_file() {
+            return Ok(path);
+        }
+    }
+
+    Err(
+        "未找到 ffprobe。请安装 FFmpeg 并将 ffprobe 加入 PATH，或设置 AI_CONTENT_STUDIO_FFPROBE。"
+            .into(),
+    )
+}
+
+fn value_as_text(value: Option<&serde_json::Value>) -> Option<&str> {
+    value.and_then(serde_json::Value::as_str)
+}
+
+fn parse_seconds_ms(value: Option<&serde_json::Value>) -> Option<u64> {
+    let seconds = value_as_text(value)
+        .and_then(|value| value.parse::<f64>().ok())
+        .or_else(|| value.and_then(serde_json::Value::as_f64))?;
+    if !seconds.is_finite() || seconds < 0.0 {
+        return None;
+    }
+    Some((seconds * 1000.0).round().min(u64::MAX as f64) as u64)
+}
+
+fn parse_rational(value: Option<&serde_json::Value>) -> Option<f64> {
+    let value = value_as_text(value)?;
+    let (numerator, denominator) = value.split_once('/')?;
+    let numerator = numerator.parse::<f64>().ok()?;
+    let denominator = denominator.parse::<f64>().ok()?;
+    if !numerator.is_finite() || !denominator.is_finite() || denominator <= 0.0 {
+        return None;
+    }
+    Some(numerator / denominator)
+}
+
+fn parse_u32(value: Option<&serde_json::Value>) -> Option<u32> {
+    value
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+        .or_else(|| value_as_text(value).and_then(|value| value.parse::<u32>().ok()))
+}
+
+fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSummary, String> {
+    let output = Command::new(ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,sample_rate,channels,duration",
+            "-of",
+            "json",
+        ])
+        .arg(path)
+        .output()
+        .map_err(|error| format!("无法启动 ffprobe：{error}"))?;
+
+    if !output.status.success() {
+        let error = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("ffprobe 解析失败：{}", error.trim()));
+    }
+    if output.stdout.len() > MAX_FFPROBE_OUTPUT_BYTES {
+        return Err("ffprobe 返回的媒体信息超过 1 MB 安全限制。".into());
+    }
+
+    let result: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("ffprobe 返回了无效 JSON：{error}"))?;
+    let streams = result
+        .get("streams")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "ffprobe 没有返回媒体流信息。".to_string())?;
+    let video = streams
+        .iter()
+        .find(|stream| value_as_text(stream.get("codec_type")) == Some("video"));
+    let audio = streams
+        .iter()
+        .find(|stream| value_as_text(stream.get("codec_type")) == Some("audio"));
+    let stream_duration = streams
+        .iter()
+        .filter_map(|stream| parse_seconds_ms(stream.get("duration")))
+        .max();
+    let format = result.get("format");
+
+    Ok(MediaProbeSummary {
+        duration_ms: parse_seconds_ms(format.and_then(|value| value.get("duration")))
+            .or(stream_duration),
+        width: video.and_then(|stream| parse_u32(stream.get("width"))),
+        height: video.and_then(|stream| parse_u32(stream.get("height"))),
+        frame_rate: video
+            .and_then(|stream| parse_rational(stream.get("avg_frame_rate")))
+            .or_else(|| video.and_then(|stream| parse_rational(stream.get("r_frame_rate")))),
+        video_codec: video
+            .and_then(|stream| value_as_text(stream.get("codec_name")))
+            .map(str::to_string),
+        audio_codec: audio
+            .and_then(|stream| value_as_text(stream.get("codec_name")))
+            .map(str::to_string),
+        sample_rate: audio.and_then(|stream| parse_u32(stream.get("sample_rate"))),
+        channels: audio.and_then(|stream| parse_u32(stream.get("channels"))),
+        has_video: video.is_some(),
+        has_audio: audio.is_some(),
+        format_name: format
+            .and_then(|value| value_as_text(value.get("format_name")))
+            .map(str::to_string),
+        probed_at_ms: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(u64::MAX as u128) as u64,
+    })
+}
+
+#[tauri::command]
+pub fn media_probe(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256 || media_id.is_empty() || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot
+        .assets
+        .iter()
+        .position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let path = snapshot.assets[index].path.clone();
+    if !path.is_file() {
+        return Err("源文件已不存在，请重新连接原始素材文件。".into());
+    }
+
+    let metadata = fs::metadata(&path).map_err(|error| format!("无法读取源文件信息：{error}"))?;
+    let ffprobe = find_ffprobe()?;
+    let probe = probe_media_file(&ffprobe, &path)?;
+
+    snapshot.assets[index].size_bytes = metadata.len();
+    snapshot.assets[index].probe = Some(probe);
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
 #[cfg(target_os = "macos")]
@@ -284,6 +484,7 @@ pub fn media_import_files(
             extension,
             size_bytes: metadata.len(),
             imported_at_ms,
+            probe: None,
         });
         imported_count += 1;
     }
