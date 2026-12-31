@@ -27,7 +27,7 @@ describe("continuous Script Studio", () => {
     expect(screen.getAllByText("观点").length).toBeGreaterThan(0);
     expect(screen.getAllByText("叙事设计").length).toBeGreaterThan(0);
     expect(screen.getAllByText("镜头 / 脚本").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("等待上一步完成").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("等待 Agent 讨论后形成结果").length).toBeGreaterThan(0);
   });
 
   it("keeps the brief as a conversation-led review surface instead of a form", () => {
@@ -80,7 +80,7 @@ describe("continuous Script Studio", () => {
     );
   });
 
-  it("invalidates downstream artifacts when an upstream decision changes", () => {
+  it("sends selected argument context to the global AI composer", () => {
     const thesis = createThesisPlan(initialBrief);
     const beats = createNarrativePlan(initialBrief, thesis);
     const initialDocument = {
@@ -90,16 +90,25 @@ describe("continuous Script Studio", () => {
       direction: initialProjectDirection,
       segments: createScriptSegments(beats, initialBrief),
     };
-    const onDocumentChange = vi.fn();
-    render(<ScriptStudio initialDocument={initialDocument} onDocumentChange={onDocumentChange} />);
+    const onSelectionChange = vi.fn();
+    render(
+      <ScriptStudio
+        initialDocument={initialDocument}
+        onSelectionChange={onSelectionChange}
+      />,
+    );
 
-    fireEvent.change(screen.getByLabelText("核心命题"), {
-      target: { value: "新的核心命题。" },
-    });
+    fireEvent.click(screen.getAllByRole("button", { name: "与 Agent 讨论此论点" })[0]!);
 
-    expect(screen.getAllByText("等待上一步完成").length).toBeGreaterThan(0);
-    expect(onDocumentChange).toHaveBeenLastCalledWith(null);
+    expect(onSelectionChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: expect.stringContaining("论点 01"),
+        stage: "thesis",
+        text: expect.stringContaining("证据需求"),
+      }),
+    );
   });
+
   it("sends a stage-level brief request to the global AI context", () => {
     const onSelectionChange = vi.fn();
     render(<ScriptStudio onSelectionChange={onSelectionChange} />);
