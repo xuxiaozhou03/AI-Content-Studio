@@ -119,6 +119,9 @@ export function ScriptWorkbench({
             <div className="segment-shot-list">
               {segment.shots.map((shot) => {
                 const shotIndex = flatShots.findIndex((item) => item.id === shot.id);
+                const compositionIssues = shot.composition
+                  ? getShotCompositionIssues(shot.composition)
+                  : [];
                 const nextShot = flatShots[shotIndex + 1];
                 const transition = nextShot
                   ? transitions.find(
@@ -170,12 +173,31 @@ export function ScriptWorkbench({
                           <div className="shot-composition-heading">
                             <strong>结构化制作计划</strong>
                             <span>
-                              {getShotCompositionIssues(shot.composition).length > 0
-                                ? `待完成 ${getShotCompositionIssues(shot.composition).length} 项`
+                              {compositionIssues.length > 0
+                                ? `待完成 ${compositionIssues.length} 项`
                                 : "可进入合成"}
                             </span>
                           </div>
                           <div className="shot-composition-grid">
+                            <section>
+                              <strong>Script · 表达片段</strong>
+                              {shot.composition.script.length === 0 ? (
+                                <p>尚无脚本片段</p>
+                              ) : (
+                                shot.composition.script.map((line) => (
+                                  <div className="shot-composition-item" key={line.id}>
+                                    <span>{line.kind}</span>
+                                    <p>{line.text}</p>
+                                    {line.startMs !== undefined && line.endMs !== undefined && (
+                                      <small>
+                                        {Math.round(line.startMs / 1000)}s –{" "}
+                                        {Math.round(line.endMs / 1000)}s
+                                      </small>
+                                    )}
+                                  </div>
+                                ))
+                              )}
+                            </section>
                             <section>
                               <strong>Visual · 画面片段</strong>
                               {shot.composition.visual.map((clip) => (
@@ -243,7 +265,9 @@ export function ScriptWorkbench({
                             </section>
                           </div>
                           <small className="shot-composition-note">
-                            当前仅生成制作计划；未匹配素材、未生成音频，不代表已有可播放成品。
+                            {compositionIssues.length > 0
+                              ? "当前仍有素材或音频待处理；该计划尚不是可播放成片。"
+                              : "素材与声音已关联；仍需由本地合成引擎生成可播放成片。"}
                           </small>
                         </div>
                       )}
