@@ -3585,3 +3585,33 @@ body {
     flex-direction: column;
   }
 }
+
+
+/* Project-wide direction remains shared context; shot cards define local execution. */
+.script-project-direction {
+  margin: 12px 0 16px;
+  padding: 15px;
+  border: 1px solid #403a4b;
+  border-radius: 8px;
+  background: #211f28;
+}
+
+.script-project-direction-heading h3 {
+  margin: 6px 0;
+  color: #e5dfed;
+  font-size: 12px;
+}
+
+.script-project-direction-heading p {
+  margin: 0 0 12px;
+  color: #898391;
+  font-size: 9px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1100px) {
+  .project-stage-navbar {
+    grid-template-columns: repeat(3, minmax(145px, 1fr));
+    overflow-x: auto;
+  }
+}
