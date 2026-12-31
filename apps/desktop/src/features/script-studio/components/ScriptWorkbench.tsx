@@ -145,6 +145,7 @@ export function ScriptWorkbench({
                                 `Audio：${shot.audio || "留空 · 静音"}`,
                                 `Subtitle：${shot.subtitle || "留空 · 无独立字幕"}`,
                               ].join("\\n"),
+                              shot.id,
                             )
                           }
                         >
