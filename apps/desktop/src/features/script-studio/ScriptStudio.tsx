@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { ArrowLeft, FileText, ShieldCheck, Sparkles } from "lucide-react";
-import type { CreativeBrief, NarrativeBeat, ScriptDocument, ScriptSegment, ScriptStage, ThesisPlan } from "./model";
+import type {
+  CreativeBrief,
+  NarrativeBeat,
+  ScriptDocument,
+  ScriptSegment,
+  ScriptStage,
+  ThesisPlan,
+} from "./model";
 import { createNarrativePlan, createScriptSegments, createThesisPlan, initialBrief } from "./model";
 import { BriefEditor } from "./components/BriefEditor";
 import { NarrativeWorkbench } from "./components/NarrativeWorkbench";

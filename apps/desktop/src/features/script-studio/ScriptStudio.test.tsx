@@ -51,4 +51,12 @@ describe("Script Studio prototype", () => {
     });
     expect(onDocumentChange).toHaveBeenLastCalledWith(null);
   });
+
+  it("keeps later stages unavailable until their inputs exist", () => {
+    render(<ScriptStudio onBack={() => undefined} />);
+
+    expect(screen.getByRole("button", { name: /观点形成/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
+  });
 });
