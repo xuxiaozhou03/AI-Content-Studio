@@ -277,6 +277,7 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
       if (
         distinctPracticeAssets.size < 2 ||
         supportingEvidence.length !== hypothesis.evidenceIds.length ||
+        supportingAssets.length !== supportingEvidence.length ||
         supportingEvidence.some((item) => item.reviewStatus !== "accepted") ||
         supportingAssets.some((asset) => asset.kind !== "practice")
       ) {

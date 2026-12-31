@@ -62,7 +62,7 @@ export function CreatorStudio({
 
   useEffect(() => {
     void repository.getSnapshot().then(setSnapshot);
-  }, []);
+  }, [repository]);
 
   const selectedEvidence = snapshot?.evidence.find((item) => item.id === selectedEvidenceId);
   const selectedAsset = snapshot?.assets.find((asset) => asset.id === selectedEvidence?.sourceAssetId);
@@ -85,10 +85,6 @@ export function CreatorStudio({
       setSelectedEvidenceId(nextEvidence.id);
       setReviewReason(nextEvidence.reviewNote ?? "");
     }
-  }
-
-  async function refresh() {
-    setSnapshot(await repository.getSnapshot());
   }
 
   async function submitImport(event: FormEvent<HTMLFormElement>) {

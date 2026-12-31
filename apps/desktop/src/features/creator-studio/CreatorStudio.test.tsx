@@ -25,7 +25,7 @@ describe("Creator Studio prototype", () => {
     });
     expect(accept).toBeEnabled();
     fireEvent.click(accept);
-    await waitFor(() => expect(screen.getByText("已采纳")).toBeInTheDocument());
+    expect(await screen.findByText("已采纳")).toBeInTheDocument();
   });
 
   it("imports source metadata without claiming media analysis", async () => {

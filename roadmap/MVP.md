@@ -61,6 +61,13 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 - **验证**：用真实作品完成导入、查看证据、修正错误判断、确认规则和查看版本变化的完整任务测试。
 - **验收标准**：参考风格与个人风格明确分开；每项风格判断可追溯来源；用户能修正/拒绝判断；单次项目要求不会自动升级为长期偏好。
 - **失败处理**：若用户无法理解或控制风格判断，优先调整信息架构和交互，不先增加模型复杂度。
+- **当前实现状态**：进行中（第一版可交互原型已接入桌面导航；尚未验收）。
+- **当前交付证据**：
+  - `apps/desktop/src/features/creator-studio/CreatorStudio.tsx`：六维画像、作品来源、证据审核、假设与版本界面。
+  - `apps/desktop/src/features/creator-studio/mockCreatorStudioRepository.ts`：Repository Adapter 与示例数据；参考学习和个人实践分离。
+  - `apps/desktop/src/features/creator-studio/CreatorStudio.test.tsx`、`mockCreatorStudioRepository.test.ts`：导入、审核、拒绝、跨作品升级等测试。
+- **已知限制**：导入目前只记录文件元数据，不复制/上传文件，也不执行媒体解析或真实 AI 分析；示例证据不是用户真实作品分析结果。Repository 当前为内存 Mock，重启后不持久化。
+- **阶段验证**：尚未执行本地 Vitest、Prettier、ESLint、TypeScript 构建；待本阶段代码集中完成后统一执行 CI。真实样例与创作者可用性测试仍待准备。
 
 #### P0-02 Script & Storyboard 原型
 
