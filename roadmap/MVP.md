@@ -1,21 +1,21 @@
 # MVP 开发路线图
 
-> Version: V0.2  
+> Version: V0.3  
 > Status: Proposed sequence; target platform, first creator segment, and release scope still require product acceptance.  
 > Guiding principle: validate one complete, observable, recoverable creator workflow before expanding Agent autonomy.
 
 ## 1. MVP Goal
 
-Validate whether a creator can start from a topic idea, use AI to research and draft a script, find relevant local assets, generate an editable video draft, and review it before export.
+Validate whether a creator can start from a topic idea, use AI to research and draft a script, acquire media from approved external sources into a local library, index and evaluate shots, produce an advanced automated edit through an OpenCut-first workflow, and review it before export.
 
-The MVP is not intended to replace a professional nonlinear editor or autonomously publish content. It should prove that project context, structured artifacts, asset references, and creator decisions can flow through one desktop workflow.
+The MVP prioritizes a complete video-production loop. Advanced automatic editing is the product target and will be delivered progressively; the first release must establish a reliable end-to-end editing workflow and OpenCut integration path, without claiming to replace every capability of a mature professional editor. It should prove that project context, structured artifacts, downloaded asset references, and creator decisions can flow through one desktop workflow.
 
 ## 2. Scope Guardrails
 
 Do not make the first release depend on:
 - Fully autonomous multi-Agent conversations.
 - A professional-grade nonlinear editor.
-- Deep integration with an unverified OpenCut automation API.
+- Production dependence on unverified or undocumented OpenCut automation APIs; OpenCut remains the preferred engine direction, but integration depth must follow capability verification.
 - Direct reuse of Captae internals before license and integration review.
 - Every TTS model, every video platform, or every media format.
 - Automatic copyright clearance or legal certification.
@@ -29,13 +29,13 @@ Prefer one target creator segment, one primary operating system if necessary, a 
 - Select the first creator segment and representative video format.
 - Confirm the minimum useful workflow and expected output.
 - Test the three-column desktop workspace with clickable prototypes.
-- Define what counts as a useful first-draft video and what can be delegated to an external editor.
+- Define progressive advanced-editing quality levels, OpenCut integration acceptance tests, and what can be delegated to supported OpenCut workflows.
 
 ### Technical validation
 - Validate desktop shell, local file permissions, and packaging.
 - Prove background task persistence, cancellation, restart recovery, and error reporting.
 - Test one model call through Model Gateway.
-- Test one media indexing path and one FFmpeg preview render.
+- Test one approved external media acquisition/download path, local media indexing, and an OpenCut project/automation spike; use FFmpeg for supporting media operations as needed.
 - Define initial Project, Asset, Task, AgentRun, and Artifact persistence.
 - Review third-party code and model licenses before adoption.
 
@@ -85,7 +85,7 @@ Prefer one target creator segment, one primary operating system if necessary, a 
 
 **Exit criteria:** a creator can find and approve useful, correctly timed local footage for a meaningful portion of script ShotRequests.
 
-## 7. Phase 4: Audio and Timeline Draft
+## 7. Phase 4: Audio and OpenCut-First Advanced Automatic Editing
 
 ### Audio
 - Creator recording import and/or one selected TTS provider.
@@ -102,7 +102,7 @@ Prefer one target creator segment, one primary operating system if necessary, a 
 - Section-level preview and render task tracking.
 - Exportable media and retained project/timeline data.
 
-**Exit criteria:** approved script, shots, and audio can produce a playable, editable first-draft video. Unsupported features and missing assets are visible rather than silently omitted.
+**Exit criteria:** approved script, downloaded/approved shots, and audio can produce a complete, playable, editable video version through the verified OpenCut-first path or an explicitly documented fallback. Unsupported features and missing assets are visible rather than silently omitted.
 
 ## 8. Phase 5: Quality Review and Delivery
 
@@ -167,6 +167,6 @@ Before external release:
 - Whether MVP requires a playable render or may initially hand off to an external editor.
 - Initial TTS strategy: creator recording, generic TTS, or authorized creator voice.
 - Which Captae capabilities, if any, can be reused.
-- Which external editor interchange path is realistic.
+- Which OpenCut release and automation/project integration surface is production-viable.
 
 Keep these decisions explicit. Do not treat candidate technologies or research prototypes as selected dependencies until validated.
