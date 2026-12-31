@@ -153,7 +153,22 @@ export function ProjectWorkspace({
       )}
 
       <div className="project-production-flow">
-        <ScriptStudio initialDocument={scriptDocument} onDocumentChange={onScriptDocumentChange} />
+        <ScriptStudio
+          initialDocument={scriptDocument}
+          onDocumentChange={onScriptDocumentChange}
+          onSelectionChange={(selection) =>
+            onSelectionChange(
+              selection
+                ? {
+                    ...selection,
+                    projectId: project.id,
+                    projectTitle: project.title,
+                    creatorId: project.creatorId,
+                  }
+                : null,
+            )
+          }
+        />
 
         <section
           className="project-production-stage"
