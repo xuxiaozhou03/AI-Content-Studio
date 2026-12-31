@@ -21,7 +21,9 @@ export function NarrativeWorkbench({
         <div>
           <span className="script-eyebrow">STAGE 03 / NARRATIVE PLAN</span>
           <h2>把论证组织成有推进感的故事</h2>
-          <p>浏览叙事顺序、情绪变化与镜头意图。选中某段后，可在底部对话中调整节奏和叙事推进。</p>
+          <p>
+            浏览叙事顺序、情绪变化与镜头意图。选中某段后，可在底部对话中调整节奏和叙事推进。
+          </p>
         </div>
         <span className="script-step-index">03</span>
       </div>
