@@ -483,7 +483,10 @@ export function ProjectWorkspace({
                               type="button"
                               disabled={
                                 !mediaSceneThumbnailAvailable ||
-                                asset.availability !== "available" ||
+                                (asset.availability !== "available" &&
+                                  !asset.sceneAnalysis.sceneChanges.some(
+                                    (scene) => scene.thumbnailFile,
+                                  )) ||
                                 thumbnailLoadingIds.includes(asset.id) ||
                                 thumbnailGeneratingIds.includes(asset.id)
                               }
