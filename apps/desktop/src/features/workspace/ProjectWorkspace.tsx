@@ -13,8 +13,11 @@ import type { ScriptDocument } from "../script-studio/model";
 import {
   importProjectMedia,
   isMediaImportAvailable,
+  isMediaProbeAvailable,
   listProjectMedia,
+  probeProjectMedia,
   type MediaAssetSummary,
+  type MediaProbeSummary,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 
@@ -49,6 +52,27 @@ const stages: {
   { id: "delivery", label: "交付", detail: "确认并导出", icon: Download },
 ];
 
+function formatMediaDuration(durationMs: number | null | undefined): string {
+  if (durationMs === null || durationMs === undefined) return "时长未知";
+  const totalSeconds = Math.floor(durationMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+}
+
+function describeMediaProbe(probe: MediaProbeSummary): string {
+  const details = [formatMediaDuration(probe.durationMs)];
+  if (probe.width && probe.height) details.push(`${probe.width} × ${probe.height}`);
+  if (probe.frameRate) details.push(`${probe.frameRate.toFixed(2)} fps`);
+  if (probe.videoCodec) details.push(probe.videoCodec.toUpperCase());
+  if (probe.audioCodec) details.push(probe.audioCodec.toUpperCase());
+  if (probe.sampleRate && probe.channels) {
+    details.push(`${probe.sampleRate / 1000} kHz · ${probe.channels} 声道`);
+  }
+  return details.join(" · ");
+}
+
 function formatMediaSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -76,10 +100,12 @@ export function ProjectWorkspace({
   const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
   const [mediaAssets, setMediaAssets] = useState<MediaAssetSummary[]>([]);
+  const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const mediaImportAvailable = isMediaImportAvailable();
+  const mediaProbeAvailable = isMediaProbeAvailable();
 
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
@@ -115,6 +141,26 @@ export function ProjectWorkspace({
       active = false;
     };
   }, [assetLibraryOpen, project.id]);
+
+  async function probeMedia(mediaId: string) {
+    setMediaError(null);
+    setMediaMessage(null);
+    setMediaProbingIds((current) =>
+      current.includes(mediaId) ? current : [...current, mediaId],
+    );
+
+    try {
+      const updatedAsset = await probeProjectMedia(project.id, mediaId);
+      setMediaAssets((current) =>
+        current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
+      );
+      setMediaMessage(`已解析 ${updatedAsset.name} 的媒体信息。`);
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "解析媒体信息失败。");
+    } finally {
+      setMediaProbingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
 
   async function importMedia() {
     setMediaLoading(true);
@@ -315,6 +361,11 @@ export function ProjectWorkspace({
                       {mediaKindLabels[asset.kind]} · {asset.extension.toUpperCase()} ·{" "}
                       {formatMediaSize(asset.sizeBytes)}
                     </span>
+                    <small>
+                      {asset.probe
+                        ? describeMediaProbe(asset.probe)
+                        : "媒体信息尚未解析"}
+                    </small>
                   </div>
                   <div className="project-media-asset-meta">
                     <span className={asset.availability === "available" ? "available" : "missing"}>
@@ -323,14 +374,29 @@ export function ProjectWorkspace({
                     <time dateTime={new Date(asset.importedAtMs).toISOString()}>
                       {new Date(asset.importedAtMs).toLocaleDateString()}
                     </time>
+                    <button
+                      className="project-media-probe-button"
+                      type="button"
+                      disabled={
+                        !mediaProbeAvailable ||
+                        asset.availability !== "available" ||
+                        mediaProbingIds.includes(asset.id)
+                      }
+                      onClick={() => probeMedia(asset.id)}
+                    >
+                      {mediaProbingIds.includes(asset.id)
+                        ? "解析中…"
+                        : asset.probe
+                          ? "重新解析"
+                          : "解析信息"}
+                    </button>
                   </div>
                 </li>
               ))}
             </ul>
           )}
           <p className="project-media-library-note">
-            当前完成本地素材登记与引用；时长、分辨率、关键帧、ASR 和语义索引将在后续 Media
-            Intelligence 阶段接入。
+            当前已支持本地素材登记与基础媒体信息解析；关键帧、镜头切分、ASR 和语义索引将在后续阶段接入。
           </p>
         </section>
       )}
