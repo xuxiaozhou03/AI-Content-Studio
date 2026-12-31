@@ -281,3 +281,53 @@ Local Model Runtime 是 Local Runtime 内的统一模型执行模块，不是另
 ### 完成定义
 
 任务只有在交付物可复现、验证已执行且通过、验收标准全部满足、失败/边界处理符合要求、相关接口文档同步、剩余风险已披露后才能标记成功。更详细的阶段任务和验收门槛见 [MVP 路线图](../roadmap/MVP.md)。
+
+
+## 15. 桌面客户端工程基线：Tauri 2 + React + TypeScript
+
+### 分层职责
+
+| 层 | 技术/形态 | 职责 | 不负责 |
+|---|---|---|---|
+| Desktop Shell | Tauri 2 / Rust | 窗口、生命周期、托盘、系统文件对话框、受控 IPC 和桌面权限 | Agent、业务规则、媒体编排 |
+| Frontend | React + TypeScript + Vite | 页面、组件、交互、审核、状态呈现 | 模型推理、媒体处理、长期任务执行 |
+| Local Runtime | 本地独立进程，初期可用 Python | 项目/领域服务、工作流、Agent Runtime、任务队列、数据库、Provider/模型适配 | 桌面 UI |
+| Media Engine | FFmpeg 及受控 Worker | 转码、裁剪、滤镜、混音、渲染 | 自主创作决策 |
+| Contracts | 版本化 API/事件 Schema | 前后端请求响应、任务事件、错误和领域 DTO | 业务状态的第二份事实来源 |
+
+### 通信和安全
+
+优先采用 Tauri 管理桌面应用生命周期，Local Runtime 作为受控子进程启动和停止。前端通过受控 Tauri command/event 或本机 API 访问 Runtime；若使用本机 HTTP，只监听 loopback，使用随机会话令牌/等效认证、严格 Origin/权限校验和请求大小限制。不得暴露到局域网或公网。文件路径、命令和权限由 Runtime 侧再次校验，不能只依赖前端限制。
+
+Tauri capability/permission 采用最小权限；只启用实际需要的插件。Rust 层保持薄，不把业务领域逻辑复制一份到 Rust。Runtime 崩溃、启动失败和版本不兼容时，前端应显示可操作错误，并支持安全重启/诊断。
+
+### 工程组织
+
+建议 pnpm workspace 管理桌面前端和共享 TS 契约；Python Runtime 使用独立 pyproject 与锁定依赖。初始代码可按以下边界组织，按实际增长拆分，避免创建大量空包：
+
+```text
+apps/desktop/
+  src/app/                 # router、providers、layouts
+  src/features/            # creator-studio、script-studio、visual-audio-studio
+  src/components/          # shared UI
+  src/services/            # Runtime client、event subscriptions
+  src-tauri/               # Rust shell、capabilities
+apps/runtime/
+  app/                     # lifecycle、API/IPC
+  domains/                 # creator_identity、projects、media、composition
+  workflows/               # task orchestration
+  adapters/                # providers、models、ffmpeg
+packages/contracts/        # versioned API/event/domain schemas
+```
+
+前端按 Feature 分层，页面不直接读写 Mock 或数据库。数据访问通过 Repository/API Adapter；Mock 和真实 Runtime 实现同一接口、遵循同一 Schema。Mock 只用于明确标记的原型数据和模拟能力，不得让用户误以为真实 AI 已运行。
+
+### 工程质量门槛
+
+前端启用 TypeScript strict、lint、format、typecheck、单元/组件测试和生产构建；核心用户路径增加端到端测试。Runtime 具备类型/Schema 校验、单元和契约测试。CI 至少执行格式检查、静态检查、测试和构建。UI 必须实现加载、空、错误和成功状态；交互控件不可只是装饰。
+
+具体技术版本和依赖在工程初始化时选择当前稳定兼容版本并锁定，不在架构文档中长期固定补丁版本。状态管理、数据请求库和 UI 组件库按实际需要引入；不以技术栈堆叠代替产品验证。
+
+### 原型与正式产品的关系
+
+原型和正式产品共用工程、领域类型、组件、数据契约和测试体系。原型阶段允许使用 Mock Repository、固定样例和人工触发的模拟分析；接入真实 Local Runtime 时替换实现并逐步启用真实能力。产品验证可能调整业务模型和组件，但不应发生整套原型迁移或重写。
