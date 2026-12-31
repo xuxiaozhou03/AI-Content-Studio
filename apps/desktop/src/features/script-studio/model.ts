@@ -62,6 +62,8 @@ export const initialProjectDirection: ProjectDirection = {
 
 export interface ScriptDocument {
   brief: CreativeBrief;
+  thesis: ThesisPlan;
+  beats: NarrativeBeat[];
   direction: ProjectDirection;
   segments: ScriptSegment[];
 }
