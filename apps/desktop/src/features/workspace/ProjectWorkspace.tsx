@@ -215,6 +215,25 @@ export function ProjectWorkspace({
     try {
       const thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
       setSceneThumbnailsByAsset((current) => ({ ...current, [mediaId]: thumbnails }));
+      if (thumbnails.length === 0) {
+        setMediaAssets((current) =>
+          current.map((asset) =>
+            asset.id !== mediaId || !asset.sceneAnalysis
+              ? asset
+              : {
+                  ...asset,
+                  sceneAnalysis: {
+                    ...asset.sceneAnalysis,
+                    sceneChanges: asset.sceneAnalysis.sceneChanges.map((scene) => ({
+                      ...scene,
+                      thumbnailFile: null,
+                    })),
+                  },
+                },
+          ),
+        );
+        setMediaMessage("关键帧文件不存在，请重新生成。");
+      }
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "读取关键帧预览失败。");
     } finally {
