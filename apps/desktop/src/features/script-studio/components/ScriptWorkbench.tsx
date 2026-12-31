@@ -58,7 +58,7 @@ export function ScriptWorkbench({
         `叙事结构：${direction.narrativeStructure}`,
         `声音风格：${direction.soundStyle}`,
         `制作规范：${direction.productionRules}`,
-      ].join("\\n"),
+      ].join("\n"),
     );
   }
 
@@ -145,7 +145,7 @@ export function ScriptWorkbench({
                                 `Visual：${shot.visual}`,
                                 `Audio：${shot.audio || "留空 · 静音"}`,
                                 `Subtitle：${shot.subtitle || "留空 · 无独立字幕"}`,
-                              ].join("\\n"),
+                              ].join("\n"),
                               shot.id,
                             )
                           }
