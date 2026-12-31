@@ -69,7 +69,7 @@ function reconcileTransitions(
 }
 
 export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionChange }: ScriptStudioProps) {
-  const [brief, setBrief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
+  const [brief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
   const [direction, setDirection] = useState<ProjectDirection>(
     () => initialDocument?.direction ?? initialProjectDirection,
   );
