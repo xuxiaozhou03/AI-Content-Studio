@@ -21,34 +21,23 @@ describe("continuous Script Studio", () => {
   it("renders all four creative stages in sequence without stage switching", () => {
     render(<ScriptStudio />);
 
-    expect(screen.getByLabelText("主题 / 要讨论的问题")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "先聊清楚想做什么" })).toBeInTheDocument();
+    expect(screen.getByText("从底部 AI 对话框开始")).toBeInTheDocument();
+    expect(screen.queryByLabelText("主题 / 要讨论的问题")).not.toBeInTheDocument();
     expect(screen.getAllByText("观点").length).toBeGreaterThan(0);
     expect(screen.getAllByText("叙事设计").length).toBeGreaterThan(0);
     expect(screen.getAllByText("镜头 / 脚本").length).toBeGreaterThan(0);
     expect(screen.getAllByText("等待上一步完成").length).toBeGreaterThan(0);
   });
 
-  it("generates the next stage inline and keeps previous stages visible", () => {
+  it("keeps the brief as a conversation-led review surface instead of a form", () => {
     render(<ScriptStudio />);
-    fireEvent.change(screen.getByLabelText("主题 / 要讨论的问题"), {
-      target: { value: "为什么越忙越难专注" },
-    });
-    fireEvent.change(screen.getByLabelText("你的核心观点 / 立场"), {
-      target: { value: "问题不只是任务太多，而是注意力被持续切碎。" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /生成观点结构/ }));
 
-    expect(
-      screen.getByRole("heading", { name: "先把观点讲清楚，再决定怎么讲" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("主题 / 要讨论的问题")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
-    expect(screen.getByRole("heading", { name: "把论证组织成有推进感的故事" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
-    expect(screen.getByRole("heading", { name: "以镜头为单位完成视频表达" })).toBeInTheDocument();
-    expect(screen.getAllByLabelText("Script · 脚本 / 旁白 / 台词")).toHaveLength(4);
+    expect(screen.getByText("不需要填写简报。直接在底部对话框描述想法")).toBeInTheDocument();
+    expect(screen.queryByLabelText("目标受众")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("发布平台")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /生成观点结构/ })).not.toBeInTheDocument();
+    expect(screen.getByText("等待与 Agent 讨论后整理")).toBeInTheDocument();
   });
 
   it("preserves project-wide visual and sound direction and per-shot edits", () => {
