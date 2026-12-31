@@ -32,7 +32,7 @@ describe("GlobalAiComposer mock review flow", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
 
-    expect(screen.getByText("Mock Agent · 观点修改建议")).toBeInTheDocument();
+    expect(screen.getByText("Mock Agent · 观点结构修改建议")).toBeInTheDocument();
     expect(screen.getByText("待审核")).toBeInTheDocument();
     expect(screen.getByText("修改前")).toBeInTheDocument();
     expect(screen.getByText("建议修改")).toBeInTheDocument();
