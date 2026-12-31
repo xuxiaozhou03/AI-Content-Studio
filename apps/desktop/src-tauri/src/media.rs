@@ -174,7 +174,6 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
     }
 }
 
-
 const MAX_FFPROBE_OUTPUT_BYTES: usize = 1024 * 1024;
 
 fn find_ffprobe() -> Result<PathBuf, String> {
@@ -283,6 +282,9 @@ fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSumma
     let audio = streams
         .iter()
         .find(|stream| value_as_text(stream.get("codec_type")) == Some("audio"));
+    if video.is_none() && audio.is_none() {
+        return Err("文件中没有可识别的视频或音频流。".into());
+    }
     let stream_duration = streams
         .iter()
         .filter_map(|stream| parse_seconds_ms(stream.get("duration")))
