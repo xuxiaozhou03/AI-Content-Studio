@@ -68,18 +68,21 @@ Distinguish exact duplicates from visually similar exports or alternate encodes.
 
 ## 4. Ingestion Pipeline
 
-1. User selects files, folders, or an authorized import source.
-2. Validate access and file type.
-3. Create an asset record and enqueue an indexing job.
-4. Probe technical metadata with a media probe tool.
-5. Generate optional proxy, thumbnail, waveform, and preview files.
-6. Extract embedded subtitles or run ASR when needed.
-7. Detect shot boundaries and sample representative frames.
-8. Generate visual descriptions, tags, and embeddings using configured models.
-9. Store indexes and derived-file references.
-10. Mark indexing complete or partial and expose failures for retry.
+1. User searches or selects an approved external source / provider, or imports an already downloaded file.
+2. Validate source availability, provider/platform rules, user authorization, download URL safety, and file type.
+3. Download through a source-specific adapter into a managed local inbox or selected library location; record source URL, provider, retrieval time, and acquisition metadata.
+4. Create an asset record and enqueue an indexing job.
+5. Probe technical metadata with a media probe tool.
+6. Generate optional proxy, thumbnail, waveform, and preview files.
+7. Extract embedded subtitles or run ASR when needed.
+8. Detect shot boundaries and sample representative frames.
+9. Generate visual descriptions, tags, and embeddings using configured models.
+10. Store indexes and derived-file references.
+11. Mark indexing complete or partial and expose failures for retry.
 
 Ingestion must be asynchronous, cancellable, resumable, and resource-aware. UI should remain responsive while large libraries are indexed.
+
+The default product path is **external acquisition → local download/library → local indexing and analysis → cross-project reuse**. Manual import remains a supported fallback. Acquisition adapters must not bypass provider terms, access controls, or user approval. A public URL or viewable page is not automatically permission to download or republish its media.
 
 ### 4.1 Indexing states
 
