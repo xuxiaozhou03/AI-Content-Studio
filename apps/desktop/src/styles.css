@@ -4486,3 +4486,111 @@ body {
     border-left: 0;
   }
 }
+
+
+/* Local project persistence and version history */
+.workspace-persistence-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid #76533d;
+  border-radius: 9px;
+  color: #e8c4a7;
+  background: #2a211d;
+  font-size: 11px;
+}
+.workspace-persistence-warning span {
+  color: #d4b9a7;
+}
+.workspace-persistence-warning small {
+  color: #aa9384;
+}
+.project-version-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 16px;
+  color: #8f8a96;
+  font-size: 10px;
+}
+.project-version-toggle {
+  padding: 7px 11px;
+  border: 1px solid #3b3742;
+  border-radius: 7px;
+  color: #d6c9ec;
+  background: #211e27;
+  font: inherit;
+  cursor: pointer;
+}
+.project-version-history {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 22px;
+  padding: 20px;
+  border: 1px solid #393441;
+  border-radius: 11px;
+  background: #19171e;
+}
+.project-version-history-heading h2 {
+  margin: 5px 0;
+  color: #f0ebf5;
+  font-size: 16px;
+  font-weight: 600;
+}
+.project-version-history-heading p {
+  max-width: 760px;
+  margin: 0;
+  color: #9992a2;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.project-version-empty {
+  padding: 18px;
+  border: 1px dashed #413b49;
+  border-radius: 8px;
+  color: #96909e;
+  font-size: 11px;
+}
+.project-version-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-version-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 13px 0;
+  border-top: 1px solid #302c37;
+}
+.project-version-item-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.project-version-item-copy strong {
+  color: #e3dce9;
+  font-size: 11px;
+  font-weight: 550;
+}
+.project-version-item-copy time,
+.project-version-item-copy span {
+  color: #898391;
+  font-size: 9px;
+}
+.project-version-item .studio-secondary-button {
+  flex: none;
+}
+@media (max-width: 680px) {
+  .project-version-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
