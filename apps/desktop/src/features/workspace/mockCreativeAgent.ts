@@ -225,7 +225,7 @@ export function createMockCreativeSuggestion(
   }
 
   return {
-    id: `mock-${Date.now()}`,
+    id: globalThis.crypto?.randomUUID?.() ?? `mock-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     stage,
     title: `Mock Agent · ${describeStage(stage)}修改建议`,
     summary: `根据“${prompt}”生成一份本地模拟方案。内容仅用于验证审核与应用流程，不包含真实研究或素材分析。`,
