@@ -493,8 +493,6 @@ fn workspace_save(app: tauri::AppHandle, data: serde_json::Value) -> Result<(), 
     write_result
 }
 
-
-
 pub fn run() {
     tauri::Builder::default()
         .manage(RuntimeProcess::default())
