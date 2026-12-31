@@ -13,7 +13,7 @@ permissions:
 jobs:
   frontend:
     name: Frontend quality gates
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -38,9 +38,31 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  runtime:
+    name: Python runtime tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: cd apps/runtime && python -m unittest discover -s tests -v
+
+  native:
+    name: macOS Apple Silicon desktop compile
+    needs: frontend
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.12.1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --no-frozen-lockfile
       - name: Compile Tauri desktop host
         run: pnpm --filter @studio/desktop tauri build --no-bundle
-      - name: Record runner environment
+      - name: Record target environment
         run: |
           sw_vers
           uname -m
@@ -49,11 +71,3 @@ jobs:
           node --version
           pnpm --version
           python3 --version
-  runtime:
-    name: Python runtime tests
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: cd apps/runtime && python -m unittest discover -s tests -v
