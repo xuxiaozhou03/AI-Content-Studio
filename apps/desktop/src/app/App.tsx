@@ -150,9 +150,6 @@ export function App() {
 
     setWorkspace((current) => {
       const projectId = activeProject.id;
-      const previous = current.scriptDocuments[projectId] ?? null;
-      if (JSON.stringify(previous) === JSON.stringify(document)) return current;
-
       const version: ProjectVersion = {
         id: createVersionId(),
         projectId,
