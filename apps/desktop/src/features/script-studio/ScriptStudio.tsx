@@ -21,7 +21,13 @@ import type {
 interface ScriptStudioProps {
   initialDocument?: ScriptDocument | null;
   onDocumentChange?: (document: ScriptDocument | null) => void;
-  onSelectionChange?: (selection: { label: string; text: string; stage: "brief" | "thesis" | "narrative" | "script" } | null) => void;
+  onSelectionChange?: (
+    selection: {
+      label: string;
+      text: string;
+      stage: "brief" | "thesis" | "narrative" | "script";
+    } | null,
+  ) => void;
 }
 
 function PendingStage({
@@ -68,7 +74,11 @@ function reconcileTransitions(
   });
 }
 
-export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionChange }: ScriptStudioProps) {
+export function ScriptStudio({
+  initialDocument,
+  onDocumentChange,
+  onSelectionChange,
+}: ScriptStudioProps) {
   const [brief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
   const [direction, setDirection] = useState<ProjectDirection>(
     () => initialDocument?.direction ?? initialProjectDirection,
@@ -167,7 +177,13 @@ export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionCha
 
       <section className="project-production-stage" id="project-stage-thesis">
         {thesis ? (
-          <ThesisWorkbench plan={thesis} onChange={updateThesis} onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "thesis" })} />
+          <ThesisWorkbench
+            plan={thesis}
+            onChange={updateThesis}
+            onSelect={(label, text) =>
+              onSelectionChange?.({ label, text, stage: "thesis" })
+            }
+          />
         ) : (
           <PendingStage
             number="02"
@@ -190,7 +206,9 @@ export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionCha
             beats={beats}
             onChange={updateBeats}
             onBack={() => scrollToStage("project-stage-thesis")}
-            onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "narrative" })}
+            onSelect={(label, text) =>
+              onSelectionChange?.({ label, text, stage: "narrative" })
+            }
           />
         ) : (
           <PendingStage
@@ -218,7 +236,9 @@ export function ScriptStudio({ initialDocument, onDocumentChange, onSelectionCha
             onChange={updateSegments}
             onTransitionsChange={updateTransitions}
             onBack={() => scrollToStage("project-stage-narrative")}
-            onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "script" })}
+            onSelect={(label, text) =>
+              onSelectionChange?.({ label, text, stage: "script" })
+            }
           />
         ) : (
           <PendingStage
