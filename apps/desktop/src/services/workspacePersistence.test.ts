@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { initialProjects } from "../features/workspace/model";
-import {
-  createInitialWorkspace,
-  loadWorkspace,
-  saveWorkspace,
-} from "./workspacePersistence";
+import { createInitialWorkspace, loadWorkspace, saveWorkspace } from "./workspacePersistence";
 
 const { invoke, isTauri } = vi.hoisted(() => ({
   invoke: vi.fn(),
