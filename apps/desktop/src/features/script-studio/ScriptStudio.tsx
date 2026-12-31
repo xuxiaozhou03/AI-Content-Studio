@@ -13,6 +13,7 @@ interface ScriptStudioProps {
       label: string;
       text: string;
       stage: "brief" | "thesis" | "narrative" | "script";
+      targetId?: string;
     } | null,
   ) => void;
 }
@@ -138,7 +139,9 @@ export function ScriptStudio({ initialDocument, onSelectionChange }: ScriptStudi
             direction={direction}
             transitions={transitions}
             onBack={() => scrollToStage("project-stage-narrative")}
-            onSelect={(label, text) => onSelectionChange?.({ label, text, stage: "script" })}
+            onSelect={(label, text, targetId) =>
+              onSelectionChange?.({ label, text, stage: "script", ...(targetId ? { targetId } : {}) })
+            }
           />
         ) : (
           <PendingStage
