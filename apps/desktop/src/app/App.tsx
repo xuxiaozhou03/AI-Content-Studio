@@ -34,7 +34,7 @@ function StatusPill({ state }: { state: RuntimeStatus["state"] }) {
   };
 
   return (
-    <span className={\`status-pill \${state}\`}>
+    <span className={"status-pill " + state}>
       <span />
       {labels[state]}
     </span>
