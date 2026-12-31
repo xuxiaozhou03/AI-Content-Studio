@@ -32,7 +32,7 @@ function StatusPill({ state }: { state: RuntimeStatus["state"] }) {
     error: "异常",
     unavailable: "未连接",
   };
-  const className = \`status-pill \${state}\`;
+  const className = `status-pill ${state}`;
 
   return (
     <span className={className}>
