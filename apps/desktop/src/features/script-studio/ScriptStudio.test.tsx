@@ -111,7 +111,13 @@ describe("Script Studio prototype", () => {
       segments: [{ title: "Hook：具体问题" }],
     });
 
-    fireEvent.change(screen.getAllByLabelText("旁白草稿")[0]!, {
+    const firstNarration = screen.getAllByLabelText("旁白草稿")[0];
+
+    if (!firstNarration) {
+      throw new Error("The first narration field should be rendered.");
+    }
+
+    fireEvent.change(firstNarration, {
       target: { value: "修改后的旁白。" },
     });
     const latestCalls = onDocumentChange.mock.calls;
