@@ -1,5 +1,5 @@
+import { useState } from "react";
 import {
-  AudioLines,
   CheckCircle2,
   Clapperboard,
   FolderOpen,
@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
-import { VisualAudioStudio } from "../visual-audio-studio/VisualAudioStudio";
 import type { AiSelectionContext, ProjectSummary, WorkspaceStage } from "./model";
 
 interface ProjectWorkspaceProps {
@@ -30,26 +29,14 @@ const stages: {
 }[] = [
   {
     id: "script",
-    label: "脚本与分镜",
-    description: "观点、叙事和镜头需求",
+    label: "创作设计",
+    description: "简报、观点、叙事与镜头",
     icon: Clapperboard,
-  },
-  {
-    id: "direction",
-    label: "视听设计",
-    description: "画面、声音和节奏",
-    icon: AudioLines,
-  },
-  {
-    id: "assets",
-    label: "素材理解",
-    description: "导入、分析和镜头匹配",
-    icon: FolderOpen,
   },
   {
     id: "editing",
     label: "剪辑合成",
-    description: "剪辑决策和代码化合成",
+    description: "镜头编排和代码化合成",
     icon: Scissors,
   },
   {
@@ -68,6 +55,8 @@ export function ProjectWorkspace({
   onScriptDocumentChange,
   onSelectionChange,
 }: ProjectWorkspaceProps) {
+  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
+
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
     onSelectionChange(null);
@@ -90,9 +79,20 @@ export function ProjectWorkspace({
             <h1>{project.title}</h1>
             <p>{project.description}</p>
           </div>
-          <div className="project-workspace-state">
-            <span>{project.status}</span>
-            <strong>{project.progress}%</strong>
+          <div className="project-workspace-actions">
+            <div className="project-workspace-state">
+              <span>{project.status}</span>
+              <strong>{project.progress}%</strong>
+            </div>
+            <button
+              aria-expanded={assetLibraryOpen}
+              className="project-asset-library-toggle"
+              type="button"
+              onClick={() => setAssetLibraryOpen((open) => !open)}
+            >
+              <FolderOpen size={15} />
+              {assetLibraryOpen ? "收起素材库" : "项目素材库"}
+            </button>
           </div>
         </div>
       </header>
@@ -116,6 +116,25 @@ export function ProjectWorkspace({
         ))}
       </nav>
 
+      {assetLibraryOpen && (
+        <section className="project-asset-library" aria-label="项目素材库">
+          <div className="project-asset-library-heading">
+            <div>
+              <span className="studio-eyebrow">PROJECT MEDIA LIBRARY</span>
+              <h2>项目素材库</h2>
+              <p>集中管理项目素材；素材分析和匹配结果会回到对应镜头，不打断创作主线。</p>
+            </div>
+            <span className="project-asset-library-count">0 项素材</span>
+          </div>
+          <div className="project-asset-library-empty">
+            <FolderOpen size={22} />
+            <strong>素材库尚为空</strong>
+            <span>素材导入、镜头切分、关键帧、字幕识别和语义检索将在这里统一管理。</span>
+            <small>当前原型尚未接入真实文件导入与 Media Intelligence 引擎。</small>
+          </div>
+        </section>
+      )}
+
       <div className="project-production-flow">
         <section
           className="project-production-stage"
@@ -125,54 +144,16 @@ export function ProjectWorkspace({
           <div className="project-production-stage-heading">
             <span className="project-production-stage-number">01</span>
             <div>
-              <span className="studio-eyebrow">SCRIPT & STORYBOARD</span>
-              <h2>01 · 脚本与分镜</h2>
-              <p>从创作观点出发，形成叙事结构、旁白脚本与镜头需求。</p>
+              <span className="studio-eyebrow">CREATIVE DESIGN</span>
+              <h2>创作设计</h2>
+              <p>从创作简报、观点和叙事出发，逐段拆解脚本、镜头、画面、声音与素材需求。</p>
             </div>
           </div>
           <ScriptStudio
+            key={project.id}
             initialDocument={scriptDocument}
             onDocumentChange={onScriptDocumentChange}
           />
-        </section>
-
-        <section
-          className="project-production-stage"
-          id="project-stage-direction"
-          onMouseUp={() => onStageChange("direction")}
-        >
-          <div className="project-production-stage-heading">
-            <span className="project-production-stage-number">02</span>
-            <div>
-              <span className="studio-eyebrow">VISUAL & AUDIO DIRECTION</span>
-              <h2>02 · 视听设计</h2>
-              <p>承接脚本与镜头需求，定义画面表达、声音氛围和整体节奏。</p>
-            </div>
-          </div>
-          <VisualAudioStudio scriptDocument={scriptDocument} />
-        </section>
-
-        <section
-          className="project-production-stage"
-          id="project-stage-assets"
-          onMouseUp={() => onStageChange("assets")}
-        >
-          <div className="project-production-stage-heading">
-            <span className="project-production-stage-number">03</span>
-            <div>
-              <span className="studio-eyebrow">MEDIA INTELLIGENCE</span>
-              <h2>素材理解</h2>
-              <p>把素材导入、内容解析和镜头匹配放在完整创作链路中管理。</p>
-            </div>
-          </div>
-          <div className="future-stage-panel">
-            <span className="future-stage-icon">
-              <FolderOpen size={22} />
-            </span>
-            <h3>让素材理解服务于镜头表达</h3>
-            <p>素材导入、视频解析、镜头切分、关键帧、字幕与语义检索将在这一工作区汇合。</p>
-            <span className="future-stage-status">当前阶段：尚未接入真实素材引擎</span>
-          </div>
         </section>
 
         <section
@@ -181,11 +162,11 @@ export function ProjectWorkspace({
           onMouseUp={() => onStageChange("editing")}
         >
           <div className="project-production-stage-heading">
-            <span className="project-production-stage-number">04</span>
+            <span className="project-production-stage-number">02</span>
             <div>
               <span className="studio-eyebrow">COMPOSITION & RENDER</span>
               <h2>剪辑合成</h2>
-              <p>将剪辑判断转化为结构化作品方案，再由媒体引擎执行合成。</p>
+              <p>根据段落和镜头结构选择素材、安排时间线，再由媒体引擎执行合成。</p>
             </div>
           </div>
           <div className="future-stage-panel">
@@ -204,7 +185,7 @@ export function ProjectWorkspace({
           onMouseUp={() => onStageChange("quality")}
         >
           <div className="project-production-stage-heading">
-            <span className="project-production-stage-number">05</span>
+            <span className="project-production-stage-number">03</span>
             <div>
               <span className="studio-eyebrow">QUALITY & DELIVERY</span>
               <h2>质量与交付</h2>
@@ -227,7 +208,7 @@ export function ProjectWorkspace({
           <Sparkles size={13} />
           当前创作者：{project.creatorName}
         </span>
-        <span>五个阶段连续呈现 · 项目内容与 AI 对话保持同一上下文</span>
+        <span>创作以段落和镜头组织 · 素材库全局管理 · AI 对话保持项目上下文</span>
       </div>
     </section>
   );
