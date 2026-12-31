@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "./App";
 
 vi.mock("../services/runtime", () => ({
@@ -18,6 +18,15 @@ describe("desktop workspace", () => {
     expect(screen.getByRole("heading", { name: "让观点，成为作品。" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "本地运行时状态" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "主导航" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "创作者档案" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "创作者档案" })).toBeEnabled();
+  });
+
+  it("opens Creator Studio from the primary navigation", () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "创作者档案" }));
+
+    expect(screen.getByRole("heading", { name: "创作者档案" })).toBeInTheDocument();
+    expect(screen.getByText("参考学习与个人实践，始终分开")).toBeInTheDocument();
   });
 });

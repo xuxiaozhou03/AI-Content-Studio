@@ -41,7 +41,20 @@ jobs:
         run: python -m pip install -r apps/runtime/requirements-dev.txt
       - run: pnpm install --frozen-lockfile
       - name: Check formatting (Prettier, rustfmt, Ruff)
-        run: pnpm format:check
+        run: |
+          if pnpm format:check; then
+            exit 0
+          fi
+
+          echo "::group::Read-only Prettier diff"
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            echo "::group::$file"
+            diff -u "$file" <(pnpm exec prettier "$file") || true
+            echo "::endgroup::"
+          done < <(pnpm exec prettier --list-different .)
+          echo "::endgroup::"
+          exit 1
       - run: pnpm lint
       - run: pnpm typecheck
       - name: Run frontend and contract tests
