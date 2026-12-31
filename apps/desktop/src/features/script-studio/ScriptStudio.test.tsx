@@ -39,7 +39,7 @@ describe("Script Studio prototype", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
     expect(
-      screen.getByRole("heading", { name: "让每段旁白都有对应的画面任务" }),
+      screen.getByRole("heading", { name: "把最终视频拆成段落和镜头" }),
     ).toBeInTheDocument();
     expect(screen.getAllByLabelText("旁白草稿")).toHaveLength(4);
 
@@ -51,7 +51,7 @@ describe("Script Studio prototype", () => {
     });
     expect(screen.getByDisplayValue("这是创作者修改后的开场旁白。")).toBeInTheDocument();
 
-    const firstShotRequest = screen.getAllByLabelText("镜头需求 / Shot Request")[0];
+    const firstShotRequest = screen.getAllByLabelText("段落镜头意图")[0];
     if (!firstShotRequest) throw new Error("The first shot request field was not rendered.");
 
     fireEvent.change(firstShotRequest, {
