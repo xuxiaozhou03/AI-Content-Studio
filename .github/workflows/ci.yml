@@ -4,7 +4,7 @@ on:
   # Run once when a PR is opened or explicitly moved out of draft.
   # Subsequent commits are validated at deliberate stage checkpoints.
   pull_request:
-    branches: [main]
+    branches: [main, feature/p0-02-script-storyboard]
     types: [opened, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
