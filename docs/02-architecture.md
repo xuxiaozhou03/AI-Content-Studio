@@ -238,12 +238,12 @@ queued -> running -> succeeded
 ### 5.3 从脚本到高级自动剪辑
 
 1. 将脚本段落转成镜头需求（ShotRequest）。
-2. Asset Search 根据字幕、语义向量、视觉标签和人工收藏检索候选素材。
-3. 匹配结果包含 Asset ID、时间范围、匹配理由和置信信息。
-4. Editing Agent 生成内部 Timeline/EDL。
-5. 用户在 Studio 时间线或外部编辑器中检查与精修。
-6. Render Adapter 将时间线转换为渲染任务，Media Pipeline 执行预览或导出。
-7. Quality Agent 检查音画、字幕、节奏、素材匹配和潜在版权问题。
+2. Asset Search 从已下载并入库的素材中，根据字幕、语义向量、视觉标签和人工收藏检索候选镜头。
+3. 匹配结果包含 Asset ID、时间范围、匹配理由、来源/授权信息和置信信息。
+4. Editing Agent 结合叙事结构、镜头语言、节奏、旁白与音频规划，生成内部 EditingPlan / TimelineDocument。
+5. OpenCut Adapter 将 Studio 的剪辑意图映射到当前版本实际支持的 OpenCut 项目结构或自动化接口，优先利用 OpenCut 完成编辑交互与精修。
+6. 对 OpenCut 尚不支持或不稳定的能力，通过 Studio 适配层或受控媒体处理任务补齐；FFmpeg / ffprobe 负责必要的探测、代理、转码和辅助渲染。
+7. Quality Agent 检查音画、字幕、节奏、素材匹配、来源与潜在版权问题。
 
 ## 6. 核心内部契约
 
