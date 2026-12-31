@@ -1,0 +1,212 @@
+export const SHOT_COMPOSITION_SCHEMA_VERSION = 1 as const;
+
+export type ScriptLineKind = "voiceover" | "dialogue";
+
+export interface ShotScriptLine {
+  id: string;
+  kind: ScriptLineKind;
+  text: string;
+  speaker?: string;
+  startMs?: number;
+  endMs?: number;
+}
+
+export type VisualSource =
+  | {
+      kind: "unresolved";
+      searchIntent: string;
+    }
+  | {
+      kind: "media";
+      mediaId: string;
+      sourceStartMs: number;
+      sourceEndMs: number;
+    };
+
+export interface VisualClip {
+  id: string;
+  source: VisualSource;
+  timelineStartMs: number;
+  durationMs: number;
+  playbackRate: number;
+  crop: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+}
+
+export type AudioClipKind = "voiceover" | "music" | "ambience" | "sound-effect";
+
+export type AudioSource =
+  | {
+      kind: "pending-generation";
+      instruction: string;
+    }
+  | {
+      kind: "unresolved";
+      searchIntent: string;
+    }
+  | {
+      kind: "media";
+      mediaId: string;
+      sourceStartMs: number;
+      sourceEndMs: number;
+    };
+
+export interface AudioClip {
+  id: string;
+  kind: AudioClipKind;
+  source: AudioSource;
+  timelineStartMs: number;
+  durationMs: number;
+  gainDb: number;
+  fadeInMs: number;
+  fadeOutMs: number;
+}
+
+export type SubtitleKind = "dialogue" | "emphasis" | "title" | "annotation";
+
+export interface SubtitleCue {
+  id: string;
+  text: string;
+  kind: SubtitleKind;
+  startMs: number;
+  endMs: number;
+  style: {
+    emphasis: boolean;
+  };
+}
+
+export interface ShotComposition {
+  schemaVersion: typeof SHOT_COMPOSITION_SCHEMA_VERSION;
+  script: ShotScriptLine[];
+  visual: VisualClip[];
+  audio: AudioClip[];
+  subtitle: SubtitleCue[];
+}
+
+export interface MockShotCompositionInput {
+  shotId: string;
+  script: string;
+  visualSearchIntent: string;
+  audioDescription: string;
+  subtitleText: string;
+  durationMs: number;
+}
+
+export function createMockShotComposition({
+  shotId,
+  script,
+  visualSearchIntent,
+  audioDescription,
+  subtitleText,
+  durationMs,
+}: MockShotCompositionInput): ShotComposition {
+  const safeDurationMs = Math.max(1, Math.round(durationMs));
+  const audio: AudioClip[] = [];
+
+  if (script.trim()) {
+    audio.push({
+      id: `${shotId}-voiceover`,
+      kind: "voiceover",
+      source: {
+        kind: "pending-generation",
+        instruction: "根据对应 Script 旁白生成配音；当前 Mock 尚未生成音频文件。",
+      },
+      timelineStartMs: 0,
+      durationMs: safeDurationMs,
+      gainDb: 0,
+      fadeInMs: 0,
+      fadeOutMs: 0,
+    });
+  }
+
+  if (audioDescription.trim()) {
+    audio.push({
+      id: `${shotId}-sound-design`,
+      kind: "sound-effect",
+      source: {
+        kind: "unresolved",
+        searchIntent: audioDescription,
+      },
+      timelineStartMs: 0,
+      durationMs: safeDurationMs,
+      gainDb: -8,
+      fadeInMs: 120,
+      fadeOutMs: 240,
+    });
+  }
+
+  return {
+    schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
+    script: script.trim()
+      ? [{ id: `${shotId}-line-01`, kind: "voiceover", text: script.trim() }]
+      : [],
+    visual: [
+      {
+        id: `${shotId}-visual-01`,
+        source: {
+          kind: "unresolved",
+          searchIntent: visualSearchIntent,
+        },
+        timelineStartMs: 0,
+        durationMs: safeDurationMs,
+        playbackRate: 1,
+        crop: { x: 0, y: 0, width: 1, height: 1 },
+      },
+    ],
+    audio,
+    subtitle: subtitleText.trim()
+      ? [
+          {
+            id: `${shotId}-subtitle-01`,
+            text: subtitleText.trim(),
+            kind: "dialogue",
+            startMs: 0,
+            endMs: safeDurationMs,
+            style: { emphasis: false },
+          },
+        ]
+      : [],
+  };
+}
+
+export function getShotCompositionIssues(composition: ShotComposition): string[] {
+  const issues: string[] = [];
+
+  if (composition.visual.length === 0) {
+    issues.push("缺少画面片段");
+  }
+
+  for (const clip of composition.visual) {
+    if (clip.source.kind === "unresolved") {
+      issues.push(`画面素材待匹配：${clip.source.searchIntent}`);
+    }
+    if (clip.durationMs <= 0 || clip.playbackRate <= 0) {
+      issues.push("画面片段时长或播放速度无效");
+    }
+    if (
+      clip.source.kind === "media" &&
+      clip.source.sourceEndMs <= clip.source.sourceStartMs
+    ) {
+      issues.push("画面素材源时间范围无效");
+    }
+  }
+
+  for (const clip of composition.audio) {
+    if (clip.source.kind !== "media") {
+      issues.push(
+        clip.source.kind === "pending-generation"
+          ? "配音尚未生成"
+          : `声音素材待匹配：${clip.source.searchIntent}`,
+      );
+    }
+    if (clip.durationMs <= 0) {
+      issues.push("声音片段时长无效");
+    }
+  }
+
+  return issues;
+}
