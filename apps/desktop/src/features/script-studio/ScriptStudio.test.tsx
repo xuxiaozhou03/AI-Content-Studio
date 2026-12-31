@@ -52,6 +52,7 @@ describe("Script Studio prototype", () => {
     expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
   });
+
   it("invalidates downstream stages when the thesis is changed", () => {
     render(<ScriptStudio onBack={() => undefined} />);
 
@@ -73,5 +74,4 @@ describe("Script Studio prototype", () => {
     expect(screen.getByRole("button", { name: /叙事设计/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /脚本与镜头/ })).toBeDisabled();
   });
-
 });
