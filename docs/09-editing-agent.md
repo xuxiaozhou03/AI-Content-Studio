@@ -1,6 +1,6 @@
 # Editing Agent / 剪辑智能体
 
- > Version: V0.3  
+> Version: V0.3  
 > Status: Product and behavior design; timeline interchange format, renderer, and editor integrations require validation.  
 > Role: Turn approved script, selected footage, and audio assets into an advanced, editable, reproducible video edit, using OpenCut as the preferred editing-engine direction.
 
@@ -222,23 +222,25 @@ FFmpeg is a candidate rendering foundation, not an assumed complete editor. Comp
 
 Render jobs must be asynchronous, cancellable, resumable where technically possible, and resource-limited. Record command parameters and tool version for reproducibility.
 
-## 11. Editor Interoperability and OpenCut
+## 11. OpenCut-First Engine Strategy
 
-Keep an adapter boundary for:
-- Internal TimelineDocument.
-- Render engine.
-- External editor project import / export.
-- Optional editor automation APIs.
+OpenCut is the preferred editing-engine and editing-workspace direction. The integration should be prioritized, but its actual implementation depth must follow verified capabilities of the selected release.
 
-OpenCut remains a candidate for manual refinement or deeper integration. Before implementation, re-check:
-- Current repository and release status.
-- Project file format and compatibility guarantees.
-- Stable editing / automation APIs.
-- Headless rendering or scripting support.
-- Plugin and MCP interfaces.
-- License and redistribution requirements.
+### 11.1 Integration priorities
 
-Do not assume planned APIs are implemented or stable. If no reliable adapter exists, export a supported interchange format or provide rendered previews and source references for manual refinement.
+1. Verify the current repository, release maturity, supported platforms, project format, and license.
+2. Verify whether project creation, timeline manipulation, media relinking, preview, rendering, scripting, Headless mode, MCP, and plugin interfaces are actually implemented and stable.
+3. Build an OpenCut Adapter that translates Studio's versioned EditingPlan / TimelineDocument into supported OpenCut project structures or APIs.
+4. Support round-trip or controlled handoff: Agent-generated edit → OpenCut review/refinement → preserve creator edits and bring approved changes back where technically possible.
+5. Keep FFmpeg / ffprobe available for media probing, proxies, transcodes, extraction, and fallback rendering tasks; they are supporting media primitives, not the primary editing product experience.
+
+### 11.2 Capability fallback
+
+Do not assume roadmap items or planned APIs are already available. If a required OpenCut automation capability is missing, use the safest supported project-file integration or interchange path; otherwise provide a clear manual handoff. Do not reverse-engineer undocumented formats as a production dependency without an explicit risk decision.
+
+### 11.3 Architectural boundary
+
+Studio retains ownership of creative intent, script/shot/audio references, rights metadata, workflow state, and version history. OpenCut owns the editing interaction and supported editing-engine functions. The adapter maps between them and records compatibility/version information. This keeps the product OpenCut-first without making every Agent or domain object depend directly on OpenCut internals.
 
 ## 12. Creator Editing Experience
 
