@@ -243,7 +243,7 @@ export function ScriptWorkbench({
                             </section>
                           </div>
                           <small className="shot-composition-note">
-                            Mock 只生成制作计划；未匹配素材、未生成音频，不代表已有可播放成品。
+                            当前仅生成制作计划；未匹配素材、未生成音频，不代表已有可播放成品。
                           </small>
                         </div>
                       )}
