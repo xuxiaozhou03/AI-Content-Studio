@@ -332,14 +332,12 @@ fn runtime_request(
         .set_write_timeout(Some(Duration::from_secs(5)))
         .map_err(|error| format!("无法设置 Runtime 写入超时：{error}"))?;
 
-    let request_head = format!(
-        concat!(
-            "{method} {path} HTTP/1.0\r\n",
-            "Host: 127.0.0.1\r\n",
-            "Authorization: Bearer {token}\r\n",
-            "Connection: close\r\n"
-        )
-    );
+    let request_head = format!(concat!(
+        "{method} {path} HTTP/1.0\r\n",
+        "Host: 127.0.0.1\r\n",
+        "Authorization: Bearer {token}\r\n",
+        "Connection: close\r\n"
+    ));
     stream
         .write_all(request_head.as_bytes())
         .map_err(|error| format!("无法写入 Runtime 请求：{error}"))?;
