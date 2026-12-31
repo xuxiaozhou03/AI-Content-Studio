@@ -52,7 +52,7 @@ describe("Creator Studio prototype", () => {
 
     expect(screen.getAllByRole("status", { name: "已拒绝" })).toHaveLength(2);
     expect(
-      screen.getAllByText("个人实践：可作为个人偏好假设的证据，仍需跨作品验证或本人确认."),
+      screen.getAllByText("个人实践：可作为个人偏好假设的证据，仍需跨作品验证或本人确认。"),
     ).toHaveLength(2);
   });
 });
