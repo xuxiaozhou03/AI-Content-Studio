@@ -53,13 +53,13 @@ describe("continuous Script Studio", () => {
     };
     render(<ScriptStudio initialDocument={initialDocument} />);
 
-    fireEvent.change(screen.getByLabelText("整体画面基调"), {
+    fireEvent.change(screen.getByLabelText("全局视觉风格"), {
       target: { value: "全片采用冷静的观察视角。" },
     });
-    fireEvent.change(screen.getByLabelText("整体声音基调"), {
+    fireEvent.change(screen.getByLabelText("整体声音风格"), {
       target: { value: "整体保持克制，音乐只在转折处进入。" },
     });
-    fireEvent.change(screen.getAllByLabelText("画面视觉 / 景别 / 运镜")[0], {
+    fireEvent.change(screen.getAllByLabelText("Visual · 镜头画面")[0], {
       target: { value: "人物近景，缓慢推进。" },
     });
 

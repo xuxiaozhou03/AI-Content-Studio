@@ -4,6 +4,7 @@ import { NarrativeWorkbench } from "./components/NarrativeWorkbench";
 import { ScriptWorkbench } from "./components/ScriptWorkbench";
 import { ThesisWorkbench } from "./components/ThesisWorkbench";
 import {
+  createDefaultTransitions,
   createNarrativePlan,
   createScriptSegments,
   createThesisPlan,
@@ -16,6 +17,7 @@ import type {
   ProjectDirection,
   ScriptDocument,
   ScriptSegment,
+  ShotTransition,
   ThesisPlan,
 } from "./model";
 
@@ -45,6 +47,22 @@ function PendingStage({
   );
 }
 
+function reconcileTransitions(
+  segments: ScriptSegment[],
+  existingTransitions: ShotTransition[],
+): ShotTransition[] {
+  const previous = new Map(
+    existingTransitions.map((transition) => [
+      `${transition.fromShotId}:${transition.toShotId}`,
+      transition,
+    ]),
+  );
+
+  return createDefaultTransitions(segments).map((transition) => {
+    return previous.get(`${transition.fromShotId}:${transition.toShotId}`) ?? transition;
+  });
+}
+
 export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudioProps) {
   const [brief, setBrief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
   const [direction, setDirection] = useState<ProjectDirection>(
@@ -55,19 +73,34 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
   const [segments, setSegments] = useState<ScriptSegment[] | null>(
     () => initialDocument?.segments ?? null,
   );
+  const [transitions, setTransitions] = useState<ShotTransition[]>(() => {
+    if (!initialDocument?.segments) return [];
+    return reconcileTransitions(
+      initialDocument.segments,
+      initialDocument.transitions ?? [],
+    );
+  });
 
   function updateBrief(nextBrief: CreativeBrief) {
     setBrief(nextBrief);
     setThesis(null);
     setBeats(null);
     setSegments(null);
+    setTransitions([]);
     onDocumentChange?.(null);
   }
 
   function updateDirection(nextDirection: ProjectDirection) {
     setDirection(nextDirection);
     if (thesis && beats && segments) {
-      onDocumentChange?.({ brief, thesis, beats, direction: nextDirection, segments, transitions });
+      onDocumentChange?.({
+        brief,
+        thesis,
+        beats,
+        direction: nextDirection,
+        segments,
+        transitions,
+      });
     }
   }
 
@@ -76,6 +109,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
     setThesis(createThesisPlan(brief));
     setBeats(null);
     setSegments(null);
+    setTransitions([]);
     onDocumentChange?.(null);
   }
 
@@ -83,33 +117,68 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
     if (!thesis) return;
     setBeats(createNarrativePlan(brief, thesis));
     setSegments(null);
+    setTransitions([]);
     onDocumentChange?.(null);
   }
 
   function generateScript() {
     if (!thesis || !beats) return;
     const nextSegments = createScriptSegments(beats, brief);
+    const nextTransitions = createDefaultTransitions(nextSegments);
     setSegments(nextSegments);
-    onDocumentChange?.({ brief, thesis, beats, direction, segments: nextSegments });
+    setTransitions(nextTransitions);
+    onDocumentChange?.({
+      brief,
+      thesis,
+      beats,
+      direction,
+      segments: nextSegments,
+      transitions: nextTransitions,
+    });
   }
 
   function updateThesis(nextThesis: ThesisPlan) {
     setThesis(nextThesis);
     setBeats(null);
     setSegments(null);
+    setTransitions([]);
     onDocumentChange?.(null);
   }
 
   function updateBeats(nextBeats: NarrativeBeat[]) {
     setBeats(nextBeats);
     setSegments(null);
+    setTransitions([]);
     onDocumentChange?.(null);
   }
 
   function updateSegments(nextSegments: ScriptSegment[]) {
+    const nextTransitions = reconcileTransitions(nextSegments, transitions);
     setSegments(nextSegments);
+    setTransitions(nextTransitions);
     if (thesis && beats) {
-      const shotIds = new Set(nextSegments.flatMap((segment) => segment.shots.map((shot) => shot.id)));\n      const nextTransitions = transitions.filter(\n        (transition) => shotIds.has(transition.fromShotId) && shotIds.has(transition.toShotId),\n      );\n      setTransitions(nextTransitions);\n      onDocumentChange?.({ brief, thesis, beats, direction, segments: nextSegments, transitions: nextTransitions });
+      onDocumentChange?.({
+        brief,
+        thesis,
+        beats,
+        direction,
+        segments: nextSegments,
+        transitions: nextTransitions,
+      });
+    }
+  }
+
+  function updateTransitions(nextTransitions: ShotTransition[]) {
+    setTransitions(nextTransitions);
+    if (thesis && beats && segments) {
+      onDocumentChange?.({
+        brief,
+        thesis,
+        beats,
+        direction,
+        segments,
+        transitions: nextTransitions,
+      });
     }
   }
 
@@ -157,8 +226,10 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
           <ScriptWorkbench
             segments={segments}
             direction={direction}
+            transitions={transitions}
             onDirectionChange={updateDirection}
             onChange={updateSegments}
+            onTransitionsChange={updateTransitions}
             onBack={() => scrollToStage("project-stage-narrative")}
           />
         ) : (
