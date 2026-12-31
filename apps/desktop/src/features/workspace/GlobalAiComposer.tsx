@@ -41,13 +41,18 @@ export function GlobalAiComposer({
     const value = prompt.trim();
     if (!value) return;
 
+    const projectId =
+      context?.projectId ?? (scopeKey.startsWith("project:") ? scopeKey.slice(8) : undefined);
+    const projectTitle =
+      context?.projectTitle ??
+      (scopeLabel.startsWith("项目：") ? scopeLabel.slice("项目：".length) : undefined);
     const requestContext: AiSelectionContext = {
       label: context?.label ?? scopeLabel,
       text: context?.text ?? "",
-      projectId: context?.projectId,
-      projectTitle: context?.projectTitle,
-      creatorId: context?.creatorId,
       stage: context?.stage ?? activeStage,
+      ...(projectId ? { projectId } : {}),
+      ...(projectTitle ? { projectTitle } : {}),
+      ...(context?.creatorId ? { creatorId: context.creatorId } : {}),
     };
     const suggestion = createMockCreativeSuggestion(scriptDocument, requestContext, value);
     const task: LocalTask = {
