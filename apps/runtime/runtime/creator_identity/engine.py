@@ -201,6 +201,10 @@ class CreatorIdentityEngine:
                 existing.evidence_ids.remove(evidence.evidence_id)
                 if not existing.evidence_ids:
                     self._reference_methods.pop(existing.method_id)
+                self._record_version(
+                    "撤销参考方法",
+                    "参考证据被拒绝：" + evidence.summary,
+                )
             return
 
         if existing is not None:
@@ -213,6 +217,10 @@ class CreatorIdentityEngine:
             source_asset_ids=[evidence.source_asset_id],
         )
         self._reference_methods[method.method_id] = method
+        self._record_version(
+            "采纳参考方法",
+            evidence.summary,
+        )
 
     def _upsert_practice_hypothesis(self, evidence: StyleEvidence) -> None:
         candidate = next(

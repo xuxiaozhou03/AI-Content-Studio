@@ -3,7 +3,11 @@ import unittest
 from pathlib import Path
 
 from runtime.creator_identity.engine import CreatorIdentityEngine
-from runtime.creator_identity.evaluation import EvaluationCase, evaluate_evidence
+from runtime.creator_identity.evaluation import (
+    STRUCTURAL_THRESHOLDS,
+    EvaluationCase,
+    evaluate_evidence,
+)
 from runtime.creator_identity.models import (
     CreatorAsset,
     EvidenceStatus,
@@ -78,6 +82,25 @@ class CreatorIdentityEngineTests(unittest.TestCase):
         snapshot = self.engine.get_snapshot()
         self.assertEqual(snapshot.hypotheses, {})
         self.assertEqual(len(snapshot.reference_methods), 1)
+
+    def test_reference_methods_are_versioned_and_rollbackable(self) -> None:
+        evidence = self.engine.ingest_asset(
+            make_asset("reference-01", SourceKind.REFERENCE),
+            [make_observation()],
+        )
+        self.engine.record_feedback(
+            evidence[0].evidence_id,
+            FeedbackDecision.ACCEPTED,
+            "仅作为参考方法保存。",
+        )
+        self.assertEqual(self.engine.get_snapshot().version, 2)
+        self.assertEqual(len(self.engine.get_snapshot().reference_methods), 1)
+
+        self.engine.rollback(1)
+        snapshot = self.engine.get_snapshot()
+
+        self.assertEqual(snapshot.version, 3)
+        self.assertEqual(snapshot.reference_methods, {})
 
     def test_single_practice_asset_cannot_become_stable_rule(self) -> None:
         evidence = self.engine.ingest_asset(make_asset("practice-01"), [make_observation()])
@@ -205,6 +228,14 @@ class CreatorIdentityEngineTests(unittest.TestCase):
         self.assertEqual(report.dimension_accuracy, 1.0)
         self.assertEqual(report.provenance_accuracy, 1.0)
         self.assertEqual(report.traceability_completeness, 1.0)
+        self.assertGreaterEqual(
+            report.provenance_accuracy,
+            STRUCTURAL_THRESHOLDS["provenance_accuracy"],
+        )
+        self.assertGreaterEqual(
+            report.traceability_completeness,
+            STRUCTURAL_THRESHOLDS["traceability_completeness"],
+        )
 
 
 if __name__ == "__main__":
