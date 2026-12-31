@@ -56,7 +56,7 @@ describe("project-centric creative workspace", () => {
     expect(screen.getAllByText(/从注意力被切碎的日常体验/)).toHaveLength(2);
   });
 
-  it("clears the selected context when the project stage changes", () => {
+  it("clears the selected context when navigating to another project stage", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
 
@@ -67,23 +67,22 @@ describe("project-centric creative workspace", () => {
     window.getSelection()?.addRange(range);
     fireEvent.mouseUp(selectedText);
 
-    fireEvent.click(screen.getByRole("tab", { name: /视听设计/ }));
+    fireEvent.click(screen.getByRole("button", { name: /视听设计/ }));
 
     expect(screen.queryByText(/已引用 脚本与分镜选区/)).not.toBeInTheDocument();
   });
 
-  it("opens a project with its own production stages", () => {
+  it("keeps all five production stages visible in one continuous workspace", () => {
     render(<App />);
-
     fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
 
-    expect(screen.getByRole("heading", { name: "为什么越忙，越难专注？" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /脚本与分镜/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByRole("tab", { name: /素材理解/ })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "项目阶段导航" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "脚本与分镜" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "视听设计" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "素材理解" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "剪辑合成" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "质量与交付" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /脚本与分镜/ })).toHaveAttribute("aria-current", "step");
   });
 
   it("supports multiple creator profiles", () => {
@@ -159,7 +158,7 @@ describe("project-centric creative workspace", () => {
     expect(screen.getByRole("textbox", { name: "告诉 AI 你想做什么" })).toHaveValue("");
   });
 
-  it("passes the generated script into the visual direction workspace", async () => {
+  it("passes the generated script into the visual direction section", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
 
@@ -173,7 +172,7 @@ describe("project-centric creative workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: /设计叙事结构/ }));
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
 
-    fireEvent.click(screen.getByRole("tab", { name: /视听设计/ }));
+    fireEvent.click(screen.getByRole("button", { name: /视听设计/ }));
     fireEvent.click(await screen.findByRole("button", { name: /场景映射/ }));
 
     expect(await screen.findByRole("heading", { name: "Hook：具体问题" })).toBeInTheDocument();
