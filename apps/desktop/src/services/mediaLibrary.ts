@@ -20,6 +20,12 @@ export interface MediaProbeSummary {
 
 export interface MediaSceneChange {
   timestampMs: number;
+  thumbnailFile?: string | null;
+}
+
+export interface MediaSceneThumbnailSummary {
+  timestampMs: number;
+  dataUrl: string;
 }
 
 export interface MediaSceneAnalysisSummary {
@@ -83,6 +89,36 @@ export async function detectProjectMediaScenes(
     throw new Error("本地镜头变化分析仅在桌面应用中可用。");
   }
   return invoke<MediaAssetSummary>("media_detect_scenes", { projectId, mediaId });
+}
+
+export function isMediaSceneThumbnailAvailable(): boolean {
+  return isTauri();
+}
+
+export async function extractProjectMediaThumbnails(
+  projectId: string,
+  mediaId: string,
+): Promise<MediaAssetSummary> {
+  if (!isMediaSceneThumbnailAvailable()) {
+    throw new Error("本地关键帧提取仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("media_extract_scene_thumbnails", {
+    projectId,
+    mediaId,
+  });
+}
+
+export async function listProjectMediaSceneThumbnails(
+  projectId: string,
+  mediaId: string,
+): Promise<MediaSceneThumbnailSummary[]> {
+  if (!isMediaSceneThumbnailAvailable()) {
+    throw new Error("本地关键帧预览仅在桌面应用中可用。");
+  }
+  return invoke<MediaSceneThumbnailSummary[]>("media_scene_thumbnails", {
+    projectId,
+    mediaId,
+  });
 }
 
 export async function importProjectMedia(projectId: string): Promise<MediaImportResult> {
