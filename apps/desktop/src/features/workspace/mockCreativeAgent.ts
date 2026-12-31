@@ -26,6 +26,7 @@ export interface MockCreativeSuggestion {
   beforeDocument: ScriptDocument | null;
   proposedDocument: ScriptDocument;
   source: "mock";
+  canApply: boolean;
 }
 
 function createBaseDocument(context: AiSelectionContext): ScriptDocument {
@@ -85,6 +86,7 @@ export function createMockCreativeSuggestion(
     })),
   };
   const changes: MockCreativeChange[] = [];
+  let canApply = true;
 
   if (stage === "brief") {
     const topic = context.projectTitle ?? (document.brief.topic || "新的创作主题");
@@ -183,6 +185,7 @@ export function createMockCreativeSuggestion(
       ? targetSegment?.shots.find((shot) => shot.id === context.targetId)
       : targetSegment?.shots.find((shot) => context.label.includes(shot.title)) ??
         targetSegment?.shots[0];
+    if (context.targetId && !targetShot) canApply = false;
 
     if (targetShot) {
       const nextValues = {
@@ -254,10 +257,13 @@ export function createMockCreativeSuggestion(
       `mock-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     stage,
     title: `Mock Agent · ${describeStage(stage)}修改建议`,
-    summary: `根据“${prompt}”生成一份本地模拟方案。内容仅用于验证审核与应用流程，不包含真实研究或素材分析。`,
+    summary: canApply
+      ? `根据“${prompt}”生成一份本地模拟方案。内容仅用于验证审核与应用流程，不包含真实研究或素材分析。`
+      : "所选 Shot 已不存在，未修改其他镜头。请重新选择目标 Shot 后再提出修改。",
     changes,
     beforeDocument: currentDocument,
     proposedDocument: document,
     source: "mock",
+    canApply,
   };
 }
