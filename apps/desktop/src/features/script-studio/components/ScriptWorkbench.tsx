@@ -1,3 +1,4 @@
+import { getShotCompositionIssues } from "../shot-composition";
 import type {
   AudioTransitionType,
   ProjectDirection,
@@ -164,6 +165,88 @@ export function ScriptWorkbench({
                           value={shot.subtitle || "留空 · 无独立字幕"}
                         />
                       </div>
+                      {shot.composition && (
+                        <div className="shot-composition-review">
+                          <div className="shot-composition-heading">
+                            <strong>结构化制作计划</strong>
+                            <span>
+                              {getShotCompositionIssues(shot.composition).length > 0
+                                ? `待完成 ${getShotCompositionIssues(shot.composition).length} 项`
+                                : "可进入合成"}
+                            </span>
+                          </div>
+                          <div className="shot-composition-grid">
+                            <section>
+                              <strong>Visual · 画面片段</strong>
+                              {shot.composition.visual.map((clip) => (
+                                <div className="shot-composition-item" key={clip.id}>
+                                  <span>
+                                    {clip.source.kind === "media" ? "已关联素材" : "待素材匹配"}
+                                  </span>
+                                  <p>
+                                    {clip.source.kind === "media"
+                                      ? clip.source.mediaId
+                                      : clip.source.searchIntent}
+                                  </p>
+                                  <small>
+                                    时间线 {Math.round(clip.timelineStartMs / 1000)}s ·{" "}
+                                    {Math.round(clip.durationMs / 1000)}s · {clip.playbackRate}×
+                                  </small>
+                                </div>
+                              ))}
+                            </section>
+                            <section>
+                              <strong>Audio · 声音片段</strong>
+                              {shot.composition.audio.length === 0 ? (
+                                <p>留空 · 静音是合法状态</p>
+                              ) : (
+                                shot.composition.audio.map((clip) => (
+                                  <div className="shot-composition-item" key={clip.id}>
+                                    <span>
+                                      {clip.source.kind === "media"
+                                        ? "已关联素材"
+                                        : clip.source.kind === "pending-generation"
+                                          ? "待生成"
+                                          : "待素材匹配"}
+                                    </span>
+                                    <p>
+                                      {clip.source.kind === "media"
+                                        ? clip.source.mediaId
+                                        : clip.source.kind === "pending-generation"
+                                          ? clip.source.instruction
+                                          : clip.source.searchIntent}
+                                    </p>
+                                    <small>
+                                      {clip.kind} · {clip.gainDb} dB · 淡入{" "}
+                                      {clip.fadeInMs}ms / 淡出 {clip.fadeOutMs}ms
+                                    </small>
+                                  </div>
+                                ))
+                              )}
+                            </section>
+                            <section>
+                              <strong>Subtitle · 字幕片段</strong>
+                              {shot.composition.subtitle.length === 0 ? (
+                                <p>留空 · 无独立字幕</p>
+                              ) : (
+                                shot.composition.subtitle.map((cue) => (
+                                  <div className="shot-composition-item" key={cue.id}>
+                                    <span>{cue.kind}</span>
+                                    <p>{cue.text}</p>
+                                    <small>
+                                      {Math.round(cue.startMs / 1000)}s –{" "}
+                                      {Math.round(cue.endMs / 1000)}s
+                                    </small>
+                                  </div>
+                                ))
+                              )}
+                            </section>
+                          </div>
+                          <small className="shot-composition-note">
+                            Mock 只生成制作计划；未匹配素材、未生成音频，不代表已有可播放成品。
+                          </small>
+                        </div>
+                      )}
                       <div className="segment-shot-asset-status">
                         <span>生产状态</span>
                         <strong>等待 Agent 理解素材并生成实际画面</strong>
