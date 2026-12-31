@@ -130,7 +130,9 @@ export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: Scri
             <span className="script-eyebrow-line" /> SCRIPT & STORYBOARD STUDIO
           </div>
           <h1>脚本与分镜</h1>
-          <p>先明确创作意图，再形成观点和叙事；最后按段落拆解脚本，并为每个镜头设计画面、声音和素材需求。</p>
+          <p>
+            先明确创作意图，再形成观点和叙事；最后按段落拆解脚本，并为每个镜头设计画面、声音和素材需求。
+          </p>
         </div>
         <div className="script-prototype-mark">
           <Sparkles size={15} />
