@@ -65,7 +65,9 @@ export function CreatorStudio({
   }, [repository]);
 
   const selectedEvidence = snapshot?.evidence.find((item) => item.id === selectedEvidenceId);
-  const selectedAsset = snapshot?.assets.find((asset) => asset.id === selectedEvidence?.sourceAssetId);
+  const selectedAsset = snapshot?.assets.find(
+    (asset) => asset.id === selectedEvidence?.sourceAssetId,
+  );
   const visibleEvidence = useMemo(() => {
     if (!snapshot) return [];
     return snapshot.evidence.filter((evidence) => {
@@ -152,7 +154,15 @@ export function CreatorStudio({
   }
 
   const acceptedCount = snapshot.evidence.filter((item) => item.reviewStatus === "accepted").length;
-  const pendingCount = snapshot.evidence.filter((item) => item.reviewStatus === "pending").length;
+  const pendingCount = snapshot.evidence.filter(
+    (item) => item.reviewStatus === "pending",
+  ).length;
+  const referenceAssetCount = snapshot.assets.filter(
+    (item) => item.kind === "reference",
+  ).length;
+  const practiceAssetCount = snapshot.assets.filter(
+    (item) => item.kind === "practice",
+  ).length;
 
   return (
     <div className="creator-studio">
@@ -162,7 +172,11 @@ export function CreatorStudio({
           <h1>创作者档案</h1>
           <p>让系统理解你的表达方式，但每一项判断都由你审核和决定。</p>
         </div>
-        <button className="creator-primary-button" type="button" onClick={() => setShowImport(true)}>
+        <button
+          className="creator-primary-button"
+          type="button"
+          onClick={() => setShowImport(true)}
+        >
           <Plus size={16} /> 导入作品
         </button>
       </header>
@@ -179,7 +193,9 @@ export function CreatorStudio({
         <div className="creator-metric">
           <span>已导入作品</span>
           <strong>{snapshot.assets.length}</strong>
-          <small>{snapshot.assets.filter((item) => item.kind === "reference").length} 份参考 · {snapshot.assets.filter((item) => item.kind === "practice").length} 份个人</small>
+          <small>
+            {referenceAssetCount} 份参考 · {practiceAssetCount} 份个人
+          </small>
         </div>
         <div className="creator-metric">
           <span>待审核证据</span>
@@ -232,7 +248,9 @@ export function CreatorStudio({
         </div>
         <div className="dimension-grid">
           {STYLE_DIMENSIONS.map((dimension) => {
-            const count = snapshot.evidence.filter((item) => item.dimension === dimension.id).length;
+            const count = snapshot.evidence.filter(
+              (item) => item.dimension === dimension.id,
+            ).length;
             const accepted = snapshot.evidence.filter(
               (item) => item.dimension === dimension.id && item.reviewStatus === "accepted",
             ).length;
@@ -243,7 +261,13 @@ export function CreatorStudio({
                   <span>{String(count).padStart(2, "0")}</span>
                 </div>
                 <p>{dimension.description}</p>
-                <div className="dimension-progress"><span style={{ width: `${count ? (accepted / count) * 100 : 0}%` }} /></div>
+                <div className="dimension-progress">
+                  <span
+                    style={{
+                      width: `${count ? (accepted / count) * 100 : 0}%`,
+                    }}
+                  />
+                </div>
                 <small>{accepted} / {count} 项证据已采纳</small>
               </article>
             );
@@ -259,9 +283,27 @@ export function CreatorStudio({
               <h2>风格证据</h2>
             </div>
             <div className="creator-filter" role="group" aria-label="证据来源筛选">
-              <button type="button" className={filter === "all" ? "selected" : ""} onClick={() => updateFilter("all")}>全部</button>
-              <button type="button" className={filter === "reference" ? "selected" : ""} onClick={() => updateFilter("reference")}>参考</button>
-              <button type="button" className={filter === "practice" ? "selected" : ""} onClick={() => updateFilter("practice")}>个人</button>
+              <button
+                type="button"
+                className={filter === "all" ? "selected" : ""}
+                onClick={() => updateFilter("all")}
+              >
+                全部
+              </button>
+              <button
+                type="button"
+                className={filter === "reference" ? "selected" : ""}
+                onClick={() => updateFilter("reference")}
+              >
+                参考
+              </button>
+              <button
+                type="button"
+                className={filter === "practice" ? "selected" : ""}
+                onClick={() => updateFilter("practice")}
+              >
+                个人
+              </button>
             </div>
           </div>
           <div className="evidence-list">
@@ -270,7 +312,11 @@ export function CreatorStudio({
               return (
                 <button
                   type="button"
-                  className={selectedEvidenceId === evidence.id ? "evidence-item selected" : "evidence-item"}
+                  className={
+                    selectedEvidenceId === evidence.id
+                      ? "evidence-item selected"
+                      : "evidence-item"
+                  }
                   key={evidence.id}
                   onClick={() => {
                     setSelectedEvidenceId(evidence.id);
@@ -342,7 +388,11 @@ export function CreatorStudio({
                 <button
                   type="button"
                   className="reject-button"
-                  disabled={busy || selectedEvidence.reviewStatus === "rejected" || !reviewReason.trim()}
+                  disabled={
+                    busy ||
+                    selectedEvidence.reviewStatus === "rejected" ||
+                    !reviewReason.trim()
+                  }
                   onClick={() => void review("rejected")}
                 >
                   <ThumbsDown size={14} /> 拒绝判断
@@ -350,10 +400,17 @@ export function CreatorStudio({
                 <button
                   type="button"
                   className="accept-button"
-                  disabled={busy || selectedEvidence.reviewStatus === "accepted" || !reviewReason.trim()}
+                  disabled={
+                    busy ||
+                    selectedEvidence.reviewStatus === "accepted" ||
+                    !reviewReason.trim()
+                  }
                   onClick={() => void review("accepted")}
                 >
-                  <ThumbsUp size={14} /> {selectedAsset.kind === "reference" ? "采纳为参考方法" : "记录为个人偏好候选"}
+                  <ThumbsUp size={14} />
+                  {selectedAsset.kind === "reference"
+                    ? "采纳为参考方法"
+                    : "记录为个人偏好候选"}
                 </button>
               </div>
             </>
@@ -376,9 +433,15 @@ export function CreatorStudio({
           {snapshot.hypotheses.map((hypothesis) => (
             <div className="hypothesis-item" key={hypothesis.id}>
               <div className="hypothesis-copy">
-                <span>{dimensionLabel(hypothesis.dimension)} · {hypothesis.status === "stable" ? "稳定规则" : "待验证假设"}</span>
+                <span>
+                  {dimensionLabel(hypothesis.dimension)} ·{" "}
+                  {hypothesis.status === "stable" ? "稳定规则" : "待验证假设"}
+                </span>
                 <strong>{hypothesis.statement}</strong>
-                <small>{hypothesis.sourceAssetIds.length} 份个人作品 · {hypothesis.evidenceIds.length} 项证据</small>
+                <small>
+                  {hypothesis.sourceAssetIds.length} 份个人作品 ·{" "}
+                  {hypothesis.evidenceIds.length} 项证据
+                </small>
               </div>
               {hypothesis.status === "stable" ? (
                 <span className="stable-label"><Check size={13} /> 已确认</span>
@@ -428,29 +491,88 @@ export function CreatorStudio({
                 <span className="creator-kicker">ADD CREATOR WORK</span>
                 <h2>导入作品</h2>
               </div>
-              <button type="button" className="icon-button" aria-label="关闭" onClick={() => setShowImport(false)}><X size={18} /></button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="关闭"
+                onClick={() => setShowImport(false)}
+              >
+                <X size={18} />
+              </button>
             </div>
             <div className="source-choice" role="group" aria-label="作品来源">
-              <button type="button" className={sourceKind === "practice" ? "selected" : ""} onClick={() => setSourceKind("practice")}>
+              <button
+                type="button"
+                className={sourceKind === "practice" ? "selected" : ""}
+                onClick={() => setSourceKind("practice")}
+              >
                 <Fingerprint size={16} /> 我的作品
               </button>
-              <button type="button" className={sourceKind === "reference" ? "selected" : ""} onClick={() => setSourceKind("reference")}>
+              <button
+                type="button"
+                className={sourceKind === "reference" ? "selected" : ""}
+                onClick={() => setSourceKind("reference")}
+              >
                 <Layers3 size={16} /> 参考作品
               </button>
             </div>
-            <label>作品名称<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="例如：我的第一支观点视频" /></label>
-            <label>{sourceKind === "practice" ? "创作者" : "参考创作者"}<input value={creator} onChange={(event) => setCreator(event.target.value)} placeholder={sourceKind === "practice" ? "默认：我自己的作品" : "填写作者或频道名称"} /></label>
+            <label>
+              作品名称
+              <input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="例如：我的第一支观点视频"
+              />
+            </label>
+            <label>
+              {sourceKind === "practice" ? "创作者" : "参考创作者"}
+              <input
+                value={creator}
+                onChange={(event) => setCreator(event.target.value)}
+                placeholder={
+                  sourceKind === "practice" ? "默认：我自己的作品" : "填写作者或频道名称"
+                }
+              />
+            </label>
             <label className="file-picker">
               <Upload size={17} />
               <span>{selectedFile ? selectedFile.name : "选择本地视频文件"}</span>
-              <input type="file" accept="video/*" onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)} />
+              <input
+                type="file"
+                accept="video/*"
+                onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
+              />
             </label>
-            <label>来源与授权范围<textarea value={rightsNote} onChange={(event) => setRightsNote(event.target.value)} rows={2} placeholder="说明作品来源、分析许可及是否允许后续使用。" /></label>
-            <p className="import-disclaimer"><ArrowDownToLine size={14} /> 当前原型仅保存导入元数据，不会上传文件或执行媒体分析；参考作品的分析许可不等于二次使用许可。</p>
+            <label>
+              来源与授权范围
+              <textarea
+                value={rightsNote}
+                onChange={(event) => setRightsNote(event.target.value)}
+                rows={2}
+                placeholder="说明作品来源、分析许可及是否允许后续使用。"
+              />
+            </label>
+            <p className="import-disclaimer">
+              <ArrowDownToLine size={14} />
+              当前原型仅保存导入元数据，不会上传文件或执行媒体分析；参考作品的分析许可不等于二次使用许可。
+            </p>
             {error && <p className="creator-error" role="alert">{error}</p>}
             <div className="modal-actions">
-              <button type="button" className="modal-cancel" onClick={() => setShowImport(false)}>取消</button>
-              <button type="submit" className="creator-primary-button" disabled={busy}><FileVideo size={15} /> 创建导入记录</button>
+              <button
+                type="button"
+                className="modal-cancel"
+                onClick={() => setShowImport(false)}
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="creator-primary-button"
+                disabled={busy}
+              >
+                <FileVideo size={15} />
+                创建导入记录
+              </button>
             </div>
           </form>
         </div>

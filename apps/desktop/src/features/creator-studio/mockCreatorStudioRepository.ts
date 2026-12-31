@@ -241,11 +241,15 @@ export function createMockCreatorStudioRepository(): CreatorStudioRepository {
           hypotheses: snapshot.hypotheses.flatMap((item) => {
             if (!candidateIds.has(item.id)) return [item];
             const acceptedEvidence = item.evidenceIds.filter((id) =>
-              snapshot.evidence.some((candidate) => candidate.id === id && candidate.reviewStatus === "accepted"),
+              snapshot.evidence.some(
+              (candidate) => candidate.id === id && candidate.reviewStatus === "accepted",
+            ),
             );
             if (acceptedEvidence.length === 0) return [];
             const sourceAssetIds = acceptedEvidence
-              .map((id) => snapshot.evidence.find((candidate) => candidate.id === id)?.sourceAssetId)
+              .map(
+                (id) => snapshot.evidence.find((candidate) => candidate.id === id)?.sourceAssetId,
+              )
               .filter((id): id is string => Boolean(id));
             const remainingEvidence = snapshot.evidence.find(
               (candidate) => candidate.id === acceptedEvidence[0],
