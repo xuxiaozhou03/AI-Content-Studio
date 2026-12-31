@@ -29,7 +29,7 @@ describe("Agent runtime contract", () => {
       credentialConfigured: true,
       capabilities: ["text-generation"],
       executable: true,
-      model: "gpt-4.1-mini",
+      model: "gpt-6.2-sol",
     };
 
     expect(provider.credentialConfigured).toBe(true);
@@ -42,7 +42,7 @@ describe("Agent runtime contract", () => {
       requestId: "request-1",
       status: "completed",
       provider: "openai",
-      model: "gpt-4.1-mini",
+      model: "gpt-6.2-sol",
       assistantMessage: "建议先明确观点。",
       applied: false,
     };
