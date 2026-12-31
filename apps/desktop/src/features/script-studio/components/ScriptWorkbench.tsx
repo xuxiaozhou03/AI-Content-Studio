@@ -1,9 +1,7 @@
-import { Plus, Trash2 } from "lucide-react";
 import type {
   AudioTransitionType,
   ProjectDirection,
   ScriptSegment,
-  ScriptShot,
   ShotTransition,
   VisualTransitionType,
 } from "../model";
@@ -12,9 +10,6 @@ interface ScriptWorkbenchProps {
   segments: ScriptSegment[];
   direction: ProjectDirection;
   transitions: ShotTransition[];
-  onDirectionChange: (direction: ProjectDirection) => void;
-  onChange: (segments: ScriptSegment[]) => void;
-  onTransitionsChange: (transitions: ShotTransition[]) => void;
   onBack: () => void;
   onSelect: (label: string, text: string) => void;
 }
@@ -33,94 +28,38 @@ const audioTransitionLabels: Record<AudioTransitionType, string> = {
   silence: "静音留白",
 };
 
+function ReviewField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="script-field script-review-field">
+      <span>{label}</span>
+      <p>{value || "尚未提供 · 可在底部对话中补充"}</p>
+    </div>
+  );
+}
+
 export function ScriptWorkbench({
   segments,
   direction,
   transitions,
-  onDirectionChange,
-  onChange,
-  onTransitionsChange,
   onBack,
   onSelect,
 }: ScriptWorkbenchProps) {
-  function updateShot(
-    segmentId: string,
-    shotId: string,
-    field: keyof Omit<ScriptShot, "id">,
-    value: string,
-  ) {
-    onChange(
-      segments.map((segment) => {
-        if (segment.id !== segmentId) return segment;
-        const shots = segment.shots.map((shot) =>
-          shot.id === shotId ? { ...shot, [field]: value } : shot,
-        );
-        const narration = shots
-          .map((shot) => shot.script)
-          .filter(Boolean)
-          .join("\n");
-        return { ...segment, shots, narration };
-      }),
-    );
-  }
-
-  function addShot(segmentId: string) {
-    onChange(
-      segments.map((segment) => {
-        if (segment.id !== segmentId) return segment;
-        const nextShot: ScriptShot = {
-          id: `${segment.id}-shot-${Date.now()}`,
-          title: `镜头 ${segment.shots.length + 1}`,
-          shotRequest: segment.shotRequest,
-          script: "",
-          visual: "描述这个镜头实际呈现的画面、主体动作和视觉处理。",
-          audio: "",
-          subtitle: "",
-          assetRequest: segment.shotRequest,
-        };
-        return { ...segment, shots: [...segment.shots, nextShot] };
-      }),
-    );
-  }
-
-  function removeShot(segmentId: string, shotId: string) {
-    onChange(
-      segments.map((segment) =>
-        segment.id === segmentId && segment.shots.length > 1
-          ? { ...segment, shots: segment.shots.filter((shot) => shot.id !== shotId) }
-          : segment,
-      ),
-    );
-  }
-
-  function updateTransition<
-    Field extends keyof Omit<ShotTransition, "id" | "fromShotId" | "toShotId">,
-  >(fromShotId: string, toShotId: string, field: Field, value: ShotTransition[Field]) {
-    const existing = transitions.find(
-      (transition) => transition.fromShotId === fromShotId && transition.toShotId === toShotId,
-    );
-    const nextTransition: ShotTransition = {
-      id: existing?.id ?? `transition-${fromShotId}-${toShotId}`,
-      fromShotId,
-      toShotId,
-      visualType: existing?.visualType ?? "cut",
-      durationSeconds: existing?.durationSeconds ?? 0,
-      audioType: existing?.audioType ?? "continuous",
-      note: existing?.note ?? "",
-      [field]: value,
-    };
-    onTransitionsChange([
-      ...transitions.filter(
-        (transition) => transition.fromShotId !== fromShotId || transition.toShotId !== toShotId,
-      ),
-      nextTransition,
-    ]);
-  }
-
   const flatShots = segments.flatMap((segment) =>
     segment.shots.map((shot) => ({ ...shot, segmentId: segment.id })),
   );
   const totalSeconds = segments.reduce((total, segment) => total + segment.durationSeconds, 0);
+
+  function discussDirection() {
+    onSelect(
+      "全片创作约束",
+      [
+        `视觉风格：${direction.visualStyle}`,
+        `叙事结构：${direction.narrativeStructure}`,
+        `声音风格：${direction.soundStyle}`,
+        `制作规范：${direction.productionRules}`,
+      ].join("\\n"),
+    );
+  }
 
   return (
     <section className="script-panel">
@@ -138,50 +77,17 @@ export function ScriptWorkbench({
           <div>
             <span className="script-eyebrow">PROJECT-WIDE DIRECTION</span>
             <h3>全片统一创作约束</h3>
-            <p>全局视觉、叙事、声音和制作规范会共同约束每个 Shot。选中镜头后，可在底部对话中讨论画面、脚本与声音。</p>
+            <p>全局约束由 Agent 整理并作用于每个 Shot。需要调整时，在底部对话中讨论。</p>
           </div>
+          <button className="ai-discuss-selection" type="button" onClick={discussDirection}>
+            与 Agent 讨论全局约束
+          </button>
         </div>
         <div className="segment-shot-grid project-direction-grid">
-          <label className="script-field">
-            <span>全局视觉风格</span>
-            <textarea
-              rows={2}
-              value={direction.visualStyle}
-              onChange={(event) =>
-                onDirectionChange({ ...direction, visualStyle: event.target.value })
-              }
-            />
-          </label>
-          <label className="script-field">
-            <span>全局叙事结构</span>
-            <textarea
-              rows={2}
-              value={direction.narrativeStructure}
-              onChange={(event) =>
-                onDirectionChange({ ...direction, narrativeStructure: event.target.value })
-              }
-            />
-          </label>
-          <label className="script-field">
-            <span>整体声音风格</span>
-            <textarea
-              rows={2}
-              value={direction.soundStyle}
-              onChange={(event) =>
-                onDirectionChange({ ...direction, soundStyle: event.target.value })
-              }
-            />
-          </label>
-          <label className="script-field">
-            <span>全局制作规范</span>
-            <textarea
-              rows={2}
-              value={direction.productionRules}
-              onChange={(event) =>
-                onDirectionChange({ ...direction, productionRules: event.target.value })
-              }
-            />
-          </label>
+          <ReviewField label="全局视觉风格" value={direction.visualStyle} />
+          <ReviewField label="全局叙事结构" value={direction.narrativeStructure} />
+          <ReviewField label="整体声音风格" value={direction.soundStyle} />
+          <ReviewField label="全局制作规范" value={direction.productionRules} />
         </div>
       </section>
 
@@ -226,62 +132,36 @@ export function ScriptWorkbench({
                         <div>
                           <span>SHOT {String(shotIndex + 1).padStart(2, "0")}</span>
                           <strong>{shot.title}</strong>
-                          <button className="ai-discuss-selection" type="button" onClick={() => onSelect(`${shot.title} · ${segment.title}`, `Script：${shot.script}\nVisual：${shot.visual}\nAudio：${shot.audio}\nSubtitle：${shot.subtitle}`)}>与 Agent 讨论此 Shot</button>
                         </div>
-                        {segment.shots.length > 1 && (
-                          <button
-                            aria-label={`删除${shot.title}`}
-                            className="segment-shot-remove"
-                            type="button"
-                            onClick={() => removeShot(segment.id, shot.id)}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        )}
+                        <button
+                          className="ai-discuss-selection"
+                          type="button"
+                          onClick={() =>
+                            onSelect(
+                              `${shot.title} · ${segment.title}`,
+                              [
+                                `Script：${shot.script}`,
+                                `Visual：${shot.visual}`,
+                                `Audio：${shot.audio || "留空 · 静音"}`,
+                                `Subtitle：${shot.subtitle || "留空 · 无独立字幕"}`,
+                              ].join("\\n"),
+                            )
+                          }
+                        >
+                          与 Agent 讨论此 Shot
+                        </button>
                       </div>
                       <div className="segment-shot-grid shot-creative-grid">
-                        <label className="script-field">
-                          <span>Script · 脚本 / 旁白 / 台词</span>
-                          <textarea
-                            rows={3}
-                            value={shot.script}
-                            onChange={(event) =>
-                              updateShot(segment.id, shot.id, "script", event.target.value)
-                            }
-                          />
-                        </label>
-                        <label className="script-field">
-                          <span>Visual · 镜头画面</span>
-                          <textarea
-                            rows={3}
-                            value={shot.visual}
-                            onChange={(event) =>
-                              updateShot(segment.id, shot.id, "visual", event.target.value)
-                            }
-                          />
-                        </label>
-                        <label className="script-field">
-                          <span>Audio · 配音 / 音乐 / 环境音 / 音效</span>
-                          <textarea
-                            rows={2}
-                            placeholder="可以留空；静音也是合法选择。"
-                            value={shot.audio}
-                            onChange={(event) =>
-                              updateShot(segment.id, shot.id, "audio", event.target.value)
-                            }
-                          />
-                        </label>
-                        <label className="script-field">
-                          <span>Subtitle · 字幕 / 屏幕文字</span>
-                          <textarea
-                            rows={2}
-                            placeholder="可以留空；字幕可独立于配音出现。"
-                            value={shot.subtitle}
-                            onChange={(event) =>
-                              updateShot(segment.id, shot.id, "subtitle", event.target.value)
-                            }
-                          />
-                        </label>
+                        <ReviewField label="Script · 脚本 / 旁白 / 台词" value={shot.script} />
+                        <ReviewField label="Visual · 镜头画面" value={shot.visual} />
+                        <ReviewField
+                          label="Audio · 配音 / 音乐 / 环境音 / 音效"
+                          value={shot.audio || "留空 · 静音"}
+                        />
+                        <ReviewField
+                          label="Subtitle · 字幕 / 屏幕文字"
+                          value={shot.subtitle || "留空 · 无独立字幕"}
+                        />
                       </div>
                       <div className="segment-shot-asset-status">
                         <span>生产状态</span>
@@ -299,74 +179,22 @@ export function ScriptWorkbench({
                           </span>
                         </div>
                         <div className="shot-transition-fields">
-                          <label className="script-field">
-                            <span>画面衔接</span>
-                            <select
-                              value={transition?.visualType ?? "cut"}
-                              onChange={(event) =>
-                                updateTransition(
-                                  shot.id,
-                                  nextShot.id,
-                                  "visualType",
-                                  event.target.value as VisualTransitionType,
-                                )
-                              }
-                            >
-                              {Object.entries(visualTransitionLabels).map(([value, label]) => (
-                                <option key={value} value={value}>
-                                  {label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label className="script-field">
-                            <span>声音衔接</span>
-                            <select
-                              value={transition?.audioType ?? "continuous"}
-                              onChange={(event) =>
-                                updateTransition(
-                                  shot.id,
-                                  nextShot.id,
-                                  "audioType",
-                                  event.target.value as AudioTransitionType,
-                                )
-                              }
-                            >
-                              {Object.entries(audioTransitionLabels).map(([value, label]) => (
-                                <option key={value} value={value}>
-                                  {label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label className="script-field">
-                            <span>过渡时长（秒）</span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={10}
-                              step={0.1}
-                              value={transition?.durationSeconds ?? 0}
-                              onChange={(event) =>
-                                updateTransition(
-                                  shot.id,
-                                  nextShot.id,
-                                  "durationSeconds",
-                                  Number(event.target.value) || 0,
-                                )
-                              }
-                            />
-                          </label>
-                          <label className="script-field">
-                            <span>衔接意图</span>
-                            <input
-                              value={transition?.note ?? ""}
-                              placeholder="例如：延续动作，让情绪自然过渡"
-                              onChange={(event) =>
-                                updateTransition(shot.id, nextShot.id, "note", event.target.value)
-                              }
-                            />
-                          </label>
+                          <ReviewField
+                            label="画面衔接"
+                            value={visualTransitionLabels[transition?.visualType ?? "cut"]}
+                          />
+                          <ReviewField
+                            label="声音衔接"
+                            value={audioTransitionLabels[transition?.audioType ?? "continuous"]}
+                          />
+                          <ReviewField
+                            label="过渡时长"
+                            value={`${transition?.durationSeconds ?? 0} 秒`}
+                          />
+                          <ReviewField
+                            label="衔接意图"
+                            value={transition?.note ?? "由 Agent 根据前后镜头关系判断"}
+                          />
                         </div>
                       </section>
                     )}
@@ -374,10 +202,6 @@ export function ScriptWorkbench({
                 );
               })}
             </div>
-
-            <button className="segment-add-shot" type="button" onClick={() => addShot(segment.id)}>
-              <Plus size={14} /> 为本段新增 Shot
-            </button>
           </article>
         ))}
       </div>
