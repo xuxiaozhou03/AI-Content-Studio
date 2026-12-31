@@ -2,16 +2,26 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectWorkspace } from "./ProjectWorkspace";
 
-const { importProjectMedia, isMediaImportAvailable, listProjectMedia } = vi.hoisted(() => ({
+const {
+  importProjectMedia,
+  isMediaImportAvailable,
+  isMediaProbeAvailable,
+  listProjectMedia,
+  probeProjectMedia,
+} = vi.hoisted(() => ({
   importProjectMedia: vi.fn(),
   isMediaImportAvailable: vi.fn(() => false),
+  isMediaProbeAvailable: vi.fn(() => false),
   listProjectMedia: vi.fn(),
+  probeProjectMedia: vi.fn(),
 }));
 
 vi.mock("../../services/mediaLibrary", () => ({
   importProjectMedia,
   isMediaImportAvailable,
+  isMediaProbeAvailable,
   listProjectMedia,
+  probeProjectMedia,
 }));
 
 const project = {
@@ -58,6 +68,8 @@ describe("ProjectWorkspace media library", () => {
     importProjectMedia.mockReset();
     listProjectMedia.mockReset().mockResolvedValue([]);
     isMediaImportAvailable.mockReturnValue(false);
+    isMediaProbeAvailable.mockReturnValue(false);
+    probeProjectMedia.mockReset();
   });
 
   it("keeps local file import disabled in browser preview mode", async () => {
@@ -72,6 +84,7 @@ describe("ProjectWorkspace media library", () => {
 
   it("shows project assets returned by the native import flow", async () => {
     isMediaImportAvailable.mockReturnValue(true);
+    isMediaProbeAvailable.mockReturnValue(true);
     importProjectMedia.mockResolvedValue({
       assets: [mediaAsset],
       importedCount: 1,
@@ -90,5 +103,28 @@ describe("ProjectWorkspace media library", () => {
     expect(screen.getByText("导入完成：新增 1 项，跳过 0 项。")).toBeInTheDocument();
     expect(screen.getByText("文件可用")).toBeInTheDocument();
     expect(importProjectMedia).toHaveBeenCalledWith(project.id);
+
+    probeProjectMedia.mockResolvedValue({
+      ...mediaAsset,
+      probe: {
+        durationMs: 12_500,
+        width: 1920,
+        height: 1080,
+        frameRate: 29.97,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        sampleRate: 48_000,
+        channels: 2,
+        hasVideo: true,
+        hasAudio: true,
+        formatName: "mov",
+        probedAtMs: 1_800_000_000_500,
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "解析信息" }));
+
+    expect(await screen.findByText(/00:00:12 · 1920 × 1080 · 29.97 fps/)).toBeInTheDocument();
+    expect(screen.getByText("已解析 interview.mov 的媒体信息。")).toBeInTheDocument();
+    expect(probeProjectMedia).toHaveBeenCalledWith(project.id, mediaAsset.id);
   });
 });

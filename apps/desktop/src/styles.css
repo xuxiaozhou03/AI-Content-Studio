@@ -4780,3 +4780,25 @@ body {
     justify-content: space-between;
   }
 }
+
+.project-media-asset-main small {
+  color: #b7a8ca;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.project-media-probe-button {
+  min-height: 27px;
+  padding: 0 9px;
+  border: 1px solid #51465f;
+  border-radius: 6px;
+  background: transparent;
+  color: #c7b5e8;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.project-media-probe-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

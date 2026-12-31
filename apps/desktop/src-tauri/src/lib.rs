@@ -505,7 +505,8 @@ pub fn run() {
             workspace_load,
             workspace_save,
             media::media_list,
-            media::media_import_files
+            media::media_import_files,
+            media::media_probe
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")

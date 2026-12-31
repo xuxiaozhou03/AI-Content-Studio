@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { importProjectMedia, isMediaImportAvailable, listProjectMedia } from "./mediaLibrary";
+import {
+  importProjectMedia,
+  isMediaImportAvailable,
+  isMediaProbeAvailable,
+  listProjectMedia,
+  probeProjectMedia,
+} from "./mediaLibrary";
 
 const { invoke, isTauri } = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -24,6 +30,10 @@ describe("local media library service", () => {
     await expect(importProjectMedia("project-1")).rejects.toThrow(
       "本地素材导入当前仅支持 macOS 桌面应用",
     );
+    expect(isMediaProbeAvailable()).toBe(false);
+    await expect(probeProjectMedia("project-1", "media-1")).rejects.toThrow(
+      "本地媒体信息解析仅在桌面应用中可用",
+    );
     expect(invoke).not.toHaveBeenCalled();
   });
 
@@ -46,6 +56,42 @@ describe("local media library service", () => {
       { id: "media-1", name: "interview.mov", availability: "available" },
     ]);
     expect(invoke).toHaveBeenCalledWith("media_list", { projectId: "project-1" });
+  });
+
+  it("probes one project asset through the native ffprobe command", async () => {
+    isTauri.mockReturnValue(true);
+    const asset = {
+      id: "media-3",
+      projectId: "project-1",
+      name: "interview.mov",
+      kind: "video" as const,
+      extension: "mov",
+      sizeBytes: 4_096,
+      importedAtMs: 1_800_000_000_000,
+      availability: "available" as const,
+      probe: {
+        durationMs: 12_500,
+        width: 1920,
+        height: 1080,
+        frameRate: 29.97,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        sampleRate: 48_000,
+        channels: 2,
+        hasVideo: true,
+        hasAudio: true,
+        formatName: "mov,mp4,m4a,3gp,3g2,mj2",
+        probedAtMs: 1_800_000_000_500,
+      },
+    };
+    invoke.mockResolvedValueOnce(asset);
+
+    expect(isMediaProbeAvailable()).toBe(true);
+    await expect(probeProjectMedia("project-1", "media-3")).resolves.toEqual(asset);
+    expect(invoke).toHaveBeenCalledWith("media_probe", {
+      projectId: "project-1",
+      mediaId: "media-3",
+    });
   });
 
   it("returns import counts and the refreshed project asset list", async () => {
