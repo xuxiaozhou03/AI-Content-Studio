@@ -33,7 +33,8 @@ const stageLabels: Record<WorkspaceStage, string> = {
 
 function createVersionId(): string {
   return (
-    globalThis.crypto?.randomUUID?.() ?? `version-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    globalThis.crypto?.randomUUID?.() ??
+    `version-${Date.now()}-${Math.random().toString(36).slice(2)}`
   );
 }
 
@@ -78,7 +79,9 @@ export function App() {
       .catch((error: unknown) => {
         if (cancelled) return;
         setPersistenceError(
-          error instanceof Error ? error.message : "读取本地项目数据失败，已停止自动保存以保护原始数据。",
+          error instanceof Error
+            ? error.message
+            : "读取本地项目数据失败，已停止自动保存以保护原始数据。",
         );
       });
 
@@ -95,7 +98,9 @@ export function App() {
         .then(() => setPersistenceError(null))
         .catch((error: unknown) => {
           setPersistenceError(
-            error instanceof Error ? error.message : "保存本地项目数据失败，请检查磁盘空间与应用权限。",
+            error instanceof Error
+              ? error.message
+              : "保存本地项目数据失败，请检查磁盘空间与应用权限。",
           );
         });
     }, 250);
@@ -144,10 +149,7 @@ export function App() {
     openProject(nextProject);
   }
 
-  function updateScriptDocument(
-    document: ScriptDocument | null,
-    label = "创作内容更新",
-  ) {
+  function updateScriptDocument(document: ScriptDocument | null, label = "创作内容更新") {
     if (!activeProject) return;
 
     setWorkspace((current) => {
