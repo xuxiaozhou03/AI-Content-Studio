@@ -57,6 +57,10 @@ jobs:
             echo "::endgroup::"
           done < <(pnpm exec prettier --list-different .)
           echo "::endgroup::"
+
+          echo "::group::Read-only Ruff diff"
+          python -m ruff format --diff apps/runtime || true
+          echo "::endgroup::"
           exit 1
       - run: pnpm lint
       - run: pnpm typecheck
