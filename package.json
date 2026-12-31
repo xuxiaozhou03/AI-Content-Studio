@@ -1,1 +1,19 @@
-{"name":"ai-content-studio","private":true,"version":"0.1.0","packageManager":"pnpm@10.12.1","scripts":{"dev":"pnpm --filter @studio/desktop tauri dev","dev:web":"pnpm --filter @studio/desktop dev","build":"pnpm --filter @studio/desktop build","lint":"pnpm --filter @studio/desktop lint","format:check":"prettier --check package.json pnpm-workspace.yaml tsconfig.base.json apps/desktop/package.json apps/desktop/tsconfig.json apps/desktop/vite.config.ts .github/workflows/ci.yml","typecheck":"pnpm --filter @studio/contracts typecheck && pnpm --filter @studio/desktop typecheck","test":"pnpm --filter @studio/contracts test && pnpm --filter @studio/desktop test","check":"pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"},"devDependencies":{"prettier":"3.5.3"}}
+{
+  "name": "ai-content-studio",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "dev": "pnpm --filter @studio/desktop tauri dev",
+    "dev:web": "pnpm --filter @studio/desktop dev",
+    "build": "pnpm --filter @studio/desktop build",
+    "lint": "pnpm --filter @studio/desktop lint",
+    "format:check": "prettier --check package.json pnpm-workspace.yaml",
+    "typecheck": "pnpm --filter @studio/contracts typecheck && pnpm --filter @studio/desktop typecheck",
+    "test": "pnpm --filter @studio/contracts test && pnpm --filter @studio/desktop test",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "prettier": "3.5.3"
+  }
+}
