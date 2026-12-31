@@ -3357,3 +3357,231 @@ body {
     font-size: 19px;
   }
 }
+
+
+/* Segment-centered storyboard: each shot owns its visual, sound and asset intent. */
+.project-workspace-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.project-asset-library-toggle {
+  min-height: 35px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #514766;
+  border-radius: 7px;
+  color: #d6c8f3;
+  background: #24212d;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.project-asset-library-toggle:hover {
+  border-color: #8d76b7;
+  background: #2d2838;
+}
+
+.project-stage-navbar {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.project-asset-library {
+  margin: 14px 0 20px;
+  padding: 18px;
+  border: 1px solid #3a3544;
+  border-radius: 10px;
+  background: #1b1a20;
+}
+
+.project-asset-library-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.project-asset-library-heading h2 {
+  margin: 7px 0;
+  color: #ece7f3;
+  font-size: 17px;
+}
+
+.project-asset-library-heading p {
+  margin: 0;
+  color: #8c8794;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.project-asset-library-count {
+  color: #b9a5e8;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.project-asset-library-empty {
+  min-height: 150px;
+  margin-top: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed #403b49;
+  border-radius: 8px;
+  color: #9f8acb;
+  text-align: center;
+  background: #19181e;
+}
+
+.project-asset-library-empty strong {
+  color: #e4ddec;
+  font-size: 12px;
+}
+
+.project-asset-library-empty span,
+.project-asset-library-empty small {
+  max-width: 520px;
+  color: #898391;
+  font-size: 9px;
+  line-height: 1.7;
+}
+
+.project-asset-library-empty small {
+  color: #b39b70;
+}
+
+.segment-shot-list {
+  display: grid;
+  gap: 9px;
+  margin-top: 5px;
+}
+
+.segment-shot-card {
+  padding: 13px;
+  border: 1px solid #393442;
+  border-radius: 8px;
+  background: #211f28;
+}
+
+.segment-shot-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.segment-shot-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.segment-shot-heading span {
+  color: #a995dc;
+  font: 9px ui-monospace, monospace;
+}
+
+.segment-shot-heading strong {
+  color: #e3ddea;
+  font-size: 10px;
+}
+
+.segment-shot-remove {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #49404e;
+  border-radius: 6px;
+  color: #a79aaa;
+  background: transparent;
+  cursor: pointer;
+}
+
+.segment-shot-remove:hover {
+  color: #efb5b5;
+  border-color: #795454;
+}
+
+.segment-shot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.segment-shot-asset-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid #393541;
+  font-size: 9px;
+}
+
+.segment-shot-asset-status span {
+  color: #8f8999;
+}
+
+.segment-shot-asset-status strong {
+  color: #c7ae7c;
+  font-weight: 500;
+}
+
+.segment-shot-asset-status small {
+  color: #777381;
+}
+
+.segment-add-shot {
+  min-height: 31px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px dashed #5a4b70;
+  border-radius: 6px;
+  color: #c8b6eb;
+  background: #25212d;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.segment-add-shot:hover {
+  border-color: #9b83c9;
+  background: #30293d;
+}
+
+@media (max-width: 900px) {
+  .project-workspace-actions {
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .segment-shot-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .project-stage-navbar {
+    grid-template-columns: repeat(3, minmax(145px, 1fr));
+  }
+
+  .project-asset-library {
+    padding: 13px;
+  }
+
+  .segment-shot-asset-status {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
