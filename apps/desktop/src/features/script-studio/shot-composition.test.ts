@@ -54,6 +54,24 @@ describe("Shot composition", () => {
     expect(getShotCompositionIssues(composition)).toHaveLength(1);
   });
 
+
+  it("rejects invalid timing and crop geometry", () => {
+    const composition = createMockShotComposition({
+      shotId: "shot-invalid",
+      script: "旁白",
+      visualSearchIntent: "近景",
+      audioDescription: "",
+      subtitleText: "字幕",
+      durationMs: 3000,
+    });
+    composition.visual[0]!.crop = { x: 0.8, y: 0, width: 0.4, height: 1 };
+    composition.subtitle[0]!.endMs = 0;
+
+    expect(getShotCompositionIssues(composition)).toEqual(
+      expect.arrayContaining(["画面裁切范围无效", "字幕时间范围无效"]),
+    );
+  });
+
   it("reports no blocking issues when all visual and audio sources are resolved", () => {
     const composition: ShotComposition = {
       schemaVersion: 1,
