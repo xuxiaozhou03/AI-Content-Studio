@@ -9,7 +9,11 @@ flowchart TD
   U["Creator"] --> C["Client：项目 / 创作 / 素材 / 制作 / 成片"]
   C <--> R["Local Runtime"]
   R --> W["Workflow & Task Engine"]
+  R --> I["Creator Identity Engine：风格档案 / 样例 / 规则 / 反馈"]
+  R --> L["Local Model Runtime：端侧模型调度"]
   R --> A["Agent Runtime：共享运行时"]
+  A <--> I
+  A <--> L
   A <--> P["Provider Registry & Adapters"]
   P <--> P1["Claude Code"]
   P <--> P2["Codex"]
@@ -58,7 +62,29 @@ Local Runtime 是桌面应用在用户本机启动和管理的本地执行层，
 
 优先使用本地数据库与项目目录；具体数据库和桌面壳技术在检查现有代码后确定，不在文档阶段预先锁死。
 
-## 4. Provider Registry：宿主 AI 工具接入
+## 4. Creator Identity Engine：创作者风格系统
+
+Creator Identity Engine 是 Studio 的核心智能资产层，为 Topic、Research、Script、Asset、Audio、Editing 和 Quality 提供可追溯的创作者表达上下文。它不是单个 Prompt，也不等于模仿词汇或口头禅。
+
+核心数据：
+- **CreatorProfile**：稳定的观点倾向、思考/论证方式、叙事习惯、语言特征、情绪表达和视听审美。
+- **StyleVariant**：栏目、平台、题材或视频形式下的风格变体，与基础 CreatorProfile 关联。
+- **StyleExample**：历史作品中的正向/反向段落、上下文、来源和创作者标注。
+- **StyleRule**：创作者明确认可、拒绝或限制的表达规则，记录证据、适用范围和版本。
+- **FeedbackMemory**：对生成稿件的接受、删除、改写、替换和明确评价；区分一次性意见与稳定偏好。
+
+风格提取必须基于真实作品、转录、脚本和创作者反馈。推断特征保留置信度与证据引用；人工确认的规则优先于模型推断。历史作品只作为学习材料，不应机械复制整段表达。
+
+### Script Agent 的风格化生成链路
+
+1. **观点形成**：从 Brief 与 ResearchPack 提炼核心命题、独特判断、反常识角度、论点和证据链，产出 Thesis/ArgumentMap。
+2. **叙事设计**：设计 Hook、Beat 顺序、信息释放、悬念/反差/转折、情绪曲线和段落目的，产出 NarrativePlan。
+3. **风格化表达**：检索相关 StyleExample，应用 CreatorProfile、StyleVariant 和 StyleRule，生成旁白与视听提示，产出 ScriptDocument。
+4. **风格审核与学习**：检查表达是否空泛、模板化或偏离已确认风格；创作者逐段修改/接受/拒绝，反馈进入待确认的 FeedbackMemory。
+
+观点、叙事和语言风格分别表示与审核，避免把“像某个创作者说话”误当成“具备该创作者的思考方式”。Creator Identity 上下文还应被镜头选择、声音设计和剪辑节奏引用。
+
+## 5. Provider Registry：宿主 AI 工具接入
 
 ### Provider 生命周期
 
@@ -80,7 +106,7 @@ Claude Code、Codex 等按各自正式支持的 CLI/SDK 接口接入。ChatGPT �
 
 备用切换必须考虑任务是否幂等、是否已产生副作用，以及上下文能否安全恢复；不能在不确定任务状态时盲目重复执行。
 
-## 5. Agent Runtime 与职责
+## 6. Agent Runtime 与职责
 
 所有 Agent 使用统一任务协议、上下文接口、工具权限和产物版本管理。
 
@@ -96,7 +122,7 @@ Claude Code、Codex 等按各自正式支持的 CLI/SDK 接口接入。ChatGPT �
 
 Agent 可以由同一个 Provider 执行，也可以按任务路由给不同 Provider。Agent 不直接管理自己的数据库或任意执行宿主命令。
 
-## 6. Media Intelligence：Captae 能力集成
+## 7. Media Intelligence：Captae 能力集成
 
 Captae 是本地素材基础设施的首选研究与复用对象。目标是复用成熟模块，而不是把 Captae 整个产品当作 Studio 的创作流程。
 
@@ -116,7 +142,7 @@ Studio 侧补充：
 
 集成策略：先审查 Captae 当前代码、模块边界、API、依赖和许可证；独立进程/API 集成、合规代码复用或借鉴重写由评估结果决定。Captae 的 AGPL-3.0-or-later 需要专项许可证评估，不能假设进程隔离自动消除义务。
 
-## 7. 核心创作数据契约
+## 8. 核心创作数据契约
 
 ### ScriptDocument
 
@@ -139,7 +165,7 @@ Studio 自己定义有版本的中间表示，至少包括：
 
 时间使用明确 timebase，避免浮点秒数累计造成帧漂移。
 
-## 8. Media Engine：代码化视频生产
+## 9. Media Engine：代码化视频生产
 
 ```mermaid
 flowchart LR
@@ -162,13 +188,13 @@ flowchart LR
 
 Agent 只调用有参数 Schema 的媒体工具，不直接拼接任意 Shell。原素材只读，中间文件、缓存和成片写入项目工作目录。
 
-## 9. Audio 与 Quality
+## 10. Audio 与 Quality
 
 Audio Agent 规划旁白、TTS/录音、语音对齐、音乐、音效、环境声、ducking、淡入淡出和响度。声音来源和授权必须可追溯。
 
 Quality Agent 检查观点/事实、叙事推进、镜头匹配、重复/错时空、节奏、音画同步、字幕、黑帧/静音/编码问题和素材权利。报告需定位到 Beat、Shot、时间码或音轨，给出证据、严重度和建议动作。可逆问题自动返工并复检，未解决问题交用户审核。
 
-## 10. 安全与可靠性
+## 11. 安全与可靠性
 
 - 文件访问限定在项目工作区和明确授权的素材目录。
 - 下载来源、许可、使用限制和处理记录可追溯。
@@ -177,7 +203,17 @@ Quality Agent 检查观点/事实、叙事推进、镜头匹配、重复/错时�
 - 任务支持取消、超时、重试、恢复和幂等保护。
 - 日志不记录密钥或认证凭据；Provider 凭据使用宿主工具自己的认证机制。
 
-## 11. MVP 验证顺序
+## 12. Local Model Runtime：端侧模型运行时
+
+Local Model Runtime 是 Local Runtime 内的统一模型执行模块，不是另一个 Agent，也不要求每个模型常驻内存。它负责模型清单/版本、下载与校验、硬件探测、模型加载/卸载、任务路由、批量推理、缓存、性能与质量评估。
+
+按统一能力接口暴露：`transcribe_audio`、`align_subtitles`、`embed_text`、`embed_image`、`analyze_shot`、`score_visual_quality`、`rank_candidates`、`retrieve_style_examples`、`classify_text`。实际能力由经过验证的模型或传统媒体算法实现，接口不绑定某个模型厂商。
+
+优先任务：ASR 与字幕对齐；图文 Embedding 和语义检索；场景/物体/动作/构图特征；清晰度、模糊、运动等镜头质量信号；候选镜头排序；风格样例检索与文本分类。小型语言模型可生成受 Schema 约束的标签和初稿，但不独立决定创作观点或最终剪辑。
+
+运行策略：探测 CPU/GPU/NPU、可用内存和推理后端；按任务动态加载/卸载，支持批处理、缓存和取消；记录模型版本、硬件、耗时、置信度和结果来源。模型不可用时明确降级，不阻塞核心工作流。模型权重、代码和训练数据的许可证分别审查。初期优先预训练模型 + 检索 + 规则；积累创作者确认的镜头选择和脚本修改数据后，再评估训练专用 Reranker 或微调小模型。
+
+## 13. MVP 验证顺序
 
 1. Client + Local Runtime：项目创建、工作区、任务状态和本地持久化。
 2. Provider Registry：发现 Claude Code/Codex，检测状态，完成真实调用和 Agent 路由。
