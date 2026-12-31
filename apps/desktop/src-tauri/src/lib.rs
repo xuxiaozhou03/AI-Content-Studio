@@ -675,7 +675,8 @@ fn media_list(
     app: tauri::AppHandle,
     project_id: String,
 ) -> Result<Vec<MediaAssetSummary>, String> {
-    if project_id.trim().is_empty() || project_id.len() > 256 {
+    let project_id = project_id.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256 {
         return Err("项目标识无效。".into());
     }
     let snapshot = load_media_library(&app)?;
@@ -692,7 +693,8 @@ fn media_import_files(
     app: tauri::AppHandle,
     project_id: String,
 ) -> Result<MediaImportResult, String> {
-    if project_id.trim().is_empty() || project_id.len() > 256 {
+    let project_id = project_id.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256 {
         return Err("项目标识无效。".into());
     }
 
@@ -744,9 +746,13 @@ fn media_import_files(
             .unwrap_or_default()
             .as_millis()
             .min(u64::MAX as u128) as u64;
-        let kind = classify_media_extension(&extension)
-            .expect("supported media extension was checked above")
-            .to_string();
+        let kind = match classify_media_extension(&extension) {
+            Some(kind) => kind.to_string(),
+            None => {
+                skipped_count += 1;
+                continue;
+            }
+        };
 
         snapshot.assets.push(MediaAssetRecord {
             id: Uuid::new_v4().to_string(),
