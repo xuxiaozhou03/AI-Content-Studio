@@ -12,7 +12,7 @@ const labels: Record<HypothesisState, string> = {
 
 export function StateLabel({ state }: StateLabelProps) {
   return (
-    <span className={`identity-state ${state}`} role="status">
+    <span className={`identity-state ${state}`} role="status" aria-label={labels[state]}>
       {labels[state]}
     </span>
   );
