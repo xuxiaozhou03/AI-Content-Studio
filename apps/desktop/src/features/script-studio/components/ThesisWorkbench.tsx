@@ -3,11 +3,10 @@ import type { ThesisPlan } from "../model";
 interface ThesisWorkbenchProps {
   plan: ThesisPlan;
   onChange: (plan: ThesisPlan) => void;
-  onContinue: () => void;
   onSelect: (label: string, text: string) => void;
 }
 
-export function ThesisWorkbench({ plan, onChange, onContinue, onSelect }: ThesisWorkbenchProps) {
+export function ThesisWorkbench({ plan, onChange, onSelect }: ThesisWorkbenchProps) {
   void onChange;
 
   return (
@@ -73,14 +72,6 @@ export function ThesisWorkbench({ plan, onChange, onContinue, onSelect }: Thesis
 
       <div className="script-panel-footer">
         <p>这是供审核的论证结构，不代表事实已核验。修改请通过底部 AI 对话完成。</p>
-        <button
-          className="script-primary-action"
-          type="button"
-          onClick={onContinue}
-          disabled={!plan.mainThesis.trim()}
-        >
-          继续讨论叙事方向 <span>→</span>
-        </button>
       </div>
     </section>
   );
