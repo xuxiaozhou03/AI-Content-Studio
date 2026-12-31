@@ -45,12 +45,12 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 #### P0-00 正式桌面工程骨架
 
 - **目标**：建立可持续演进的正式桌面产品工程，使后续原型功能直接在产品代码库中开发，不再进行一次性原型迁移。
-- **范围**：Tauri 2 + Rust 桌面宿主；React + TypeScript + Vite 前端；Python Local Runtime 独立进程；版本化前后端契约；基础项目脚手架、开发命令、测试和构建流水线。首期只实现启动、健康状态和最小通信，不提前实现完整业务能力。
-- **依赖**：确认目标操作系统与开发环境；选定并锁定兼容依赖版本。
+- **范围**：首期仅支持 macOS（开发与验收以 macOS 为准）；Tauri 2 + Rust 桌面宿主；React + TypeScript + Vite 前端；Python Local Runtime 独立进程；版本化前后端契约；基础项目脚手架、开发命令、测试和构建流水线。首期只实现启动、健康状态和最小通信，不提前实现完整业务能力。架构保持跨平台可演进，业务层不得依赖 macOS 专属实现。
+- **依赖**：首期目标平台已确认为 macOS；确认实际开发机器的 macOS 版本与芯片架构（Apple Silicon / Intel），并选定、锁定兼容依赖版本。
 - **交付物**：可运行的桌面工程；清晰的前端/宿主/Runtime/契约边界；开发与构建说明；基础 CI 检查；启动、通信和故障诊断测试。
-- **验证**：从干净环境按文档安装依赖并启动；验证 Tauri 桌面壳加载 React 页面、受控启动/停止 Local Runtime、完成健康检查和契约通信；执行 lint、typecheck、test、build。
-- **验收标准**：不是单文件 HTML 或临时演示；React 页面、业务逻辑和数据访问分层；Runtime 不依赖前端生命周期执行长任务；Mock 与真实 Runtime 通过同一契约/Adapter 切换；Tauri 权限最小化；本地 API 若启用仅监听 loopback 并有会话认证；所有基础检查通过。
-- **失败处理**：若跨平台子进程管理或通信不稳定，先缩小支持平台/通信方式并记录 ADR；不得退回单文件原型，也不得把 Agent/媒体业务塞入 Rust 或前端。
+- **验证**：在 macOS 干净环境按文档安装依赖并启动；验证 Tauri 桌面壳加载 React 页面、受控启动/停止 Local Runtime、完成健康检查和契约通信；执行 lint、format check、typecheck、test、production build。记录 macOS 版本、CPU 架构及关键工具链版本。
+- **验收标准**：macOS 上桌面窗口正常启动；React 页面通过 Tauri 正常运行；Runtime 在本机启动且只能通过约定接口访问；不是单文件 HTML 或临时演示；React 页面、业务逻辑和数据访问分层；Runtime 不依赖前端生命周期执行长任务；Mock 与真实 Runtime 通过同一契约/Adapter 切换；Tauri 权限最小化；本地 API 若启用仅监听 loopback 并有会话认证；所有基础检查通过。
+- **失败处理**：首期只要求 macOS 跑通；若 macOS 子进程管理或通信不稳定，先缩小通信方式并记录 ADR。不得退回单文件原型，也不得把 Agent/媒体业务塞入 Rust 或前端。
 
 #### P0-01 Creator Studio 原型
 - **目标**：验证创作者能否理解并控制自己的动态风格档案。
@@ -246,7 +246,7 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 
 ### 决策
 
-原型不采用一次性 HTML 或独立演示工程。从 P0 开始即建立正式桌面应用工程，采用 **Tauri 2 + React + TypeScript + Vite**。P0 Creator Studio 是正式产品的第一个可运行纵向切片；后续 Script Studio、Visual & Audio Studio 等功能在同一应用中持续开发。
+原型不采用一次性 HTML 或独立演示工程。从 P0 开始即建立正式桌面应用工程，采用 **Tauri 2 + React + TypeScript + Vite**。**首期目标平台为 macOS**，先在 macOS 完成工程启动、Runtime 生命周期和通信验收；架构保持跨平台可演进，不在领域逻辑中耦合 macOS 专属实现。P0 Creator Studio 是正式产品的第一个可运行纵向切片；后续 Script Studio、Visual & Audio Studio 等功能在同一应用中持续开发。
 
 目标是避免“原型做完再迁移到桌面端”。允许在验证中迭代业务模型和组件，但不计划把原型整体推倒重写。
 
@@ -295,10 +295,10 @@ packages/
 
 - **目标**：建立可持续开发的正式桌面应用骨架，证明 Tauri、React 前端与 Local Runtime 的边界可行。
 - **范围**：Tauri 2 应用、React/TypeScript/Vite、工程脚本、基础路由/布局、契约包、Runtime 健康检查与最小通信；不实现完整业务。
-- **依赖**：确认开发平台、Rust/Node/Python 工具链和目标操作系统。
+- **依赖**：首期目标平台已确认为 macOS；记录开发机器 macOS 版本、Apple Silicon/Intel 架构及 Rust/Node/Python 工具链版本。
 - **交付物**：可运行桌面应用、前端工程、最小 Local Runtime、通信契约、开发说明和 CI 检查。
-- **验证方法**：干净环境安装依赖并启动；执行 lint、format check、typecheck、tests、production build；从桌面端请求 Runtime 健康状态；关闭/重启应用验证 Runtime 生命周期和错误提示。
-- **验收标准**：桌面窗口正常启动；React 页面通过 Tauri 正常运行；Runtime 在本机启动且只能通过约定接口访问；前后端契约校验通过；基础 CI 全绿；没有把业务逻辑塞入 Rust 壳或页面组件。
+- **验证方法**：在 macOS 干净环境安装依赖并启动；执行 lint、format check、typecheck、tests、production build；从桌面端请求 Runtime 健康状态；关闭/重启应用验证 Runtime 生命周期和错误提示；记录系统版本、CPU 架构和工具链版本。
+- **验收标准**：macOS 桌面窗口正常启动；React 页面通过 Tauri 正常运行；Runtime 在本机启动且只能通过约定接口访问；前后端契约校验通过；基础 CI 全绿；没有把业务逻辑塞入 Rust 壳或页面组件。
 - **失败处理**：先缩小到单一操作系统和最小健康检查；排查 Tauri 插件权限、进程生命周期和 IPC 方案，不退回单文件 HTML 原型。
 
 P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-02/P0-03 以及 P1+ 逐步把 Mock Repository 替换为真实 Runtime 能力。
