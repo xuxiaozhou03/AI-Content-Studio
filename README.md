@@ -46,3 +46,8 @@
 ## 执行与验收原则
 
 项目采用“原型 → 技术 PoC → 数据契约/架构确认 → 纵向切片 → 成片验收”的顺序。每个任务都必须定义目标、范围、依赖、交付物、验证方法、可判定的验收标准和失败处理；有测试记录或人工评审证据后才能标记通过。详细任务拆分、黄金测试案例、Definition of Done 和变更控制见 [MVP 路线图](roadmap/MVP.md)。
+
+
+## 桌面应用工程
+
+项目从原型阶段即采用正式桌面应用工程：**Tauri 2 + React + TypeScript + Vite**。Creator Studio 是第一个可运行产品切片，不另做一次性 HTML 演示。前端通过稳定契约连接本机 Local Runtime；Runtime 负责工作流、Agent、数据和媒体任务，Tauri/Rust 负责桌面宿主能力。详细工程边界与验收任务见 [MVP 路线图](roadmap/MVP.md) 和 [系统架构](docs/SYSTEM.md)。
