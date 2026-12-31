@@ -65,7 +65,10 @@ describe("GlobalAiComposer mock review flow", () => {
     expect(proposed.thesis.mainThesis).toContain("越忙越难专注");
 
     fireEvent.click(screen.getByRole("button", { name: "撤销本次应用" }));
-    expect(onDocumentChange).toHaveBeenLastCalledWith(null);
+    expect(onDocumentChange).toHaveBeenLastCalledWith(
+      null,
+      "撤销建议 · Mock Agent · 观点结构修改建议",
+    );
     expect(screen.getByText("已撤销")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "恢复此版本" }));
