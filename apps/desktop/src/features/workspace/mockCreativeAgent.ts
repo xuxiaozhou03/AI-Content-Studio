@@ -167,23 +167,56 @@ export function createMockCreativeSuggestion(
     });
     document.beats = beats;
   } else {
-    const segments = createScriptSegments(document.beats, document.brief);
-    const firstShot = segments[0]?.shots[0];
-    if (firstShot) {
-      firstShot.script =
-        "你有没有发现，有时候一天从早忙到晚，真正重要的事情却一件也没推进？问题可能不是时间太少，而是注意力一直在被打断。";
-      firstShot.visual =
-        "桌面近景：消息提示不断亮起，人物在多个窗口间切换；镜头缓慢推近，突出注意力被打断的状态。";
-      firstShot.audio =
-        "近距离键盘声与消息提示音逐渐叠加；旁白进入后压低提示音，音乐保持克制。";
-      firstShot.subtitle = "忙了一整天，重要的事却没推进？";
+    const segments = document.segments.length
+      ? document.segments.map((segment) => ({
+          ...segment,
+          shots: segment.shots.map((shot) => ({ ...shot })),
+        }))
+      : createScriptSegments(document.beats, document.brief);
+    const targetSegment =
+      segments.find((segment) => context.label.includes(segment.title)) ?? segments[0];
+    const targetShot =
+      targetSegment?.shots.find((shot) => context.label.includes(shot.title)) ??
+      targetSegment?.shots[0];
+
+    if (targetShot) {
+      const nextValues = {
+        script:
+          "你有没有发现，有时候一天从早忙到晚，真正重要的事情却一件也没推进？问题可能不是时间太少，而是注意力一直在被打断。",
+        visual:
+          "桌面近景：消息提示不断亮起，人物在多个窗口间切换；镜头缓慢推近，突出注意力被打断的状态。",
+        audio:
+          "近距离键盘声与消息提示音逐渐叠加；旁白进入后压低提示音，音乐保持克制。",
+        subtitle: "忙了一整天，重要的事却没推进？",
+      };
+      changes.push(
+        {
+          id: "shot-script",
+          label: "Script · 脚本 / 旁白",
+          before: targetShot.script || "尚未提供",
+          after: nextValues.script,
+        },
+        {
+          id: "shot-visual",
+          label: "Visual · 镜头画面",
+          before: targetShot.visual || "尚未提供",
+          after: nextValues.visual,
+        },
+        {
+          id: "shot-audio",
+          label: "Audio · 声音设计",
+          before: targetShot.audio || "留空",
+          after: nextValues.audio,
+        },
+        {
+          id: "shot-subtitle",
+          label: "Subtitle · 字幕 / 屏幕文字",
+          before: targetShot.subtitle || "留空",
+          after: nextValues.subtitle,
+        },
+      );
+      Object.assign(targetShot, nextValues);
     }
-    changes.push({
-      id: "shot-opening",
-      label: "开场 Shot · Script / Visual / Audio / Subtitle",
-      before: document.segments[0]?.shots[0]?.visual ?? "尚未形成镜头",
-      after: firstShot?.visual ?? "生成镜头结构",
-    });
     document.segments = segments;
   }
 
