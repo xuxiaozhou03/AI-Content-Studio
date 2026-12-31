@@ -1,8 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { Activity, LayoutDashboard, Settings2, Sparkles, WandSparkles } from "lucide-react";
-import type { RuntimeStatus } from "@studio/contracts";
-import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
-import { CreatorDirectory } from "../features/workspace/CreatorDirectory";
+import { useMemo, useState } from "react";
 import { GlobalAiComposer } from "../features/workspace/GlobalAiComposer";
 import { ProjectOverview } from "../features/workspace/ProjectOverview";
 import { ProjectWorkspace } from "../features/workspace/ProjectWorkspace";
@@ -15,102 +11,51 @@ import {
   type WorkspaceStage,
 } from "../features/workspace/model";
 import type { ScriptDocument } from "../features/script-studio/model";
-import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
 
-type AppView = "overview" | "creators" | "creator-detail" | "project";
-
-const runtimeLabels: Record<RuntimeStatus["state"], string> = {
-  stopped: "Runtime 已停止",
-  starting: "Runtime 启动中",
-  running: "Runtime 运行中",
-  error: "Runtime 异常",
-  unavailable: "Runtime 未连接",
-};
+type AppView = "projects" | "project";
 
 const stageLabels: Record<WorkspaceStage, string> = {
-  script: "创作设计",
-  editing: "剪辑合成",
-  quality: "质量与交付",
+  brief: "创作简报",
+  thesis: "观点",
+  narrative: "叙事设计",
+  script: "镜头 / 脚本",
+  preview: "合成预览",
+  delivery: "交付",
 };
 
-function RuntimeControl({ status, onToggle }: { status: RuntimeStatus; onToggle: () => void }) {
-  return (
-    <button className="runtime-control" type="button" onClick={onToggle}>
-      <Activity size={14} />
-      <span>{runtimeLabels[status.state]}</span>
-    </button>
-  );
-}
-
 export function App() {
-  const [runtime, setRuntime] = useState<RuntimeStatus>({
-    state: "unavailable",
-    message: "正在检查本地运行时…",
-  });
-  const [runtimeBusy, setRuntimeBusy] = useState(false);
-  const [view, setView] = useState<AppView>("overview");
+  const [view, setView] = useState<AppView>("projects");
   const [projects, setProjects] = useState(initialProjects);
-  const [creators, setCreators] = useState(initialCreators);
+  const [creators] = useState(initialCreators);
   const [activeProject, setActiveProject] = useState<ProjectSummary | null>(null);
-  const [activeCreator, setActiveCreator] = useState<CreatorSummary | null>(null);
-  const [stage, setStage] = useState<WorkspaceStage>("script");
+  const [stage, setStage] = useState<WorkspaceStage>("brief");
   const [scriptDocuments, setScriptDocuments] = useState<Record<string, ScriptDocument | null>>({});
   const [selectionContext, setSelectionContext] = useState<AiSelectionContext | null>(null);
 
   const activeScriptDocument = activeProject ? (scriptDocuments[activeProject.id] ?? null) : null;
   const aiScopeLabel = useMemo(
-    () => (activeProject ? `项目：${activeProject.title}` : "全局创作空间"),
+    () => (activeProject ? `项目：${activeProject.title}` : "视频项目"),
     [activeProject],
   );
 
-  useEffect(() => {
-    let active = true;
-
-    const update = () => {
-      void getRuntimeStatus().then((status) => {
-        if (active) setRuntime(status);
-      });
-    };
-
-    update();
-    const timer = window.setInterval(update, 5000);
-
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  async function toggleRuntime() {
-    if (runtimeBusy) return;
-
-    setRuntimeBusy(true);
-    try {
-      const result = runtime.state === "running" ? await stopRuntime() : await startRuntime();
-      setRuntime(result.status);
-    } catch (error) {
-      setRuntime({
-        state: "error",
-        message: error instanceof Error ? error.message : "运行时操作失败",
-      });
-    } finally {
-      setRuntimeBusy(false);
-    }
-  }
-
   function openProject(project: ProjectSummary) {
     setActiveProject(project);
-    setActiveCreator(null);
-    setStage("script");
+    setStage("brief");
     setSelectionContext(null);
     setView("project");
+  }
+
+  function returnToProjects() {
+    setActiveProject(null);
+    setSelectionContext(null);
+    setView("projects");
   }
 
   function createProject(title: string, creator: CreatorSummary) {
     const nextProject: ProjectSummary = {
       id: `project-${Date.now()}`,
       title,
-      description: "从一个创作意图开始，逐步形成观点、叙事和视听表达。",
+      description: "从创作意图出发，逐步形成观点、叙事和完整视频表达。",
       creatorId: creator.id,
       creatorName: creator.name,
       status: "创作中",
@@ -123,56 +68,20 @@ export function App() {
     openProject(nextProject);
   }
 
-  function createCreator() {
-    const nextCreator: CreatorSummary = {
-      id: `creator-${Date.now()}`,
-      name: `新创作者 ${creators.length + 1}`,
-      tagline: "待建立风格画像",
-      focus: "通过作品、创作选择和反馈逐步形成独立的创作者身份。",
-      works: 0,
-      rules: 0,
-      accent: "violet",
-    };
-
-    setCreators((current) => [...current, nextCreator]);
-    setSelectionContext(null);
-    setActiveCreator(nextCreator);
-    setView("creator-detail");
-  }
-
   function updateScriptDocument(document: ScriptDocument | null) {
     if (!activeProject) return;
-    setScriptDocuments((current) => ({
-      ...current,
-      [activeProject.id]: document,
-    }));
-  }
-
-  function selectCreator(creator: CreatorSummary) {
-    setSelectionContext(null);
-    setActiveCreator(creator);
-    setView("creator-detail");
+    setScriptDocuments((current) => ({ ...current, [activeProject.id]: document }));
   }
 
   function captureSelection() {
     const selectedText = window.getSelection()?.toString().trim();
-
     if (!selectedText) {
       setSelectionContext(null);
       return;
     }
 
-    const label =
-      view === "project"
-        ? `${stageLabels[stage]}选区`
-        : view === "creator-detail"
-          ? "创作者档案选区"
-          : view === "creators"
-            ? "创作者目录选区"
-            : "创作总览选区";
-
     const nextContext: AiSelectionContext = {
-      label,
+      label: view === "project" ? `${stageLabels[stage]}选区` : "项目列表选区",
       text: selectedText.slice(0, 600),
     };
 
@@ -182,79 +91,16 @@ export function App() {
       nextContext.stage = stage;
     }
 
-    if (view === "creator-detail" && activeCreator) {
-      nextContext.creatorId = activeCreator.id;
-    }
-
     setSelectionContext(nextContext);
   }
 
-  let scopeLabel = "全局创作空间";
-  let scopeKey: string = view;
-  if (view === "project" && activeProject) {
-    scopeLabel = aiScopeLabel;
-    scopeKey = `project:${activeProject.id}`;
-  } else if (view === "creator-detail" && activeCreator) {
-    scopeLabel = `创作者档案：${activeCreator.name}`;
-    scopeKey = `creator:${activeCreator.id}`;
-  }
+  const scopeLabel = activeProject ? aiScopeLabel : "视频项目";
+  const scopeKey = activeProject ? `project:${activeProject.id}` : "projects";
 
   return (
-    <div className="studio-v2">
-      <header className="studio-topbar">
-        <button
-          className="studio-brand"
-          type="button"
-          onClick={() => {
-            setView("overview");
-            setSelectionContext(null);
-          }}
-        >
-          <span className="studio-brand-mark">
-            <WandSparkles size={18} />
-          </span>
-          <span>
-            <strong>AI CONTENT STUDIO</strong>
-            <small>CREATIVE PRODUCTION SYSTEM</small>
-          </span>
-        </button>
-
-        <nav className="studio-primary-nav" aria-label="主导航">
-          <button
-            className={view === "overview" || view === "project" ? "active" : ""}
-            type="button"
-            onClick={() => {
-              setView("overview");
-              setSelectionContext(null);
-            }}
-          >
-            <LayoutDashboard size={15} />
-            创作总览
-          </button>
-          <button
-            className={view === "creators" || view === "creator-detail" ? "active" : ""}
-            type="button"
-            onClick={() => {
-              setView("creators");
-              setActiveProject(null);
-              setSelectionContext(null);
-            }}
-          >
-            <Sparkles size={15} />
-            创作者档案
-          </button>
-        </nav>
-
-        <div className="studio-topbar-actions">
-          <RuntimeControl status={runtime} onToggle={() => void toggleRuntime()} />
-          <button className="studio-icon-button" type="button" aria-label="设置" disabled>
-            <Settings2 size={16} />
-          </button>
-        </div>
-      </header>
-
+    <div className="studio-v2 studio-project-first">
       <main className="studio-main" onMouseUp={captureSelection} onKeyUp={captureSelection}>
-        {view === "overview" && (
+        {view === "projects" && (
           <ProjectOverview
             projects={projects}
             creators={creators}
@@ -262,44 +108,19 @@ export function App() {
             onCreateProject={createProject}
           />
         )}
-
-        {view === "creators" && (
-          <CreatorDirectory
-            creators={creators}
-            onSelectCreator={selectCreator}
-            onCreateCreator={createCreator}
-          />
-        )}
-
-        {creators.map((creator) => (
-          <div
-            className="workspace-page creator-detail-page"
-            hidden={view !== "creator-detail" || activeCreator?.id !== creator.id}
-            key={creator.id}
-          >
-            <CreatorStudio
-              creatorName={creator.name}
-              onBack={() => {
-                setSelectionContext(null);
-                setView("creators");
-              }}
-            />
-          </div>
-        ))}
-
         {view === "project" && activeProject && (
           <ProjectWorkspace
             key={activeProject.id}
             project={activeProject}
             stage={stage}
             scriptDocument={activeScriptDocument}
+            onBack={returnToProjects}
             onStageChange={setStage}
             onScriptDocumentChange={updateScriptDocument}
             onSelectionChange={setSelectionContext}
           />
         )}
       </main>
-
       <GlobalAiComposer
         scopeLabel={scopeLabel}
         scopeKey={scopeKey}

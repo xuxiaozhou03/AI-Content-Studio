@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Clapperboard,
+  Download,
+  Eye,
+  FileVideo,
   FolderOpen,
-  Layers3,
-  Scissors,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
@@ -16,6 +16,7 @@ interface ProjectWorkspaceProps {
   project: ProjectSummary;
   stage: WorkspaceStage;
   scriptDocument: ScriptDocument | null;
+  onBack: () => void;
   onStageChange: (stage: WorkspaceStage) => void;
   onScriptDocumentChange: (document: ScriptDocument | null) => void;
   onSelectionChange: (context: AiSelectionContext | null) => void;
@@ -24,33 +25,22 @@ interface ProjectWorkspaceProps {
 const stages: {
   id: WorkspaceStage;
   label: string;
-  description: string;
+  detail: string;
   icon: LucideIcon;
 }[] = [
-  {
-    id: "script",
-    label: "创作设计",
-    description: "简报、观点、叙事与镜头",
-    icon: Clapperboard,
-  },
-  {
-    id: "editing",
-    label: "剪辑合成",
-    description: "镜头编排和代码化合成",
-    icon: Scissors,
-  },
-  {
-    id: "quality",
-    label: "质量与交付",
-    description: "检查、返工和成片交付",
-    icon: CheckCircle2,
-  },
+  { id: "brief", label: "创作简报", detail: "明确主题与立场", icon: FileVideo },
+  { id: "thesis", label: "观点", detail: "命题、论点与证据", icon: Clapperboard },
+  { id: "narrative", label: "叙事设计", detail: "Beat 顺序与情绪", icon: Clapperboard },
+  { id: "script", label: "镜头 / 脚本", detail: "Script · Visual · Audio · Subtitle", icon: Clapperboard },
+  { id: "preview", label: "合成预览", detail: "生成完整视频", icon: Eye },
+  { id: "delivery", label: "交付", detail: "确认并导出", icon: Download },
 ];
 
 export function ProjectWorkspace({
   project,
   stage,
   scriptDocument,
+  onBack,
   onStageChange,
   onScriptDocumentChange,
   onSelectionChange,
@@ -60,22 +50,45 @@ export function ProjectWorkspace({
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
     onSelectionChange(null);
-    document
-      .getElementById(`project-stage-${nextStage}`)
-      ?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    document.getElementById(`project-stage-${nextStage}`)?.scrollIntoView?.({
+      behavior: "smooth",
+      block: "start",
+    });
   }
+
+  useEffect(() => {
+    const sections = stages
+      .map(({ id }) => document.getElementById(`project-stage-${id}`))
+      .filter((section): section is HTMLElement => section !== null);
+
+    if (!("IntersectionObserver" in window)) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0];
+
+        if (!visible) return;
+        const current = stages.find(({ id }) => visible.target.id === `project-stage-${id}`);
+        if (current) onStageChange(current.id);
+      },
+      { rootMargin: "-18% 0px -62% 0px", threshold: [0, 0.2, 0.5] },
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [onStageChange]);
 
   return (
     <section className="project-workspace">
       <header className="project-workspace-header">
-        <div className="project-workspace-breadcrumb">
-          <span>视频项目</span>
-          <span>/</span>
-          <strong>{project.title}</strong>
-        </div>
+        <button className="project-back-link" type="button" onClick={onBack}>
+          ← 返回项目
+        </button>
         <div className="project-workspace-heading">
           <div>
-            <span className="studio-eyebrow">PROJECT WORKSPACE · {project.creatorName}</span>
+            <span className="studio-eyebrow">PROJECT · {project.creatorName}</span>
             <h1>{project.title}</h1>
             <p>{project.description}</p>
           </div>
@@ -97,8 +110,8 @@ export function ProjectWorkspace({
         </div>
       </header>
 
-      <nav className="project-stage-navbar" aria-label="项目阶段导航">
-        {stages.map(({ id, label, description, icon: Icon }, index) => (
+      <nav className="project-stage-navbar" aria-label="项目流程导航">
+        {stages.map(({ id, label, detail }, index) => (
           <button
             aria-current={stage === id ? "step" : undefined}
             className={stage === id ? "project-stage-nav-item active" : "project-stage-nav-item"}
@@ -107,10 +120,9 @@ export function ProjectWorkspace({
             onClick={() => navigateToStage(id)}
           >
             <span className="project-stage-nav-number">0{index + 1}</span>
-            <Icon size={15} />
             <span className="project-stage-nav-copy">
               <strong>{label}</strong>
-              <small>{description}</small>
+              <small>{detail}</small>
             </span>
           </button>
         ))}
@@ -122,7 +134,7 @@ export function ProjectWorkspace({
             <div>
               <span className="studio-eyebrow">PROJECT MEDIA LIBRARY</span>
               <h2>项目素材库</h2>
-              <p>集中管理项目素材；素材分析和匹配结果会回到对应镜头，不打断创作主线。</p>
+              <p>集中管理项目素材；素材理解与匹配结果会回到对应镜头，不打断创作主线。</p>
             </div>
             <span className="project-asset-library-count">0 项素材</span>
           </div>
@@ -136,79 +148,67 @@ export function ProjectWorkspace({
       )}
 
       <div className="project-production-flow">
-        <section
-          className="project-production-stage"
-          id="project-stage-script"
-          onMouseUp={() => onStageChange("script")}
-        >
-          <div className="project-production-stage-heading">
-            <span className="project-production-stage-number">01</span>
-            <div>
-              <span className="studio-eyebrow">CREATIVE DESIGN</span>
-              <h2>创作设计</h2>
-              <p>从创作简报、观点和叙事出发，逐段拆解脚本、镜头、画面、声音与素材需求。</p>
-            </div>
-          </div>
-          <ScriptStudio
-            key={project.id}
-            initialDocument={scriptDocument}
-            onDocumentChange={onScriptDocumentChange}
-          />
-        </section>
+        <ScriptStudio
+          initialDocument={scriptDocument}
+          onDocumentChange={onScriptDocumentChange}
+        />
 
         <section
           className="project-production-stage"
-          id="project-stage-editing"
-          onMouseUp={() => onStageChange("editing")}
+          id="project-stage-preview"
+          onMouseUp={() => onStageChange("preview")}
         >
           <div className="project-production-stage-heading">
-            <span className="project-production-stage-number">02</span>
+            <span className="project-production-stage-number">05</span>
             <div>
-              <span className="studio-eyebrow">COMPOSITION & RENDER</span>
-              <h2>剪辑合成</h2>
-              <p>根据段落和镜头结构选择素材、安排时间线，再由媒体引擎执行合成。</p>
+              <span className="studio-eyebrow">VIDEO PREVIEW</span>
+              <h2>合成预览</h2>
+              <p>镜头与脚本确定后生成完整视频预览；这里不需要手动编辑传统时间线。</p>
             </div>
           </div>
-          <div className="future-stage-panel">
-            <span className="future-stage-icon">
-              <Scissors size={22} />
-            </span>
-            <h3>让剪辑决策变成可执行的作品结构</h3>
-            <p>Agent 将输出结构化剪辑方案，由受控媒体编译器生成 FFmpeg 任务并执行合成。</p>
-            <span className="future-stage-status">当前阶段：尚未接入 FFmpeg 生产流程</span>
+          <div className="production-action-panel">
+            <div className="production-action-icon"><Eye size={22} /></div>
+            <div>
+              <h3>检查完整视频效果</h3>
+              <p>系统自动编排 Shot、Transition、画面、声音与字幕，生成可播放预览。</p>
+            </div>
+            <button className="studio-primary-button" type="button" disabled>
+              生成视频预览
+            </button>
+            <small>预览渲染引擎尚未接入，当前不会伪造渲染结果。</small>
           </div>
         </section>
 
         <section
           className="project-production-stage"
-          id="project-stage-quality"
-          onMouseUp={() => onStageChange("quality")}
+          id="project-stage-delivery"
+          onMouseUp={() => onStageChange("delivery")}
         >
           <div className="project-production-stage-heading">
-            <span className="project-production-stage-number">03</span>
+            <span className="project-production-stage-number">06</span>
             <div>
-              <span className="studio-eyebrow">QUALITY & DELIVERY</span>
-              <h2>质量与交付</h2>
-              <p>集中检查内容、叙事、画面、声音和技术规格，形成最终交付。</p>
+              <span className="studio-eyebrow">FINAL DELIVERY</span>
+              <h2>交付</h2>
+              <p>预览确认通过后，选择输出规格并导出保存成片。</p>
             </div>
           </div>
-          <div className="future-stage-panel">
-            <span className="future-stage-icon">
-              <Layers3 size={22} />
-            </span>
-            <h3>检查成片，再决定是否交付</h3>
-            <p>围绕内容、叙事、画面、声音、字幕、技术和素材权利形成可追溯的质量报告。</p>
-            <span className="future-stage-status">当前阶段：尚未接入质量检查 Agent</span>
+          <div className="production-action-panel">
+            <div className="production-action-icon"><Download size={22} /></div>
+            <div>
+              <h3>确认并保存成片</h3>
+              <p>最终导出由本地媒体引擎执行，保留成片版本与项目来源记录。</p>
+            </div>
+            <button className="studio-primary-button" type="button" disabled>
+              导出成片
+            </button>
+            <small>等待预览与 FFmpeg 导出能力接入。</small>
           </div>
         </section>
       </div>
 
       <div className="project-workspace-footer">
-        <span>
-          <Sparkles size={13} />
-          当前创作者：{project.creatorName}
-        </span>
-        <span>创作以段落和镜头组织 · 素材库全局管理 · AI 对话保持项目上下文</span>
+        <span><CheckCircle2 size={13} /> 项目创作流程 · 六个阶段连续展示</span>
+        <span>点击顶部流程导航可定位阶段；修改内容始终在原位置完成。</span>
       </div>
     </section>
   );
