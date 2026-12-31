@@ -1,0 +1,52 @@
+# 开发指南
+
+## P0-00 工程基线
+
+- Desktop：Tauri 2 + Rust
+- Frontend：React 19 + TypeScript strict + Vite
+- Local Runtime：Python 3.11+ 标准库 HTTP 服务
+- Contracts：packages/contracts，契约版本 1.0.0
+- 首期目标：macOS；开发设备目标为 Apple Silicon M4
+
+## 环境要求
+
+macOS、Xcode Command Line Tools、Rust stable、Node.js 22、pnpm 10.12.1、Python 3.11+。Tauri 系统依赖参见 https://v2.tauri.app/start/prerequisites/
+
+记录本机环境：
+```sh
+sw_vers
+uname -m
+rustc --version
+cargo --version
+node --version
+pnpm --version
+python3 --version
+```
+M4 机器预期 uname -m 为 arm64。CI macOS runner 结果不能代替用户 M4 设备上的最终验收。
+
+## 安装与启动
+
+```sh
+pnpm install
+pnpm dev
+```
+前端浏览器调试使用 pnpm dev:web。Python Runtime 使用标准库：cd apps/runtime && python3 -m runtime。健康检查：curl http://127.0.0.1:8765/health。服务只绑定 loopback，可通过 AI_CONTENT_STUDIO_PYTHON 指定 Python 解释器。
+
+## 质量门禁
+
+```sh
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+cd apps/runtime && python3 -m unittest discover -s tests -v
+```
+
+## 当前边界与已知限制
+
+- P0-00 只实现 Runtime 生命周期最小闭环和健康检查，不包含 Agent、项目数据库、Provider 或媒体处理。
+- 浏览器开发模式只探测已运行的 Runtime；启动/停止由 Tauri 桌面命令负责。
+- Runtime 当前以 Python 源码方式运行，开发环境需安装 Python 3。独立打包 Python Runtime、签名、公证和 DMG 安装验收属于后续发布工程任务，不能视为已完成。
+- 创作模块是工程工作台入口，不宣称 P0-01/P0-02/P0-03 已实现。
+- macOS CI 提供自动化门禁；实际 M4 机器的启动、停止、退出清理和架构记录仍需设备验收。
