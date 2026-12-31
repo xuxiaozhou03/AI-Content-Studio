@@ -15,10 +15,12 @@ import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
   stage: WorkspaceStage;
-  scriptDocument: ScriptDocument | null;\n  versions: ProjectVersion[];
+  scriptDocument: ScriptDocument | null;
+  versions: ProjectVersion[];
   onBack: () => void;
   onStageChange: (stage: WorkspaceStage) => void;
-  onScriptDocumentChange: (document: ScriptDocument | null, label?: string) => void;\n  onRestoreVersion: (version: ProjectVersion) => void;
+  onScriptDocumentChange: (document: ScriptDocument | null, label?: string) => void;
+  onRestoreVersion: (version: ProjectVersion) => void;
   onSelectionChange: (context: AiSelectionContext | null) => void;
 }
 
