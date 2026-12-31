@@ -38,12 +38,8 @@ function parseWorkspace(value: unknown): WorkspaceSnapshot {
 export function getBrowserWorkspace(fallback: WorkspaceSnapshot): WorkspaceSnapshot {
   if (isTauri()) return fallback;
 
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored ? parseWorkspace(JSON.parse(stored) as unknown) : fallback;
-  } catch {
-    return fallback;
-  }
+  const stored = window.localStorage.getItem(STORAGE_KEY);
+  return stored ? parseWorkspace(JSON.parse(stored) as unknown) : fallback;
 }
 
 export async function loadWorkspace(fallback: WorkspaceSnapshot): Promise<WorkspaceSnapshot> {
