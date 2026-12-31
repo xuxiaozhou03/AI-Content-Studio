@@ -22,6 +22,17 @@ jobs:
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
       - run: pnpm install --no-frozen-lockfile
+      - name: Export resolved dependency lockfiles
+        run: |
+          cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          for name in ["pnpm-lock.yaml", "apps/desktop/src-tauri/Cargo.lock"]:
+              print(f"LOCKFILE_BEGIN:{name}")
+              print(base64.b64encode(Path(name).read_bytes()).decode("ascii"))
+              print(f"LOCKFILE_END:{name}")
+          PY
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
