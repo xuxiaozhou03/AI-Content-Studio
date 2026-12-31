@@ -192,7 +192,7 @@ export function GlobalAiComposer({
                     <span>MOCK DATA</span>
                     <p>
                       本地模拟结果，仅验证结构化输出、差异审核与版本操作，不代表真实 Agent
-                      研究结论。修改仅保存在当前应用会话，尚未写入本地项目数据库。
+                      研究结论。未审核建议仅保存在当前会话；确认应用后会保存到本机项目和版本历史。
                     </p>
                   </div>
                   <div className="mock-suggestion-actions">
