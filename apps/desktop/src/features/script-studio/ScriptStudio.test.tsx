@@ -88,6 +88,7 @@ describe("continuous Script Studio", () => {
         stage: "script",
         label: expect.stringContaining("主镜头"),
         text: expect.stringContaining("Visual："),
+        targetId: initialDocument.segments[0]!.shots[0]!.id,
       }),
     );
   });
