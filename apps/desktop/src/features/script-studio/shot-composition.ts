@@ -87,7 +87,7 @@ export interface ShotComposition {
   subtitle: SubtitleCue[];
 }
 
-export interface MockShotCompositionInput {
+export interface ShotCompositionPlanInput {
   shotId: string;
   script: string;
   visualSearchIntent: string;
@@ -96,14 +96,14 @@ export interface MockShotCompositionInput {
   durationMs: number;
 }
 
-export function createMockShotComposition({
+export function createShotCompositionPlan({
   shotId,
   script,
   visualSearchIntent,
   audioDescription,
   subtitleText,
   durationMs,
-}: MockShotCompositionInput): ShotComposition {
+}: ShotCompositionPlanInput): ShotComposition {
   const safeDurationMs = Math.max(1, Math.round(durationMs));
   const audio: AudioClip[] = [];
 
