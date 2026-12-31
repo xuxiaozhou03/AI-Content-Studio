@@ -30,7 +30,14 @@ M4 机器预期 uname -m 为 arm64。CI macOS runner 结果不能代替用户 M4
 pnpm install
 pnpm dev
 ```
-前端浏览器调试使用 pnpm dev:web。Python Runtime 使用标准库：cd apps/runtime && python3 -m runtime。健康检查：curl http://127.0.0.1:8765/health。服务只绑定 loopback，可通过 AI_CONTENT_STUDIO_PYTHON 指定 Python 解释器。
+前端浏览器调试使用 pnpm dev:web。Python Runtime 使用标准库。桌面端会自动生成会话 token 并注入子进程；手动调试时需显式提供 token：
+
+```sh
+cd apps/runtime
+AI_CONTENT_STUDIO_TOKEN=dev-session-token python3 -m runtime
+```
+
+另开终端执行健康检查：`curl -H "Authorization: Bearer dev-session-token" http://127.0.0.1:8765/health`。服务只绑定 loopback，可通过 AI_CONTENT_STUDIO_PYTHON 指定 Python 解释器。
 
 ## 质量门禁
 
