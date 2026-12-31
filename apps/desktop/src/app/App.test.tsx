@@ -186,6 +186,25 @@ describe("project-centric creative workspace", () => {
     ).toBeInTheDocument();
   });
 
+  it("clears an unsent prompt when switching project context", () => {
+    render(<App />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /为什么越忙，越难专注/ }),
+    );
+
+    const input = screen.getByRole("textbox", { name: "告诉 AI 你想做什么" });
+    fireEvent.change(input, { target: { value: "这是项目 A 的未发送草稿" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "创作总览" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /一座城市如何记住它的过去/ }),
+    );
+
+    expect(
+      screen.getByRole("textbox", { name: "告诉 AI 你想做什么" }),
+    ).toHaveValue("");
+  });
+
   it("passes the generated script into the visual direction workspace", async () => {
     render(<App />);
     fireEvent.click(

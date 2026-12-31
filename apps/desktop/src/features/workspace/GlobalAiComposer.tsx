@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -34,6 +34,10 @@ export function GlobalAiComposer({
   const [expanded, setExpanded] = useState(false);
   const [tasksByScope, setTasksByScope] = useState<Record<string, LocalTask[]>>({});
   const tasks = tasksByScope[scopeKey] ?? [];
+
+  useEffect(() => {
+    setPrompt("");
+  }, [scopeKey]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
