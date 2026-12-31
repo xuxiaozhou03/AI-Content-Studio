@@ -254,7 +254,27 @@ export function ProjectWorkspace({
       );
       const thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
       setSceneThumbnailsByAsset((current) => ({ ...current, [mediaId]: thumbnails }));
-      setMediaMessage(`关键帧预览已生成：${thumbnails.length} 张。`);
+      if (thumbnails.length === 0) {
+        setMediaAssets((current) =>
+          current.map((asset) =>
+            asset.id !== mediaId || !asset.sceneAnalysis
+              ? asset
+              : {
+                  ...asset,
+                  sceneAnalysis: {
+                    ...asset.sceneAnalysis,
+                    sceneChanges: asset.sceneAnalysis.sceneChanges.map((scene) => ({
+                      ...scene,
+                      thumbnailFile: null,
+                    })),
+                  },
+                },
+          ),
+        );
+        setMediaMessage("没有生成可用的关键帧，请重试。");
+      } else {
+        setMediaMessage(`关键帧预览已生成：${thumbnails.length} 张。`);
+      }
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "生成关键帧预览失败。");
     } finally {
