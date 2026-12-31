@@ -18,15 +18,9 @@ export function CreatorDirectory({
         <div>
           <span className="studio-eyebrow">CREATOR IDENTITY ENGINE</span>
           <h1>创作者档案</h1>
-          <p>
-            管理不同创作者的身份、表达方式和独立风格。一个创作者，一套持续演进的创作记忆。
-          </p>
+          <p>管理不同创作者的身份、表达方式和独立风格。一个创作者，一套持续演进的创作记忆。</p>
         </div>
-        <button
-          className="studio-secondary-button"
-          type="button"
-          onClick={onCreateCreator}
-        >
+        <button className="studio-secondary-button" type="button" onClick={onCreateCreator}>
           <Plus size={16} />
           新建创作者
         </button>

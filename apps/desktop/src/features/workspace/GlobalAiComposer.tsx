@@ -1,13 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  AudioLines,
-  ChevronUp,
-  Paperclip,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, AudioLines, ChevronUp, Paperclip, Sparkles, X } from "lucide-react";
 import type { AiSelectionContext } from "./model";
 
 interface GlobalAiComposerProps {
@@ -99,9 +91,7 @@ export function GlobalAiComposer({
                   </div>
                   <p>{task.prompt}</p>
                   {task.contextText && (
-                    <div className="ai-task-context">
-                      引用内容：{task.contextText}
-                    </div>
+                    <div className="ai-task-context">引用内容：{task.contextText}</div>
                   )}
                   <div className="ai-task-notice">
                     当前版本尚未连接真实 Agent，未执行任务，也未修改项目内容。
@@ -140,11 +130,7 @@ export function GlobalAiComposer({
               <Paperclip size={12} /> 已引用 {context.label}
             </span>
             <span className="ai-context-preview">{context.text}</span>
-            <button
-              type="button"
-              aria-label="移除选中上下文"
-              onClick={onClearContext}
-            >
+            <button type="button" aria-label="移除选中上下文" onClick={onClearContext}>
               <X size={13} />
             </button>
           </div>

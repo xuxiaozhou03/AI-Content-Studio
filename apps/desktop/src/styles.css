@@ -2233,15 +2233,13 @@ h2 {
   }
 }
 
-
 /* Project-centric AI workspace */
 .studio-v2 {
   min-height: 100vh;
   padding-bottom: 150px;
   color: #f1eff5;
   background:
-    radial-gradient(ellipse at 18% -10%, rgba(105, 78, 160, 0.12), transparent 38%),
-    #101114;
+    radial-gradient(ellipse at 18% -10%, rgba(105, 78, 160, 0.12), transparent 38%), #101114;
 }
 .studio-topbar {
   position: sticky;
@@ -2437,7 +2435,9 @@ h2 {
 }
 .project-overview-summary strong {
   color: #eeeaf5;
-  font: 600 23px ui-monospace, monospace;
+  font:
+    600 23px ui-monospace,
+    monospace;
 }
 .workspace-section-heading {
   display: flex;
@@ -2466,7 +2466,9 @@ h2 {
   color: inherit;
   background: #191a1f;
   cursor: pointer;
-  transition: border-color 160ms ease, transform 160ms ease;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
 }
 .project-card:hover {
   transform: translateY(-3px);
@@ -2500,7 +2502,9 @@ h2 {
 }
 .project-card-index {
   color: rgba(245, 241, 255, 0.62);
-  font: 9px ui-monospace, monospace;
+  font:
+    9px ui-monospace,
+    monospace;
   letter-spacing: 1px;
 }
 .project-card-art > svg {
@@ -2526,9 +2530,9 @@ h2 {
   height: 29px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255,255,255,0.24);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 50%;
-  background: rgba(0,0,0,0.12);
+  background: rgba(0, 0, 0, 0.12);
 }
 .project-card-content {
   padding: 16px 17px 15px;
@@ -2620,7 +2624,9 @@ h2 {
   color: inherit;
   background: #191a1f;
   cursor: pointer;
-  transition: border-color 160ms ease, transform 160ms ease;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
 }
 .creator-profile-card:hover {
   transform: translateY(-3px);
@@ -2655,7 +2661,9 @@ h2 {
 }
 .creator-card-index {
   margin-right: auto;
-  font: 8px ui-monospace, monospace;
+  font:
+    8px ui-monospace,
+    monospace;
   letter-spacing: 0.9px;
 }
 .creator-card-tagline {
@@ -2731,7 +2739,9 @@ h2 {
 }
 .project-workspace-state strong {
   color: #e7e1f2;
-  font: 600 22px ui-monospace, monospace;
+  font:
+    600 22px ui-monospace,
+    monospace;
 }
 .project-stage-strip {
   display: grid;
@@ -2765,7 +2775,9 @@ h2 {
 .project-stage-index {
   align-self: flex-start;
   color: #686773;
-  font: 8px ui-monospace, monospace;
+  font:
+    8px ui-monospace,
+    monospace;
 }
 .project-stage-copy {
   min-width: 0;
@@ -2867,7 +2879,7 @@ h2 {
   border-radius: 15px;
   color: #e9e5f0;
   background: rgba(28, 26, 34, 0.97);
-  box-shadow: 0 16px 60px rgba(0,0,0,0.42);
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.42);
   pointer-events: auto;
 }
 .global-ai-composer {

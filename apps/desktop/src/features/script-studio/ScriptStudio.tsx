@@ -23,7 +23,7 @@ interface ScriptStudioProps {
 
 export function ScriptStudio({ onBack, initialDocument, onDocumentChange }: ScriptStudioProps) {
   const [brief, setBrief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
-  const [stage, setStage] = useState<ScriptStage>(() => initialDocument ? "script" : "brief");
+  const [stage, setStage] = useState<ScriptStage>(() => (initialDocument ? "script" : "brief"));
   const [thesis, setThesis] = useState<ThesisPlan | null>(null);
   const [beats, setBeats] = useState<NarrativeBeat[] | null>(null);
   const [segments, setSegments] = useState<ScriptSegment[] | null>(

@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Activity,
-  LayoutDashboard,
-  Settings2,
-  Sparkles,
-  WandSparkles,
-} from "lucide-react";
+import { Activity, LayoutDashboard, Settings2, Sparkles, WandSparkles } from "lucide-react";
 import type { RuntimeStatus } from "@studio/contracts";
 import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
 import { CreatorDirectory } from "../features/workspace/CreatorDirectory";
@@ -41,13 +35,7 @@ const stageLabels: Record<WorkspaceStage, string> = {
   quality: "质量与交付",
 };
 
-function RuntimeControl({
-  status,
-  onToggle,
-}: {
-  status: RuntimeStatus;
-  onToggle: () => void;
-}) {
+function RuntimeControl({ status, onToggle }: { status: RuntimeStatus; onToggle: () => void }) {
   return (
     <button className="runtime-control" type="button" onClick={onToggle}>
       <Activity size={14} />
@@ -68,15 +56,10 @@ export function App() {
   const [activeProject, setActiveProject] = useState<ProjectSummary | null>(null);
   const [activeCreator, setActiveCreator] = useState<CreatorSummary | null>(null);
   const [stage, setStage] = useState<WorkspaceStage>("script");
-  const [scriptDocuments, setScriptDocuments] = useState<
-    Record<string, ScriptDocument | null>
-  >({});
-  const [selectionContext, setSelectionContext] =
-    useState<AiSelectionContext | null>(null);
+  const [scriptDocuments, setScriptDocuments] = useState<Record<string, ScriptDocument | null>>({});
+  const [selectionContext, setSelectionContext] = useState<AiSelectionContext | null>(null);
 
-  const activeScriptDocument = activeProject
-    ? scriptDocuments[activeProject.id] ?? null
-    : null;
+  const activeScriptDocument = activeProject ? (scriptDocuments[activeProject.id] ?? null) : null;
   const aiScopeLabel = useMemo(
     () => (activeProject ? `项目：${activeProject.title}` : "全局创作空间"),
     [activeProject],
@@ -105,8 +88,7 @@ export function App() {
 
     setRuntimeBusy(true);
     try {
-      const result =
-        runtime.state === "running" ? await stopRuntime() : await startRuntime();
+      const result = runtime.state === "running" ? await stopRuntime() : await startRuntime();
       setRuntime(result.status);
     } catch (error) {
       setRuntime({
@@ -244,9 +226,7 @@ export function App() {
             创作总览
           </button>
           <button
-            className={
-              view === "creators" || view === "creator-detail" ? "active" : ""
-            }
+            className={view === "creators" || view === "creator-detail" ? "active" : ""}
             type="button"
             onClick={() => {
               setView("creators");
@@ -260,26 +240,14 @@ export function App() {
         </nav>
 
         <div className="studio-topbar-actions">
-          <RuntimeControl
-            status={runtime}
-            onToggle={() => void toggleRuntime()}
-          />
-          <button
-            className="studio-icon-button"
-            type="button"
-            aria-label="设置"
-            disabled
-          >
+          <RuntimeControl status={runtime} onToggle={() => void toggleRuntime()} />
+          <button className="studio-icon-button" type="button" aria-label="设置" disabled>
             <Settings2 size={16} />
           </button>
         </div>
       </header>
 
-      <main
-        className="studio-main"
-        onMouseUp={captureSelection}
-        onKeyUp={captureSelection}
-      >
+      <main className="studio-main" onMouseUp={captureSelection} onKeyUp={captureSelection}>
         {view === "overview" && (
           <ProjectOverview
             projects={projects}

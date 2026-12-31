@@ -11,11 +11,7 @@ import {
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
 import { VisualAudioStudio } from "../visual-audio-studio/VisualAudioStudio";
-import type {
-  AiSelectionContext,
-  ProjectSummary,
-  WorkspaceStage,
-} from "./model";
+import type { AiSelectionContext, ProjectSummary, WorkspaceStage } from "./model";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -90,9 +86,7 @@ export function ProjectWorkspace({
         </div>
         <div className="project-workspace-heading">
           <div>
-            <span className="studio-eyebrow">
-              PROJECT WORKSPACE · {project.creatorName}
-            </span>
+            <span className="studio-eyebrow">PROJECT WORKSPACE · {project.creatorName}</span>
             <h1>{project.title}</h1>
             <p>{project.description}</p>
           </div>
@@ -103,17 +97,11 @@ export function ProjectWorkspace({
         </div>
       </header>
 
-      <div
-        className="project-stage-strip"
-        role="tablist"
-        aria-label="项目创作阶段"
-      >
+      <div className="project-stage-strip" role="tablist" aria-label="项目创作阶段">
         {stages.map(({ id, label, description, icon: Icon }, index) => (
           <button
             aria-selected={stage === id}
-            className={
-              stage === id ? "project-stage-tab active" : "project-stage-tab"
-            }
+            className={stage === id ? "project-stage-tab active" : "project-stage-tab"}
             key={id}
             role="tab"
             type="button"
@@ -149,12 +137,8 @@ export function ProjectWorkspace({
             </span>
             <span className="studio-eyebrow">MEDIA INTELLIGENCE</span>
             <h2>让素材理解服务于镜头表达</h2>
-            <p>
-              素材导入、视频解析、镜头切分、关键帧、字幕与语义检索将在这一工作区汇合。
-            </p>
-            <span className="future-stage-status">
-              当前阶段：尚未接入真实素材引擎
-            </span>
+            <p>素材导入、视频解析、镜头切分、关键帧、字幕与语义检索将在这一工作区汇合。</p>
+            <span className="future-stage-status">当前阶段：尚未接入真实素材引擎</span>
           </section>
         )}
         {stage === "editing" && (
@@ -164,12 +148,8 @@ export function ProjectWorkspace({
             </span>
             <span className="studio-eyebrow">COMPOSITION & RENDER</span>
             <h2>让剪辑决策变成可执行的作品结构</h2>
-            <p>
-              Agent 将输出结构化剪辑方案，由受控媒体编译器生成 FFmpeg 任务并执行合成。
-            </p>
-            <span className="future-stage-status">
-              当前阶段：尚未接入 FFmpeg 生产流程
-            </span>
+            <p>Agent 将输出结构化剪辑方案，由受控媒体编译器生成 FFmpeg 任务并执行合成。</p>
+            <span className="future-stage-status">当前阶段：尚未接入 FFmpeg 生产流程</span>
           </section>
         )}
         {stage === "quality" && (
@@ -179,12 +159,8 @@ export function ProjectWorkspace({
             </span>
             <span className="studio-eyebrow">QUALITY & DELIVERY</span>
             <h2>检查成片，再决定是否交付</h2>
-            <p>
-              围绕内容、叙事、画面、声音、字幕、技术和素材权利形成可追溯的质量报告。
-            </p>
-            <span className="future-stage-status">
-              当前阶段：尚未接入质量检查 Agent
-            </span>
+            <p>围绕内容、叙事、画面、声音、字幕、技术和素材权利形成可追溯的质量报告。</p>
+            <span className="future-stage-status">当前阶段：尚未接入质量检查 Agent</span>
           </section>
         )}
       </div>

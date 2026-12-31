@@ -36,11 +36,7 @@ export function ProjectOverview({
           <h1>让每个想法，成为一条作品。</h1>
           <p>所有视频项目都在这里持续生长。选择一个项目，继续和 AI 一起完成它。</p>
         </div>
-        <button
-          className="studio-primary-button"
-          type="button"
-          onClick={() => setCreating(true)}
-        >
+        <button className="studio-primary-button" type="button" onClick={() => setCreating(true)}>
           <Plus size={16} />
           新建视频项目
         </button>
@@ -78,10 +74,7 @@ export function ProjectOverview({
           </label>
           <label>
             使用哪个创作者风格？
-            <select
-              value={creatorId}
-              onChange={(event) => setCreatorId(event.target.value)}
-            >
+            <select value={creatorId} onChange={(event) => setCreatorId(event.target.value)}>
               {creators.map((creator) => (
                 <option key={creator.id} value={creator.id}>
                   {creator.name} · {creator.tagline}
@@ -97,11 +90,7 @@ export function ProjectOverview({
             >
               取消
             </button>
-            <button
-              className="studio-primary-button"
-              type="submit"
-              disabled={!creators.length}
-            >
+            <button className="studio-primary-button" type="submit" disabled={!creators.length}>
               创建项目并开始
             </button>
           </div>
@@ -164,9 +153,7 @@ export function ProjectOverview({
               <div className="project-card-meta">
                 <span
                   className={
-                    project.status === "已交付"
-                      ? "project-status complete"
-                      : "project-status"
+                    project.status === "已交付" ? "project-status complete" : "project-status"
                   }
                 >
                   {project.status}
