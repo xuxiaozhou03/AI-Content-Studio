@@ -1,22 +1,9 @@
-import { useState } from "react";
 import { BriefEditor } from "./components/BriefEditor";
 import { NarrativeWorkbench } from "./components/NarrativeWorkbench";
 import { ScriptWorkbench } from "./components/ScriptWorkbench";
 import { ThesisWorkbench } from "./components/ThesisWorkbench";
-import {
-  createDefaultTransitions,
-  initialBrief,
-  initialProjectDirection,
-} from "./model";
-import type {
-  CreativeBrief,
-  NarrativeBeat,
-  ProjectDirection,
-  ScriptDocument,
-  ScriptSegment,
-  ShotTransition,
-  ThesisPlan,
-} from "./model";
+import { createDefaultTransitions, initialBrief, initialProjectDirection } from "./model";
+import type { ScriptDocument } from "./model";
 
 interface ScriptStudioProps {
   initialDocument?: ScriptDocument | null;
@@ -58,99 +45,26 @@ function PendingStage({
   );
 }
 
-function reconcileTransitions(
-  segments: ScriptSegment[],
-  existingTransitions: ShotTransition[],
-): ShotTransition[] {
-  const previous = new Map(
-    existingTransitions.map((transition) => [
-      `${transition.fromShotId}:${transition.toShotId}`,
-      transition,
-    ]),
-  );
-
-  return createDefaultTransitions(segments).map((transition) => {
-    return previous.get(`${transition.fromShotId}:${transition.toShotId}`) ?? transition;
-  });
-}
-
 export function ScriptStudio({
   initialDocument,
-  onDocumentChange,
   onSelectionChange,
 }: ScriptStudioProps) {
-  const [brief] = useState<CreativeBrief>(() => initialDocument?.brief ?? initialBrief);
-  const [direction, setDirection] = useState<ProjectDirection>(
-    () => initialDocument?.direction ?? initialProjectDirection,
-  );
-  const [thesis, setThesis] = useState<ThesisPlan | null>(() => initialDocument?.thesis ?? null);
-  const [beats, setBeats] = useState<NarrativeBeat[] | null>(() => initialDocument?.beats ?? null);
-  const [segments, setSegments] = useState<ScriptSegment[] | null>(
-    () => initialDocument?.segments ?? null,
-  );
-  const [transitions, setTransitions] = useState<ShotTransition[]>(() => {
-    if (!initialDocument?.segments) return [];
-    return reconcileTransitions(initialDocument.segments, initialDocument.transitions ?? []);
-  });
-
-  function updateDirection(nextDirection: ProjectDirection) {
-    setDirection(nextDirection);
-    if (thesis && beats && segments) {
-      onDocumentChange?.({
-        brief,
-        thesis,
-        beats,
-        direction: nextDirection,
-        segments,
-        transitions,
-      });
-    }
-  }
-
-  function updateThesis(nextThesis: ThesisPlan) {
-    setThesis(nextThesis);
-    setBeats(null);
-    setSegments(null);
-    setTransitions([]);
-    onDocumentChange?.(null);
-  }
-
-  function updateBeats(nextBeats: NarrativeBeat[]) {
-    setBeats(nextBeats);
-    setSegments(null);
-    setTransitions([]);
-    onDocumentChange?.(null);
-  }
-
-  function updateSegments(nextSegments: ScriptSegment[]) {
-    const nextTransitions = reconcileTransitions(nextSegments, transitions);
-    setSegments(nextSegments);
-    setTransitions(nextTransitions);
-    if (thesis && beats) {
-      onDocumentChange?.({
-        brief,
-        thesis,
-        beats,
-        direction,
-        segments: nextSegments,
-        transitions: nextTransitions,
-      });
-    }
-  }
-
-  function updateTransitions(nextTransitions: ShotTransition[]) {
-    setTransitions(nextTransitions);
-    if (thesis && beats && segments) {
-      onDocumentChange?.({
-        brief,
-        thesis,
-        beats,
-        direction,
-        segments,
-        transitions: nextTransitions,
-      });
-    }
-  }
+  const brief = initialDocument?.brief ?? initialBrief;
+  const direction = initialDocument?.direction ?? initialProjectDirection;
+  const thesis = initialDocument?.thesis ?? null;
+  const beats = initialDocument?.beats ?? null;
+  const segments = initialDocument?.segments ?? null;
+  const transitions = segments
+    ? createDefaultTransitions(segments).map((transition) => {
+        return (
+          initialDocument?.transitions?.find(
+            (existing) =>
+              existing.fromShotId === transition.fromShotId &&
+              existing.toShotId === transition.toShotId,
+          ) ?? transition
+        );
+      })
+    : [];
 
   function scrollToStage(id: string) {
     document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
@@ -179,7 +93,6 @@ export function ScriptStudio({
         {thesis ? (
           <ThesisWorkbench
             plan={thesis}
-            onChange={updateThesis}
             onSelect={(label, text) =>
               onSelectionChange?.({ label, text, stage: "thesis" })
             }
@@ -204,7 +117,6 @@ export function ScriptStudio({
         {beats ? (
           <NarrativeWorkbench
             beats={beats}
-            onChange={updateBeats}
             onBack={() => scrollToStage("project-stage-thesis")}
             onSelect={(label, text) =>
               onSelectionChange?.({ label, text, stage: "narrative" })
@@ -232,9 +144,6 @@ export function ScriptStudio({
             segments={segments}
             direction={direction}
             transitions={transitions}
-            onDirectionChange={updateDirection}
-            onChange={updateSegments}
-            onTransitionsChange={updateTransitions}
             onBack={() => scrollToStage("project-stage-narrative")}
             onSelect={(label, text) =>
               onSelectionChange?.({ label, text, stage: "script" })
