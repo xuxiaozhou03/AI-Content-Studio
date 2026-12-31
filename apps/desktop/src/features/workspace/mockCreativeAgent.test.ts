@@ -102,6 +102,7 @@ describe("mock creative suggestion builder", () => {
       "修改已删除的镜头",
     );
 
+    expect(suggestion.canApply).toBe(false);
     expect(suggestion.changes).toEqual([]);
     expect(suggestion.proposedDocument).toEqual(current);
   });
