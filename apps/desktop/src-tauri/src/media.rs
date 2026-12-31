@@ -85,8 +85,7 @@ fn load_media_library(app: &tauri::AppHandle) -> Result<MediaLibrarySnapshot, St
         return Err("本地素材目录索引超过 10 MB 安全限制，原始数据未被修改。".into());
     }
 
-    let content =
-        fs::read(&path).map_err(|error| format!("读取本地素材目录失败：{error}"))?;
+    let content = fs::read(&path).map_err(|error| format!("读取本地素材目录失败：{error}"))?;
     let snapshot: MediaLibrarySnapshot = serde_json::from_slice(&content)
         .map_err(|error| format!("本地素材目录损坏或格式无效：{error}"))?;
     if snapshot.schema_version != 1 || snapshot.assets.len() > MAX_MEDIA_RECORDS {
@@ -102,8 +101,8 @@ fn save_media_library(
     if snapshot.assets.len() > MAX_MEDIA_RECORDS {
         return Err("项目素材数量超过 10000 项安全限制，未写入目录。".into());
     }
-    let content = serde_json::to_vec(snapshot)
-        .map_err(|error| format!("无法序列化本地素材目录：{error}"))?;
+    let content =
+        serde_json::to_vec(snapshot).map_err(|error| format!("无法序列化本地素材目录：{error}"))?;
     if content.len() as u64 > MAX_MEDIA_LIBRARY_BYTES {
         return Err("本地素材目录索引超过 10 MB 安全限制，未写入文件。".into());
     }
@@ -117,8 +116,7 @@ fn save_media_library(
             .map_err(|error| format!("写入素材目录临时文件失败：{error}"))?;
         file.sync_all()
             .map_err(|error| format!("同步素材目录临时文件失败：{error}"))?;
-        fs::rename(&temporary, &path)
-            .map_err(|error| format!("替换本地素材目录失败：{error}"))?;
+        fs::rename(&temporary, &path).map_err(|error| format!("替换本地素材目录失败：{error}"))?;
         Ok(())
     })();
 
@@ -251,9 +249,11 @@ pub fn media_import_files(
                 continue;
             }
         };
-        if snapshot.assets.iter().any(|asset| {
-            asset.project_id == project_id && asset.path == canonical_path
-        }) {
+        if snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.project_id == project_id && asset.path == canonical_path)
+        {
             skipped_count += 1;
             continue;
         }
