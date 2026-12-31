@@ -5,6 +5,7 @@ interface NarrativeWorkbenchProps {
   onChange: (beats: NarrativeBeat[]) => void;
   onContinue: () => void;
   onBack: () => void;
+  onSelect: (label: string, text: string) => void;
 }
 
 export function NarrativeWorkbench({
@@ -12,6 +13,7 @@ export function NarrativeWorkbench({
   onChange,
   onContinue,
   onBack,
+  onSelect,
 }: NarrativeWorkbenchProps) {
   function updateBeat<Field extends keyof NarrativeBeat>(
     id: string,
@@ -27,7 +29,7 @@ export function NarrativeWorkbench({
         <div>
           <span className="script-eyebrow">STAGE 02 / NARRATIVE PLAN</span>
           <h2>把论证组织成有推进感的故事</h2>
-          <p>每个 Beat 都要有明确目的，并为镜头选择提供上下文。</p>
+          <p>每个 Beat 都有明确目的，并为镜头选择提供上下文。选中某段后，可在底部对话中调整节奏、情绪和叙事推进。</p>
         </div>
         <span className="script-step-index">03</span>
       </div>
@@ -36,6 +38,7 @@ export function NarrativeWorkbench({
         {beats.map((beat, index) => (
           <article className="beat-card" key={beat.id}>
             <div className="beat-index">0{index + 1}</div>
+            <button className="ai-discuss-selection" type="button" onClick={() => onSelect(`Beat 0${index + 1} · ${beat.title}`, `${beat.purpose}\n情绪目标：${beat.emotion}\n镜头需求：${beat.shotRequest}`)}>与 Agent 讨论此段</button>
             <div className="beat-content">
               <label className="script-field">
                 <span>段落名称</span>
