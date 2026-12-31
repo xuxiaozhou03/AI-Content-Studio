@@ -61,10 +61,7 @@ describe("continuous Script Studio", () => {
   it("sends selected argument context to the global AI composer", () => {
     const onSelectionChange = vi.fn();
     render(
-      <ScriptStudio
-        initialDocument={initialDocument}
-        onSelectionChange={onSelectionChange}
-      />,
+      <ScriptStudio initialDocument={initialDocument} onSelectionChange={onSelectionChange} />,
     );
 
     fireEvent.click(screen.getAllByRole("button", { name: "与 Agent 讨论此论点" })[0]!);
