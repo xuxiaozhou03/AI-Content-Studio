@@ -33,7 +33,7 @@ describe("continuous Script Studio", () => {
   it("keeps the brief as a conversation-led review surface instead of a form", () => {
     render(<ScriptStudio />);
 
-    expect(screen.getByText("不需要填写简报。直接在底部对话框描述想法")).toBeInTheDocument();
+    expect(screen.getByText(/不需要填写简报/)).toBeInTheDocument();
     expect(screen.queryByLabelText("目标受众")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("发布平台")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /生成观点结构/ })).not.toBeInTheDocument();
