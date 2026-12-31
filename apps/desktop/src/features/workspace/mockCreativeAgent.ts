@@ -86,7 +86,7 @@ export function createMockCreativeSuggestion(
   const changes: MockCreativeChange[] = [];
 
   if (stage === "brief") {
-    const topic = context.projectTitle ?? document.brief.topic || "新的创作主题";
+    const topic = context.projectTitle ?? (document.brief.topic || "新的创作主题");
     const nextViewpoint =
       "真正的问题不只是事情太多，而是注意力不断被切换，导致重要任务无法获得连续投入。";
     changes.push(
