@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  createMockShotComposition,
+  createShotCompositionPlan,
   getShotCompositionIssues,
   type ShotComposition,
 } from "./shot-composition";
 
 describe("Shot composition", () => {
   it("creates timed visual, voiceover, sound and subtitle instructions without inventing media", () => {
-    const composition = createMockShotComposition({
+    const composition = createShotCompositionPlan({
       shotId: "shot-hook",
       script: "旁白内容",
       visualSearchIntent: "人物在桌前被消息打断",
@@ -40,7 +40,7 @@ describe("Shot composition", () => {
   });
 
   it("allows an intentionally empty Audio and Subtitle dimension", () => {
-    const composition = createMockShotComposition({
+    const composition = createShotCompositionPlan({
       shotId: "shot-silent",
       script: "",
       visualSearchIntent: "一段安静的城市远景",
@@ -56,7 +56,7 @@ describe("Shot composition", () => {
 
 
   it("rejects invalid timing and crop geometry", () => {
-    const composition = createMockShotComposition({
+    const composition = createShotCompositionPlan({
       shotId: "shot-invalid",
       script: "旁白",
       visualSearchIntent: "近景",
