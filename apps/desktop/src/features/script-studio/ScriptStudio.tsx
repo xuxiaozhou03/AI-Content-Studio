@@ -67,7 +67,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
   function updateDirection(nextDirection: ProjectDirection) {
     setDirection(nextDirection);
     if (thesis && beats && segments) {
-      onDocumentChange?.({ brief, thesis, beats, direction: nextDirection, segments });
+      onDocumentChange?.({ brief, thesis, beats, direction: nextDirection, segments, transitions });
     }
   }
 
@@ -109,7 +109,7 @@ export function ScriptStudio({ initialDocument, onDocumentChange }: ScriptStudio
   function updateSegments(nextSegments: ScriptSegment[]) {
     setSegments(nextSegments);
     if (thesis && beats) {
-      onDocumentChange?.({ brief, thesis, beats, direction, segments: nextSegments });
+      const shotIds = new Set(nextSegments.flatMap((segment) => segment.shots.map((shot) => shot.id)));\n      const nextTransitions = transitions.filter(\n        (transition) => shotIds.has(transition.fromShotId) && shotIds.has(transition.toShotId),\n      );\n      setTransitions(nextTransitions);\n      onDocumentChange?.({ brief, thesis, beats, direction, segments: nextSegments, transitions: nextTransitions });
     }
   }
 
