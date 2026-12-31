@@ -19,4 +19,10 @@ describe("desktop workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "创作者档案" }));
     expect(await screen.findByRole("heading", { name: "六维表达画像" })).toBeInTheDocument();
   });
+
+  it("opens Script & Storyboard from primary navigation", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "脚本与分镜" }));
+    expect(await screen.findByRole("heading", { name: "脚本与分镜" })).toBeInTheDocument();
+  });
 });

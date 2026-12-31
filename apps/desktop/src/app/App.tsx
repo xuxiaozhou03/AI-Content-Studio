@@ -16,11 +16,12 @@ import {
 } from "lucide-react";
 import type { RuntimeStatus } from "@studio/contracts";
 import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
+import { ScriptStudio } from "../features/script-studio/ScriptStudio";
 import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
 const navigation = [
   { label: "创作总览", icon: LayoutDashboard, view: "dashboard" },
   { label: "创作者档案", icon: Fingerprint, view: "creator" },
-  { label: "脚本与分镜", icon: Clapperboard, view: "disabled" },
+  { label: "脚本与分镜", icon: Clapperboard, view: "script" },
   { label: "视听方案", icon: AudioLines, view: "disabled" },
   { label: "素材库", icon: FolderOpen, view: "disabled" },
 ] as const;
@@ -45,7 +46,7 @@ export function App() {
     message: "正在检查本地运行时…",
   });
   const [busy, setBusy] = useState(false);
-  const [activeView, setActiveView] = useState<"dashboard" | "creator">("dashboard");
+  const [activeView, setActiveView] = useState<"dashboard" | "creator" | "script">("dashboard");
   async function refresh() {
     setRuntime(await getRuntimeStatus());
   }
@@ -126,6 +127,8 @@ export function App() {
       >
         {activeView === "creator" ? (
           <CreatorStudio />
+        ) : activeView === "script" ? (
+          <ScriptStudio />
         ) : (
           <>
         <header className="topbar">
