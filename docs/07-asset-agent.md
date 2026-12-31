@@ -6,13 +6,13 @@
 
 ## 1. Mission
 
-Asset Agent primarily acquires media from authorized external sources, downloads it into a creator-controlled local library, turns it into reusable searchable assets, and finds specific moments that can serve a script. Local-first describes where assets are managed, indexed, analyzed, and reused—not a restriction that assets must originate from local recording.
+Asset Agent builds an Agent-readable media asset system. Media can be acquired from authorized external sources or imported, but acquisition is only the entry point: each video is progressively transformed into structured, searchable intelligence—asset metadata, shot boundaries, keyframes, transcript segments, visual embeddings, time-coded cues, and Agent-generated semantic annotations. Local-first describes where assets and derived intelligence are stored, indexed, analyzed, and reused.
 
-It is not merely a file manager or a semantic search box. It connects:
+It is not merely a downloader, file manager, or semantic search box. It connects:
 - Asset ingestion and technical metadata.
 - Transcription and subtitle indexing.
 - Visual indexing and shot segmentation.
-- Scene / shot understanding and quality signals.
+- Scene / shot understanding and quality signals.\n- Persistent, versioned Agent-understanding artifacts grounded in specific frames, transcript ranges, and source evidence.
 - Rights and provenance records.
 - Script-to-shot matching and creator feedback.
 
@@ -23,7 +23,7 @@ The Agent recommends candidate assets and exact time ranges. It must explain why
 - External-source-first acquisition with local-first management: media is discovered/downloaded from external sources, then stored or referenced in the local library for indexing and reuse.\n- Authorized and policy-aware acquisition: source availability does not imply permission to download, reuse, or publish.
 - Non-destructive: never modify or delete source media during indexing or editing.
 - One canonical asset identity: derived files and indexes link back to the source asset.
-- Multi-signal retrieval: combine text, transcript, visual, metadata, and human tags.
+- Multi-signal retrieval: combine text, transcript, visual embeddings, metadata, Agent annotations, and human tags.\n- Separate machine indexes from Agent interpretation: embeddings, transcript, and shot boundaries are durable machine-derived indexes; natural-language explanations, narrative analysis, and creative judgments are separate versioned artifacts with model/prompt provenance.
 - Time-range precision: return useful segments, not just whole files.
 - Explainable matching: expose why a shot was selected and what remains uncertain.
 - Rights-aware: availability in a folder does not mean permission to publish.
@@ -82,7 +82,7 @@ Distinguish exact duplicates from visually similar exports or alternate encodes.
 
 Ingestion must be asynchronous, cancellable, resumable, and resource-aware. UI should remain responsive while large libraries are indexed.
 
-The default product path is **external acquisition → local download/library → local indexing and analysis → cross-project reuse**. Manual import remains a supported fallback. Acquisition adapters must not bypass provider terms, access controls, or user approval. A public URL or viewable page is not automatically permission to download or republish its media.
+The default product path is **external acquisition/import → local asset library → machine indexing (metadata, shots, frames, transcript, embeddings) → Agent understanding (semantic descriptions, shot language, story function, highlight candidates) → creator correction → cross-project reuse**.\n\nCaptae is a key reference for this architecture: it combines a local asset library, transcript and visual search, and MCP tools/prompts that expose transcript + keyframes to an Agent. Its current workflow should not be overstated as a permanent full natural-language understanding report for every video; Studio should explicitly persist and version its own Agent-generated understanding artifacts. Manual import remains a supported fallback. Acquisition adapters must not bypass provider terms, access controls, or user approval. A public URL or viewable page is not automatically permission to download or republish its media.
 
 ### 4.1 Indexing states
 
