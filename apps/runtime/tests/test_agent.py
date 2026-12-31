@@ -29,7 +29,7 @@ class ProviderRegistryTests(unittest.TestCase):
                 providers = list_providers()
 
         self.assertEqual([provider["id"] for provider in providers], ["anthropic", "openai"])
-        self.assertIsNone(providers[0]["authenticated"])
+        self.assertFalse(providers[0]["authenticated"])
         self.assertIsNone(providers[1]["authenticated"])
         self.assertFalse(providers[0]["credentialConfigured"])
         self.assertTrue(providers[1]["credentialConfigured"])
