@@ -90,9 +90,7 @@ describe("continuous Script Studio", () => {
     expect(screen.getAllByText("待素材匹配").length).toBeGreaterThan(0);
     expect(screen.getAllByText("待生成").length).toBeGreaterThan(0);
     expect(screen.getByText("重要的事却没推进？")).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/当前仍有素材或音频待处理/).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/当前仍有素材或音频待处理/).length).toBeGreaterThan(0);
   });
 
   it("sends selected argument context to the global AI composer", () => {
