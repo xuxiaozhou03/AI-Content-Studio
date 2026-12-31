@@ -269,7 +269,7 @@ export function App() {
                 <p>把镜头、旁白、音乐与音效放进同一条可审核的表达时间线。</p>
                 <div className="card-footer">
                   <span className="status-dot pending" />
-                  P0-03 · 待开发
+                  P0-03 · 原型已接入，待验收
                 </div>
               </article>
             </section>
