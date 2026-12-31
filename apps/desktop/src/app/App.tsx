@@ -17,13 +17,14 @@ import {
 import type { RuntimeStatus } from "@studio/contracts";
 import { CreatorStudio } from "../features/creator-studio/CreatorStudio";
 import { ScriptStudio } from "../features/script-studio/ScriptStudio";
+import { VisualAudioStudio } from "../features/visual-audio-studio/VisualAudioStudio";
 import { getRuntimeStatus, startRuntime, stopRuntime } from "../services/runtime";
 
 const navigation = [
   { label: "创作总览", icon: LayoutDashboard, view: "dashboard" },
   { label: "创作者档案", icon: Fingerprint, view: "creator" },
   { label: "脚本与分镜", icon: Clapperboard, view: "script" },
-  { label: "视听方案", icon: AudioLines, view: "disabled" },
+  { label: "视听方案", icon: AudioLines, view: "direction" },
   { label: "素材库", icon: FolderOpen, view: "disabled" },
 ] as const;
 
@@ -50,7 +51,9 @@ export function App() {
     message: "正在检查本地运行时…",
   });
   const [busy, setBusy] = useState(false);
-  const [activeView, setActiveView] = useState<"dashboard" | "creator" | "script">("dashboard");
+  const [activeView, setActiveView] = useState<
+    "dashboard" | "creator" | "script" | "direction"
+  >("dashboard");
 
   async function refresh() {
     setRuntime(await getRuntimeStatus());
@@ -120,7 +123,12 @@ export function App() {
                 type="button"
                 disabled={disabled}
                 onClick={() => {
-                  if (view === "dashboard" || view === "creator" || view === "script") {
+                  if (
+                    view === "dashboard" ||
+                    view === "creator" ||
+                    view === "script" ||
+                    view === "direction"
+                  ) {
                     setActiveView(view);
                   }
                 }}
@@ -151,7 +159,9 @@ export function App() {
             ? "main-content creator-main-content"
             : activeView === "script"
               ? "main-content script-main-content"
-              : "main-content"
+              : activeView === "direction"
+                ? "main-content direction-main-content"
+                : "main-content"
         }
       >
         <div hidden={activeView !== "dashboard"}>
@@ -323,6 +333,7 @@ export function App() {
         </div>
         {activeView === "creator" && <CreatorStudio />}
         {activeView === "script" && <ScriptStudio />}
+        {activeView === "direction" && <VisualAudioStudio />}
       </main>
     </div>
   );
