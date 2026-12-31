@@ -78,9 +78,7 @@ export function GlobalAiComposer({
     if (!task) return;
 
     const expectedDocument =
-      status === "undone"
-        ? task.suggestion.proposedDocument
-        : task.suggestion.beforeDocument;
+      status === "undone" ? task.suggestion.proposedDocument : task.suggestion.beforeDocument;
     if (
       (status === "applied" || status === "undone") &&
       JSON.stringify(scriptDocument) !== JSON.stringify(expectedDocument)
