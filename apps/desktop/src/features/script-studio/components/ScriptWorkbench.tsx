@@ -240,11 +240,7 @@ export function ScriptWorkbench({
               ))}
             </div>
 
-            <button
-              className="segment-add-shot"
-              type="button"
-              onClick={() => addShot(segment.id)}
-            >
+            <button className="segment-add-shot" type="button" onClick={() => addShot(segment.id)}>
               <Plus size={14} /> 为本段新增镜头
             </button>
           </article>
