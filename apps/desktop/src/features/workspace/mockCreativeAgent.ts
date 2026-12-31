@@ -180,11 +180,11 @@ export function createMockCreativeSuggestion(
       : createScriptSegments(document.beats, document.brief);
     const targetSegment = context.targetId
       ? segments.find((segment) => segment.shots.some((shot) => shot.id === context.targetId))
-      : segments.find((segment) => context.label.includes(segment.title)) ?? segments[0];
+      : (segments.find((segment) => context.label.includes(segment.title)) ?? segments[0]);
     const targetShot = context.targetId
       ? targetSegment?.shots.find((shot) => shot.id === context.targetId)
-      : targetSegment?.shots.find((shot) => context.label.includes(shot.title)) ??
-        targetSegment?.shots[0];
+      : (targetSegment?.shots.find((shot) => context.label.includes(shot.title)) ??
+        targetSegment?.shots[0]);
     if (context.targetId && !targetShot) canApply = false;
 
     if (targetShot) {
