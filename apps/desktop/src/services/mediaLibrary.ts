@@ -3,6 +3,21 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 export type MediaAssetKind = "video" | "audio" | "image";
 export type MediaAvailability = "available" | "missing";
 
+export interface MediaProbeSummary {
+  durationMs: number | null;
+  width: number | null;
+  height: number | null;
+  frameRate: number | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  sampleRate: number | null;
+  channels: number | null;
+  hasVideo: boolean;
+  hasAudio: boolean;
+  formatName: string | null;
+  probedAtMs: number;
+}
+
 export interface MediaAssetSummary {
   id: string;
   projectId: string;
@@ -12,6 +27,7 @@ export interface MediaAssetSummary {
   sizeBytes: number;
   importedAtMs: number;
   availability: MediaAvailability;
+  probe?: MediaProbeSummary | null;
 }
 
 export interface MediaImportResult {
@@ -28,6 +44,20 @@ export function isMediaImportAvailable(): boolean {
 export async function listProjectMedia(projectId: string): Promise<MediaAssetSummary[]> {
   if (!isTauri()) return [];
   return invoke<MediaAssetSummary[]>("media_list", { projectId });
+}
+
+export function isMediaProbeAvailable(): boolean {
+  return isTauri();
+}
+
+export async function probeProjectMedia(
+  projectId: string,
+  mediaId: string,
+): Promise<MediaAssetSummary> {
+  if (!isMediaProbeAvailable()) {
+    throw new Error("本地媒体信息解析仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("media_probe", { projectId, mediaId });
 }
 
 export async function importProjectMedia(projectId: string): Promise<MediaImportResult> {
