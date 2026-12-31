@@ -75,8 +75,9 @@ describe("continuous Script Studio", () => {
     fireEvent.change(
       requireFirst(screen.getAllByLabelText("Subtitle · 字幕 / 屏幕文字"), "subtitle"),
       {
-      target: { value: "注意力正在被切碎" },
-    });
+        target: { value: "注意力正在被切碎" },
+      },
+    );
     fireEvent.change(requireFirst(screen.getAllByLabelText("画面衔接"), "transition"), {
       target: { value: "dissolve" },
     });
