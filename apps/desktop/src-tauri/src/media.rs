@@ -158,8 +158,8 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
 fn pick_media_files() -> Result<Vec<PathBuf>, String> {
     const SCRIPT: &str = concat!(
         "set selectedFiles to choose file with multiple selections allowed ",
-        "of type {\\"public.movie\\", \\"public.audio\\", \\"public.image\\"}\n",
-        "set outputText to \\"\\"\n",
+        "of type {\"public.movie\", \"public.audio\", \"public.image\"}\n",
+        "set outputText to \"\"\n",
         "repeat with selectedFile in selectedFiles\n",
         "set outputText to outputText & POSIX path of selectedFile & linefeed\n",
         "end repeat\n",
