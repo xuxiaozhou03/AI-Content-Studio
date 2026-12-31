@@ -140,6 +140,30 @@ describe("GlobalAiComposer mock review flow", () => {
     expect(within(articles[0]!).getByText("已应用")).toBeInTheDocument();
   });
 
+
+  it("does not offer apply when the selected Shot has been removed", () => {
+    render(
+      <GlobalAiComposer
+        scopeLabel="项目创作"
+        scopeKey="project:project-1"
+        context={{ ...context, stage: "script", targetId: "deleted-shot" }}
+        activeStage="script"
+        scriptDocument={null}
+        onDocumentChange={vi.fn()}
+        onClearContext={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole("textbox", { name: "告诉 AI 你想做什么" }), {
+      target: { value: "修改这个镜头" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
+
+    expect(screen.getByText(/所选 Shot 已不存在/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "确认应用修改" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "拒绝建议" })).toBeInTheDocument();
+  });
+
   it("uses the active stage when the user has not selected a specific block", () => {
     const onDocumentChange = vi.fn();
     render(
