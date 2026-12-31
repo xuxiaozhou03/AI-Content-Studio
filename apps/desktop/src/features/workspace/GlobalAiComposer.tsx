@@ -187,6 +187,11 @@ export function GlobalAiComposer({
                       </section>
                     ))}
                   </div>
+                  {!task.suggestion.canApply && task.status === "suggestion" && (
+                    <p className="mock-suggestion-warning" role="status">
+                      {task.suggestion.summary}
+                    </p>
+                  )}
                   <div className="mock-suggestion-disclaimer">
                     <span>MOCK DATA</span>
                     <p>
@@ -204,13 +209,15 @@ export function GlobalAiComposer({
                         >
                           拒绝建议
                         </button>
-                        <button
-                          className="studio-primary-button"
-                          type="button"
-                          onClick={() => updateTask(task.id, "applied")}
-                        >
-                          确认应用修改
-                        </button>
+                        {task.suggestion.canApply && (
+                          <button
+                            className="studio-primary-button"
+                            type="button"
+                            onClick={() => updateTask(task.id, "applied")}
+                          >
+                            确认应用修改
+                          </button>
+                        )}
                       </>
                     )}
                     {task.status === "applied" && (
