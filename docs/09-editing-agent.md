@@ -8,14 +8,14 @@
 
 Editing Agent translates creative intent into a high-quality edit. It coordinates shot selection, narrative structure, pacing, camera-language continuity, narration, music, sound effects, subtitles, transitions, framing, and visual treatment. The product target is advanced automatic editing—not merely assembling a playable rough cut. OpenCut is the preferred editing-engine direction, subject to capability and integration validation.
 
-It is not an autonomous editor that silently makes irreversible decisions. It creates a proposal that the creator can inspect, revise, lock, and approve.
+It is not an autonomous editor that silently makes irreversible decisions. The Agent is the primary operator of the editing engine. It plans and executes structured edit operations, inspects previews, validates results, and iterates. The creator primarily supplies creative intent, reviews meaningful checkpoints, locks important decisions, and gives feedback; manual timeline manipulation remains available but is not the default workflow.
 
 ## 2. Core Principles
 
 - OpenCut-first, adapter-based integration: prioritize OpenCut for the editing experience and automation where its current version supports it; preserve a canonical Studio editing intent/timeline contract so the product is not hard-locked to undocumented or unstable APIs.
 - Non-destructive editing: source assets remain unchanged.
 - Script traceability: timeline clips link to script blocks and ShotRequests.
-- Human control: creators can lock clips, timing, and transitions.
+- Agent-operated editing: the Agent performs normal timeline operations through typed commands/API; the UI is primarily for visualization, review, approval, and exceptional manual intervention.\n- Human control: creators can lock clips, timing, and transitions.
 - Reproducibility: render settings, asset versions, and engine versions are recorded.
 - Incremental updates: local changes should not rebuild unaffected sections unnecessarily.
 - Graceful degradation: unsupported effects should be flagged, not silently dropped.
@@ -224,14 +224,14 @@ Render jobs must be asynchronous, cancellable, resumable where technically possi
 
 ## 11. OpenCut-First Engine Strategy
 
-OpenCut is the preferred editing-engine and editing-workspace direction. The integration should be prioritized, but its actual implementation depth must follow verified capabilities of the selected release.
+OpenCut is the preferred editing-engine and editing-workspace direction. Studio's Editing Agent should operate it programmatically; the creator should not need to manually perform routine editing operations. Integration should be prioritized, but its actual implementation depth must follow verified capabilities of the selected release.
 
 ### 11.1 Integration priorities
 
 1. Verify the current repository, release maturity, supported platforms, project format, and license.
 2. Verify whether project creation, timeline manipulation, media relinking, preview, rendering, scripting, Headless mode, MCP, and plugin interfaces are actually implemented and stable.
-3. Build an OpenCut Adapter that translates Studio's versioned EditingPlan / TimelineDocument into supported OpenCut project structures or APIs.
-4. Support round-trip or controlled handoff: Agent-generated edit → OpenCut review/refinement → preserve creator edits and bring approved changes back where technically possible.
+3. Build an OpenCut Agent Control Adapter that exposes safe, typed, observable operations to Studio's Editing Agent and translates its versioned EditingPlan / TimelineDocument into supported OpenCut project structures or APIs.
+4. Support an Agent edit loop: Agent plan → validate → execute typed editor operations → preview/render → inspect and quality-check → revise → commit version. Preserve creator locks and any explicit manual edits; the user should not be required to perform routine clip placement, trimming, captioning, or audio arrangement.
 5. Keep FFmpeg / ffprobe available for media probing, proxies, transcodes, extraction, and fallback rendering tasks; they are supporting media primitives, not the primary editing product experience.
 
 ### 11.2 Capability fallback
@@ -240,7 +240,7 @@ Do not assume roadmap items or planned APIs are already available. If a required
 
 ### 11.3 Architectural boundary
 
-Studio retains ownership of creative intent, script/shot/audio references, rights metadata, workflow state, and version history. OpenCut owns the editing interaction and supported editing-engine functions. The adapter maps between them and records compatibility/version information. This keeps the product OpenCut-first without making every Agent or domain object depend directly on OpenCut internals.
+Studio retains ownership of creative intent, script/shot/audio references, rights metadata, workflow state, and version history. OpenCut owns the supported editing-engine functions and editor state. Studio's Agent owns the editing decisions and invokes those functions through the adapter; the human-facing editor is the review and intervention surface. The adapter maps between them and records compatibility/version information. This keeps the product OpenCut-first without making every Agent or domain object depend directly on OpenCut internals.
 
 ## 12. Creator Editing Experience
 
@@ -257,7 +257,7 @@ The Editing workspace should support:
 - Locked regions that Agent regeneration cannot change.
 - Clear warnings for missing media, unsupported effects, and rights uncertainty.
 
-Agent-generated edits should be visually distinguishable from creator-approved edits.
+Agent-generated edits, creator-approved decisions, and explicit manual overrides should be distinguishable. The default path is Agent execution with human review—not manual editing with occasional AI assistance.
 
 ## 13. Versioning and Change Impact
 
@@ -291,11 +291,11 @@ Quality Agent performs the independent final review; Editing Agent's self-check 
 
 ### Included
 - Versioned EditingPlan and Studio timeline/creative-intent contract.
-- OpenCut integration spike and adapter prototype as the preferred editing-engine path.
+- OpenCut integration spike and Agent Control Adapter prototype as the preferred editing-engine path.
 - Basic multi-track sequence: video, narration, music, SFX, subtitles.
 - Agent-generated shot order, clip timing, framing, transitions, and audio arrangement.
 - Script block, ShotRequest, asset, and rights reference links.
-- Preview, creator review, locked regions, and version history through verified OpenCut capabilities or a documented fallback.
+- Agent-operated preview/iteration, creator review, locked regions, undo/redo, and version history through verified OpenCut capabilities or a documented fallback.
 - FFmpeg / ffprobe for supporting media processing where needed.
 - Export to a common video format and retain source project data.
 
