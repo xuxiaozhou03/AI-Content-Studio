@@ -3,7 +3,6 @@ import type { NarrativeBeat } from "../model";
 interface NarrativeWorkbenchProps {
   beats: NarrativeBeat[];
   onChange: (beats: NarrativeBeat[]) => void;
-  onContinue: () => void;
   onBack: () => void;
   onSelect: (label: string, text: string) => void;
 }
@@ -11,7 +10,6 @@ interface NarrativeWorkbenchProps {
 export function NarrativeWorkbench({
   beats,
   onChange,
-  onContinue,
   onBack,
   onSelect,
 }: NarrativeWorkbenchProps) {
@@ -67,9 +65,6 @@ export function NarrativeWorkbench({
       <div className="script-panel-footer">
         <button className="script-secondary-action" type="button" onClick={onBack}>
           返回观点结构
-        </button>
-        <button className="script-primary-action" type="button" onClick={onContinue}>
-          继续讨论镜头表达 <span>→</span>
         </button>
       </div>
     </section>
