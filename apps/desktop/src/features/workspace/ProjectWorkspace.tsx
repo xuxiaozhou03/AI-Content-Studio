@@ -68,6 +68,14 @@ export function ProjectWorkspace({
   onScriptDocumentChange,
   onSelectionChange,
 }: ProjectWorkspaceProps) {
+  function navigateToStage(nextStage: WorkspaceStage) {
+    onStageChange(nextStage);
+    onSelectionChange(null);
+    document
+      .getElementById(`project-stage-${nextStage}`)
+      ?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
+
   return (
     <section className="project-workspace">
       <header className="project-workspace-header">
@@ -89,72 +97,129 @@ export function ProjectWorkspace({
         </div>
       </header>
 
-      <div className="project-stage-strip" role="tablist" aria-label="项目创作阶段">
+      <nav className="project-stage-navbar" aria-label="项目阶段导航">
         {stages.map(({ id, label, description, icon: Icon }, index) => (
           <button
-            aria-selected={stage === id}
-            className={stage === id ? "project-stage-tab active" : "project-stage-tab"}
+            aria-current={stage === id ? "step" : undefined}
+            className={stage === id ? "project-stage-nav-item active" : "project-stage-nav-item"}
             key={id}
-            role="tab"
             type="button"
-            onClick={() => {
-              onStageChange(id);
-              onSelectionChange(null);
-            }}
+            onClick={() => navigateToStage(id)}
           >
-            <span className="project-stage-index">0{index + 1}</span>
-            <Icon size={16} />
-            <span className="project-stage-copy">
+            <span className="project-stage-nav-number">0{index + 1}</span>
+            <Icon size={15} />
+            <span className="project-stage-nav-copy">
               <strong>{label}</strong>
               <small>{description}</small>
             </span>
           </button>
         ))}
-      </div>
+      </nav>
 
-      <div className="project-stage-content" role="tabpanel">
-        <div hidden={stage !== "script"}>
+      <div className="project-production-flow">
+        <section
+          className="project-production-stage"
+          id="project-stage-script"
+          onMouseUp={() => onStageChange("script")}
+        >
+          <div className="project-production-stage-heading">
+            <span className="project-production-stage-number">01</span>
+            <div>
+              <span className="studio-eyebrow">SCRIPT & STORYBOARD</span>
+              <h2>01 · 脚本与分镜</h2>
+              <p>从创作观点出发，形成叙事结构、旁白脚本与镜头需求。</p>
+            </div>
+          </div>
           <ScriptStudio
             initialDocument={scriptDocument}
             onDocumentChange={onScriptDocumentChange}
           />
-        </div>
-        <div hidden={stage !== "direction"}>
+        </section>
+
+        <section
+          className="project-production-stage"
+          id="project-stage-direction"
+          onMouseUp={() => onStageChange("direction")}
+        >
+          <div className="project-production-stage-heading">
+            <span className="project-production-stage-number">02</span>
+            <div>
+              <span className="studio-eyebrow">VISUAL & AUDIO DIRECTION</span>
+              <h2>02 · 视听设计</h2>
+              <p>承接脚本与镜头需求，定义画面表达、声音氛围和整体节奏。</p>
+            </div>
+          </div>
           <VisualAudioStudio scriptDocument={scriptDocument} />
-        </div>
-        {stage === "assets" && (
-          <section className="future-stage-panel">
+        </section>
+
+        <section
+          className="project-production-stage"
+          id="project-stage-assets"
+          onMouseUp={() => onStageChange("assets")}
+        >
+          <div className="project-production-stage-heading">
+            <span className="project-production-stage-number">03</span>
+            <div>
+              <span className="studio-eyebrow">MEDIA INTELLIGENCE</span>
+              <h2>素材理解</h2>
+              <p>把素材导入、内容解析和镜头匹配放在完整创作链路中管理。</p>
+            </div>
+          </div>
+          <div className="future-stage-panel">
             <span className="future-stage-icon">
               <FolderOpen size={22} />
             </span>
-            <span className="studio-eyebrow">MEDIA INTELLIGENCE</span>
-            <h2>让素材理解服务于镜头表达</h2>
+            <h3>让素材理解服务于镜头表达</h3>
             <p>素材导入、视频解析、镜头切分、关键帧、字幕与语义检索将在这一工作区汇合。</p>
             <span className="future-stage-status">当前阶段：尚未接入真实素材引擎</span>
-          </section>
-        )}
-        {stage === "editing" && (
-          <section className="future-stage-panel">
+          </div>
+        </section>
+
+        <section
+          className="project-production-stage"
+          id="project-stage-editing"
+          onMouseUp={() => onStageChange("editing")}
+        >
+          <div className="project-production-stage-heading">
+            <span className="project-production-stage-number">04</span>
+            <div>
+              <span className="studio-eyebrow">COMPOSITION & RENDER</span>
+              <h2>剪辑合成</h2>
+              <p>将剪辑判断转化为结构化作品方案，再由媒体引擎执行合成。</p>
+            </div>
+          </div>
+          <div className="future-stage-panel">
             <span className="future-stage-icon">
               <Scissors size={22} />
             </span>
-            <span className="studio-eyebrow">COMPOSITION & RENDER</span>
-            <h2>让剪辑决策变成可执行的作品结构</h2>
+            <h3>让剪辑决策变成可执行的作品结构</h3>
             <p>Agent 将输出结构化剪辑方案，由受控媒体编译器生成 FFmpeg 任务并执行合成。</p>
             <span className="future-stage-status">当前阶段：尚未接入 FFmpeg 生产流程</span>
-          </section>
-        )}
-        {stage === "quality" && (
-          <section className="future-stage-panel">
+          </div>
+        </section>
+
+        <section
+          className="project-production-stage"
+          id="project-stage-quality"
+          onMouseUp={() => onStageChange("quality")}
+        >
+          <div className="project-production-stage-heading">
+            <span className="project-production-stage-number">05</span>
+            <div>
+              <span className="studio-eyebrow">QUALITY & DELIVERY</span>
+              <h2>质量与交付</h2>
+              <p>集中检查内容、叙事、画面、声音和技术规格，形成最终交付。</p>
+            </div>
+          </div>
+          <div className="future-stage-panel">
             <span className="future-stage-icon">
               <Layers3 size={22} />
             </span>
-            <span className="studio-eyebrow">QUALITY & DELIVERY</span>
-            <h2>检查成片，再决定是否交付</h2>
+            <h3>检查成片，再决定是否交付</h3>
             <p>围绕内容、叙事、画面、声音、字幕、技术和素材权利形成可追溯的质量报告。</p>
             <span className="future-stage-status">当前阶段：尚未接入质量检查 Agent</span>
-          </section>
-        )}
+          </div>
+        </section>
       </div>
 
       <div className="project-workspace-footer">
@@ -162,7 +227,7 @@ export function ProjectWorkspace({
           <Sparkles size={13} />
           当前创作者：{project.creatorName}
         </span>
-        <span>项目内容与 AI 对话保持同一上下文</span>
+        <span>五个阶段连续呈现 · 项目内容与 AI 对话保持同一上下文</span>
       </div>
     </section>
   );

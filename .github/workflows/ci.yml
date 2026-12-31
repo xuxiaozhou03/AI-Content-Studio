@@ -35,6 +35,8 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@1.94.1
+        with:
+          components: rustfmt
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -88,6 +90,8 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@1.94.1
+        with:
+          components: rustfmt
       - run: pnpm install --frozen-lockfile
       - name: Compile Tauri desktop host
         run: pnpm --filter @studio/desktop tauri build --no-bundle
