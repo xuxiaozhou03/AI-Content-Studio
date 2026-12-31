@@ -11,7 +11,7 @@ interface ScriptWorkbenchProps {
   direction: ProjectDirection;
   transitions: ShotTransition[];
   onBack: () => void;
-  onSelect: (label: string, text: string) => void;
+  onSelect: (label: string, text: string, targetId?: string) => void;
 }
 
 const visualTransitionLabels: Record<VisualTransitionType, string> = {
