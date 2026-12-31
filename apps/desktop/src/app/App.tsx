@@ -77,8 +77,7 @@ export function App() {
     setBusy(true);
 
     try {
-      const result =
-        action === "start" ? await startRuntime() : await stopRuntime();
+      const result = action === "start" ? await startRuntime() : await stopRuntime();
       setRuntime(result.status);
     } catch (error) {
       setRuntime({
@@ -221,9 +220,7 @@ export function App() {
               <span className="card-index">01 / IDENTITY</span>
             </div>
             <h3>创作者档案</h3>
-            <p>
-              理解你的观点、叙事方式与视听表达，建立有证据、可修正的个人风格档案。
-            </p>
+            <p>理解你的观点、叙事方式与视听表达，建立有证据、可修正的个人风格档案。</p>
             <div className="card-footer">
               <span className="status-dot pending" />
               P0-01 · 待开发
@@ -291,11 +288,10 @@ export function App() {
               <strong>产品原则</strong>
             </div>
             <blockquote>
-              素材是表达的载体，观点是作品的核心。AI 负责理解与执行，创作者始终掌握方向和最终决定权。
+              素材是表达的载体，观点是作品的核心。AI
+              负责理解与执行，创作者始终掌握方向和最终决定权。
             </blockquote>
-            <span className="note-caption">
-              MATERIALS · PERSPECTIVE · PERSONAL VOICE
-            </span>
+            <span className="note-caption">MATERIALS · PERSPECTIVE · PERSONAL VOICE</span>
           </div>
         </section>
 
