@@ -44,9 +44,7 @@ def main() -> None:
             "AI_CONTENT_STUDIO_TOKEN is required; launch Runtime through the desktop host or provide a development session token."
         )
     port = int(os.environ.get("AI_CONTENT_STUDIO_PORT", "8765"))
-    ThreadingHTTPServer(("127.0.0.1", port), RuntimeHandler).serve_forever(
-        poll_interval=0.25
-    )
+    ThreadingHTTPServer(("127.0.0.1", port), RuntimeHandler).serve_forever(poll_interval=0.25)
 
 
 if __name__ == "__main__":
