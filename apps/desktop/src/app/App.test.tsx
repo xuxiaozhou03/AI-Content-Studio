@@ -46,7 +46,7 @@ describe("continuous project production workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: /合成预览/ }));
 
     expect(scroll).toHaveBeenCalled();
-    expect(screen.getByLabelText("主题 / 要讨论的问题")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "从这里开始与 Agent 讨论" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "交付" })).toBeInTheDocument();
   });
 
@@ -67,12 +67,12 @@ describe("continuous project production workspace", () => {
   it("returns to the project list without losing the project draft", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
-    fireEvent.change(screen.getByLabelText("主题 / 要讨论的问题"), {
-      target: { value: "修改后的主题" },
-    });
+    expect(screen.getByRole("button", { name: "从这里开始与 Agent 讨论" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "返回项目" }));
     fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
 
-    expect(screen.getByDisplayValue("修改后的主题")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "为什么越忙，越难专注？" })).toBeInTheDocument();
+    expect(screen.getByText("从底部 AI 对话框开始")).toBeInTheDocument();
+    expect(screen.queryByLabelText("主题 / 要讨论的问题")).not.toBeInTheDocument();
   });
 });
