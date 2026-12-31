@@ -370,6 +370,7 @@ pub fn media_probe(
 
     snapshot.assets[index].size_bytes = metadata.len();
     snapshot.assets[index].probe = Some(probe);
+    snapshot.assets[index].scene_analysis = None;
     save_media_library(&app, &snapshot)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
