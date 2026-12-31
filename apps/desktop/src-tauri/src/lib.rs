@@ -261,7 +261,7 @@ pub fn run() {
                         let _ = child.wait();
                     }
                     guard.token = None;
-                }
+                };
             }
         });
 }
