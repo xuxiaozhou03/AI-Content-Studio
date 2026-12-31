@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::{
-    net::{SocketAddr, TcpStream},
+    net::{SocketAddr, TcpListener, TcpStream},
     process::{Child, Command, Stdio},
     sync::Mutex,
     thread,
@@ -8,7 +8,6 @@ use std::{
 };
 use tauri::{Manager, State};
 use uuid::Uuid;
-const PORT: u16 = 8765;
 const CONTRACT: &str = "1.0.0";
 #[derive(Default)]
 struct RuntimeProcess(Mutex<RuntimeProcessState>);
@@ -16,6 +15,7 @@ struct RuntimeProcess(Mutex<RuntimeProcessState>);
 struct RuntimeProcessState {
     child: Option<Child>,
     token: Option<String>,
+    port: Option<u16>,
 }
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -48,9 +48,14 @@ fn stopped(message: &str) -> RuntimeStatus {
         health: None,
     }
 }
-fn health(token: &str) -> Option<RuntimeHealth> {
+fn reserve_port() -> std::io::Result<u16> {
+    let listener = TcpListener::bind(("127.0.0.1", 0))?;
+    Ok(listener.local_addr()?.port())
+}
+
+fn health(port: u16, token: &str) -> Option<RuntimeHealth> {
     use std::io::{Read, Write};
-    let addr = SocketAddr::from(([127, 0, 0, 1], PORT));
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(350)).ok()?;
     s.set_read_timeout(Some(Duration::from_millis(500))).ok()?;
     write!(
@@ -79,8 +84,8 @@ fn health(token: &str) -> Option<RuntimeHealth> {
 #[tauri::command]
 fn runtime_status(process: State<'_, RuntimeProcess>) -> RuntimeStatus {
     let mut guard = process.0.lock().expect("runtime mutex poisoned");
-    if let Some(token) = guard.token.as_deref() {
-        if let Some(h) = health(token) {
+    if let (Some(token), Some(port)) = (guard.token.as_deref(), guard.port) {
+        if let Some(h) = health(port, token) {
             return RuntimeStatus {
                 state: "running".into(),
                 message: "本地运行时已连接。".into(),
@@ -92,6 +97,7 @@ fn runtime_status(process: State<'_, RuntimeProcess>) -> RuntimeStatus {
         if child.try_wait().ok().flatten().is_some() {
             guard.child = None;
             guard.token = None;
+            guard.port = None;
         } else {
             return RuntimeStatus {
                 state: "starting".into(),
@@ -119,8 +125,8 @@ fn runtime_start(
         };
     }
     let mut guard = process.0.lock().expect("runtime mutex poisoned");
-    if let Some(token) = guard.token.as_deref() {
-        if let Some(h) = health(token) {
+    if let (Some(token), Some(port)) = (guard.token.as_deref(), guard.port) {
+        if let Some(h) = health(port, token) {
             return RuntimeCommandResult {
                 success: true,
                 status: RuntimeStatus {
@@ -144,6 +150,7 @@ fn runtime_start(
         }
         guard.child = None;
         guard.token = None;
+        guard.port = None;
     }
     let dir = if cfg!(debug_assertions) {
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../runtime")
@@ -162,13 +169,26 @@ fn runtime_start(
             }
         }
     };
+    let port = match reserve_port() {
+        Ok(port) => port,
+        Err(error) => {
+            return RuntimeCommandResult {
+                success: false,
+                status: RuntimeStatus {
+                    state: "error".into(),
+                    message: format!("无法分配本地 Runtime 端口：{error}"),
+                    health: None,
+                },
+            };
+        }
+    };
     let token = Uuid::new_v4().to_string();
     let python = std::env::var("AI_CONTENT_STUDIO_PYTHON").unwrap_or_else(|_| "python3".into());
     match Command::new(python)
         .args(["-m", "runtime"])
         .current_dir(&dir)
         .env("PYTHONPATH", &dir)
-        .env("AI_CONTENT_STUDIO_PORT", PORT.to_string())
+        .env("AI_CONTENT_STUDIO_PORT", port.to_string())
         .env("AI_CONTENT_STUDIO_TOKEN", &token)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -178,10 +198,11 @@ fn runtime_start(
         Ok(child) => {
             guard.child = Some(child);
             guard.token = Some(token.clone());
+            guard.port = Some(port);
             drop(guard);
             let deadline = Instant::now() + Duration::from_secs(8);
             while Instant::now() < deadline {
-                if let Some(h) = health(&token) {
+                if let Some(h) = health(port, &token) {
                     return RuntimeCommandResult {
                         success: true,
                         status: RuntimeStatus {
@@ -191,6 +212,22 @@ fn runtime_start(
                         },
                     };
                 }
+                let mut guard = process.0.lock().expect("runtime mutex poisoned");
+                let child_status = guard.child.as_mut().and_then(|child| child.try_wait().ok().flatten());
+                if let Some(status) = child_status {
+                    guard.child = None;
+                    guard.token = None;
+                    guard.port = None;
+                    return RuntimeCommandResult {
+                        success: false,
+                        status: RuntimeStatus {
+                            state: "error".into(),
+                            message: format!("本地 Runtime 进程提前退出：{status}"),
+                            health: None,
+                        },
+                    };
+                }
+                drop(guard);
                 thread::sleep(Duration::from_millis(150));
             }
             let mut guard = process.0.lock().expect("runtime mutex poisoned");
@@ -199,11 +236,12 @@ fn runtime_start(
                 let _ = child.wait();
             }
             guard.token = None;
+            guard.port = None;
             RuntimeCommandResult {
                 success: false,
                 status: RuntimeStatus {
                     state: "error".into(),
-                    message: "运行时启动超时，已清理子进程。请检查 Python 3 环境及端口 8765。"
+                    message: "运行时启动超时，已清理子进程。请检查 Python 3 环境及本机回环网络。"
                         .into(),
                     health: None,
                 },
@@ -227,7 +265,9 @@ fn runtime_stop(process: State<'_, RuntimeProcess>) -> RuntimeCommandResult {
         let _ = child.wait();
     }
     let token = guard.token.take();
-    let h = token.as_deref().and_then(health);
+    let port = guard.port.take();
+    drop(guard);
+    let h = token.as_deref().zip(port).and_then(|(token, port)| health(port, token));
     let status = if h.is_none() {
         stopped("本地运行时已停止。")
     } else {
@@ -261,6 +301,7 @@ pub fn run() {
                         let _ = child.wait();
                     }
                     guard.token = None;
+                    guard.port = None;
                 };
             }
         });
