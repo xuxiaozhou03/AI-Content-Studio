@@ -1,19 +1,8 @@
 import { useState, type FormEvent } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  AudioLines,
-  ChevronUp,
-  Paperclip,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, AudioLines, ChevronUp, Paperclip, Sparkles, X } from "lucide-react";
 import type { ScriptDocument } from "../script-studio/model";
 import type { AiSelectionContext, WorkspaceStage } from "./model";
-import {
-  createMockCreativeSuggestion,
-  type MockCreativeSuggestion,
-} from "./mockCreativeAgent";
+import { createMockCreativeSuggestion, type MockCreativeSuggestion } from "./mockCreativeAgent";
 
 interface GlobalAiComposerProps {
   scopeLabel: string;
@@ -159,7 +148,10 @@ export function GlobalAiComposer({
                   </div>
                   <div className="mock-suggestion-disclaimer">
                     <span>MOCK DATA</span>
-                    <p>本地模拟结果，仅验证结构化输出、差异审核与版本操作，不代表真实 Agent 研究结论。修改仅保存在当前应用会话，尚未写入本地项目数据库。</p>
+                    <p>
+                      本地模拟结果，仅验证结构化输出、差异审核与版本操作，不代表真实 Agent
+                      研究结论。修改仅保存在当前应用会话，尚未写入本地项目数据库。
+                    </p>
                   </div>
                   <div className="mock-suggestion-actions">
                     {task.status === "suggestion" && (
