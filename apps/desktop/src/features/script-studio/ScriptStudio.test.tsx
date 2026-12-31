@@ -37,8 +37,8 @@ describe("continuous Script Studio", () => {
     expect(screen.getByRole("heading", { name: "把论证组织成有推进感的故事" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /生成脚本与镜头需求/ }));
-    expect(screen.getByRole("heading", { name: "把最终视频拆成段落和镜头" })).toBeInTheDocument();
-    expect(screen.getAllByLabelText("脚本 / 旁白")).toHaveLength(4);
+    expect(screen.getByRole("heading", { name: "以镜头为单位完成视频表达" })).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Script · 脚本 / 旁白 / 台词")).toHaveLength(4);
   });
 
   it("preserves project-wide visual and sound direction and per-shot edits", () => {
