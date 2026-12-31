@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";\nimport { initialProjects } from "../features/workspace/model";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "./App";
 
 describe("continuous project production workspace", () => {\n  beforeEach(() => {\n    window.localStorage.clear();\n  });
@@ -84,7 +84,7 @@ describe("continuous project production workspace", () => {\n  beforeEach(() => 
   });
 
 
-  it("shows project versions after an approved Mock Agent change", () => {
+  it("shows and persists project versions after an approved Mock Agent change", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /为什么越忙，越难专注/ }));
     fireEvent.click(screen.getByRole("button", { name: /观点/ }));
@@ -93,6 +93,12 @@ describe("continuous project production workspace", () => {\n  beforeEach(() => 
     });
     fireEvent.click(screen.getByRole("button", { name: "提交给 AI" }));
     fireEvent.click(screen.getByRole("button", { name: "确认应用修改" }));
+
+    await waitFor(() => {
+      const stored = window.localStorage.getItem("ai-content-studio.workspace.v1");
+      expect(stored).not.toBeNull();
+      expect(JSON.parse(stored ?? "{}").versionHistory["project-focus"]).toHaveLength(1);
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "版本历史 · 1" }));
     expect(screen.getByText(/应用建议 · Mock Agent/)).toBeInTheDocument();
