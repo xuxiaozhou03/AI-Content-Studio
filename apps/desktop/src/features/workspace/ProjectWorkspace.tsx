@@ -529,8 +529,23 @@ export function ProjectWorkspace({
       delete next[key];
       return next;
     });
-    setReviewEditErrors((errors) => ({ ...errors, [key]: "" }));
-    setMediaMessage("已确认并保存最小文本修改提案。原版本保留在项目版本历史中；请重新准备并渲染，复核修改效果。");
+    setReviewEditErrors({});
+    setReviewEditProposals({});
+    setPreparedRenderJob(null);
+    setPreparedRenderPlan(null);
+    setPreparedRenderDocument(null);
+    setPreparedRenderScript([]);
+    setRenderExecution(null);
+    setRenderPreviewError(null);
+    setRenderReview(null);
+    setRenderReviewFrames([]);
+    setRenderReviewError(null);
+    setRenderAudioReview(null);
+    setRenderAudioReviewError(null);
+    setRenderNarrationReview(null);
+    setRenderNarrationReport(null);
+    setRenderNarrationReviewError(null);
+    setMediaMessage("已确认并保存最小文本修改提案。旧成片审查结果已失效，原版本保留在项目版本历史中；请重新准备并渲染，复核修改效果。");
   }
 
   async function loadShotCandidatePreview(
