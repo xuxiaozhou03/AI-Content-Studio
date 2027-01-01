@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
+import type { AgentProviderId, MediaUnderstandingAnalysis } from "@studio/contracts";
+import { getAgentProviders, understandMediaFrames } from "../../services/runtime";
 import {
   analyzeProjectMediaAudio,
   analyzeProjectMediaQuality,
@@ -123,6 +125,10 @@ export function ProjectWorkspace({
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
   const [qualityAnalyzingIds, setQualityAnalyzingIds] = useState<string[]>([]);
+  const [understandingIds, setUnderstandingIds] = useState<string[]>([]);
+  const [mediaUnderstandingByAsset, setMediaUnderstandingByAsset] = useState<
+    Record<string, MediaUnderstandingAnalysis>
+  >({});
   const [transcribingIds, setTranscribingIds] = useState<string[]>([]);
   const [transcriptionStatus, setTranscriptionStatus] = useState<MediaTranscriptionStatus | null>(
     null,
@@ -141,6 +147,7 @@ export function ProjectWorkspace({
     sceneAnalyzingIds.length > 0 ||
     audioAnalyzingIds.length > 0 ||
     qualityAnalyzingIds.length > 0 ||
+    understandingIds.length > 0 ||
     transcribingIds.length > 0 ||
     thumbnailLoadingIds.length > 0 ||
     thumbnailGeneratingIds.length > 0;
@@ -273,6 +280,70 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "视频技术质量分析失败。");
     } finally {
       setQualityAnalyzingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  async function understandMedia(mediaId: string) {
+    setMediaError(null);
+    setMediaMessage(null);
+    setUnderstandingIds((current) =>
+      current.includes(mediaId) ? current : [...current, mediaId],
+    );
+
+    try {
+      let asset = mediaAssets.find((item) => item.id === mediaId);
+      if (!asset || asset.kind !== "video" || asset.availability !== "available") {
+        throw new Error("请先选择一个可用的视频素材。");
+      }
+      if (!asset.sceneAnalysis) {
+        asset = await detectProjectMediaScenes(project.id, mediaId);
+        setMediaAssets((current) =>
+          current.map((item) => (item.id === mediaId ? asset! : item)),
+        );
+      }
+
+      let thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
+      if (thumbnails.length === 0) {
+        asset = await extractProjectMediaThumbnails(project.id, mediaId);
+        setMediaAssets((current) =>
+          current.map((item) => (item.id === mediaId ? asset! : item)),
+        );
+        thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
+      }
+      if (thumbnails.length === 0) {
+        throw new Error("没有可供模型理解的关键帧，请重新检测镜头变化。");
+      }
+
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) {
+        throw new Error("尚未配置可用的模型 Provider。请先在底部 AI 对话中配置模型服务。");
+      }
+      const selectedFrames = thumbnails.length <= 6
+        ? thumbnails
+        : Array.from({ length: 6 }, (_, index) =>
+            thumbnails[Math.round((index * (thumbnails.length - 1)) / 5)],
+          );
+      const result = await understandMediaFrames({
+        provider: provider as AgentProviderId,
+        context: `项目：${project.title}。请理解这些关键帧对应的素材镜头，不要推测未显示的信息。`,
+        frames: selectedFrames.map((frame) => ({
+          timestampMs: frame.timestampMs,
+          dataUrl: frame.dataUrl,
+        })),
+      });
+      if ("error" in result) {
+        throw new Error(result.error.message);
+      }
+      setMediaUnderstandingByAsset((current) => ({
+        ...current,
+        [mediaId]: result.analysis,
+      }));
+      setMediaMessage(`镜头理解完成：分析了 ${result.frameTimestampsMs.length} 张关键帧（${result.model}）。`);
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "镜头语义理解失败。");
+    } finally {
+      setUnderstandingIds((current) => current.filter((id) => id !== mediaId));
     }
   }
 
@@ -615,6 +686,30 @@ export function ProjectWorkspace({
                     <small>
                       {asset.probe ? describeMediaProbe(asset.probe) : "媒体信息尚未解析"}
                     </small>
+                    {mediaUnderstandingByAsset[asset.id] && (
+                      <div className="project-media-audio-analysis">
+                        <div className="project-media-audio-summary">
+                          <strong>镜头语义理解</strong>
+                          <span>{mediaUnderstandingByAsset[asset.id].shotSummary}</span>
+                          <small>
+                            置信度 {Math.round(mediaUnderstandingByAsset[asset.id].confidence * 100)}% ·
+                            叙事用途 {mediaUnderstandingByAsset[asset.id].narrativeRoles.join("、") || "待判断"}
+                          </small>
+                        </div>
+                        {mediaUnderstandingByAsset[asset.id].subjects.length > 0 && (
+                          <small>主体：{mediaUnderstandingByAsset[asset.id].subjects.join("、")}</small>
+                        )}
+                        {mediaUnderstandingByAsset[asset.id].actions.length > 0 && (
+                          <small>动作：{mediaUnderstandingByAsset[asset.id].actions.join("、")}</small>
+                        )}
+                        {mediaUnderstandingByAsset[asset.id].visualDetails.length > 0 && (
+                          <small>画面：{mediaUnderstandingByAsset[asset.id].visualDetails.join("、")}</small>
+                        )}
+                        {mediaUnderstandingByAsset[asset.id].evidence.length > 0 && (
+                          <small>可见证据：{mediaUnderstandingByAsset[asset.id].evidence.join("；")}</small>
+                        )}
+                      </div>
+                    )}
                     {asset.qualityAnalysis && (
                       <div className="project-media-audio-analysis">
                         <div className="project-media-audio-summary">
@@ -896,12 +991,23 @@ export function ProjectWorkspace({
                             : "分析技术质量"}
                       </button>
                     )}
+                    {asset.kind === "video" && (
+                      <button
+                        className="project-media-probe-button"
+                        type="button"
+                        disabled={asset.availability !== "available" || mediaOperationInProgress}
+                        onClick={() => void understandMedia(asset.id)}
+                      >
+                        {understandingIds.includes(asset.id) ? "理解中…" : "理解镜头内容"}
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}
             </ul>
           )}
           <p className="project-media-library-note">
+            镜头理解会将最多 6 张关键帧发送到已配置的模型服务；结果是待审核的语义提示，不会自动修改脚本或选片。
             当前已支持本地素材登记、媒体信息解析、镜头变化检测、关键帧缩略图、音频信号分析和语音转写；
             词级对齐、说话人识别、语义索引与自动素材匹配将在后续阶段接入。
           </p>
