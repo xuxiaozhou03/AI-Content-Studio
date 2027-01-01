@@ -1,4 +1,4 @@
-import type { MediaAssetSummary } from "../../services/mediaLibrary";
+import type { MediaAssetSummary, MediaShotRecord } from "../../services/mediaLibrary";
 import { resolveShotComposition, type ScriptDocument, type ScriptShot } from "../script-studio/model";
 
 export interface ShotMatchRequest {
@@ -24,6 +24,9 @@ export interface ShotMatchCandidate {
   assetId: string;
   assetName: string;
   sourceDurationMs: number;
+  shotId?: string;
+  sourceStartMs?: number;
+  sourceEndMs?: number;
   score: number;
   matchedSignals: string[];
   missingSignals: string[];
@@ -202,6 +205,7 @@ function technicalWarnings(asset: MediaAssetSummary): string[] {
 function scoreCandidate(
   request: ShotMatchRequest,
   asset: MediaAssetSummary,
+  shotRecord?: MediaShotRecord,
 ): ShotMatchCandidate | null {
   const understanding = asset.shotUnderstanding;
   if (
@@ -246,6 +250,11 @@ function scoreCandidate(
     assetId: asset.id,
     assetName: asset.name,
     sourceDurationMs: asset.probe.durationMs,
+    ...(shotRecord ? {
+      shotId: shotRecord.shotId,
+      sourceStartMs: shotRecord.startMs,
+      sourceEndMs: shotRecord.endMs,
+    } : {}),
     score,
     matchedSignals: [...matchedTerms.slice(0, 8), ...matchedRoles.map((role) => `叙事:${role}`)],
     missingSignals,
@@ -278,7 +287,25 @@ export function matchShotRequestsToMedia(
     candidates: (request.selectionLocked
       ? []
       : assets.filter((asset) => !request.currentMediaIds.includes(asset.id)))
-      .map((asset) => scoreCandidate(request, asset))
+      .flatMap((asset) => {
+        const shotRecords = asset.shots ?? [];
+        if (!shotRecords.length) return [scoreCandidate(request, asset)];
+        return shotRecords.map((shotRecord) => {
+          const shotAsset: MediaAssetSummary = {
+            ...asset,
+            shotUnderstanding: {
+              provider: shotRecord.provider,
+              model: shotRecord.model,
+              promptVersion: shotRecord.promptVersion,
+              frameTimestampsMs: shotRecord.frameTimestampsMs,
+              analysis: shotRecord.analysis,
+              analyzedAtMs: shotRecord.analyzedAtMs,
+              humanReview: shotRecord.humanReview,
+            },
+          };
+          return scoreCandidate(request, shotAsset, shotRecord);
+        });
+      })
       .filter((candidate): candidate is ShotMatchCandidate => candidate !== null)
       .sort((left, right) => right.score - left.score || left.assetName.localeCompare(right.assetName))
       .slice(0, 5),
@@ -316,12 +343,15 @@ export function applyShotMatchCandidate(
         if (!target || !Number.isFinite(target.playbackRate) || target.playbackRate <= 0) return shot;
         const desiredDuration = Math.max(1, Math.round(target.durationMs * target.playbackRate));
         if (!Number.isFinite(desiredDuration) || desiredDuration <= 0 || !Number.isFinite(candidate.sourceDurationMs)) return shot;
-        const sourceSpanMs = Math.min(desiredDuration, candidate.sourceDurationMs);
+        const availableStartMs = candidate.sourceStartMs ?? 0;
+        const availableEndMs = candidate.sourceEndMs ?? candidate.sourceDurationMs;
+        const availableDurationMs = Math.max(0, availableEndMs - availableStartMs);
+        const sourceSpanMs = Math.min(desiredDuration, availableDurationMs);
         if (!Number.isFinite(sourceSpanMs) || sourceSpanMs <= 0) return shot;
-        const anchor = candidate.frameTimestampsMs[0] ?? 0;
-        const maximumStartMs = Math.max(0, candidate.sourceDurationMs - sourceSpanMs);
+        const anchor = candidate.frameTimestampsMs[0] ?? availableStartMs;
+        const maximumStartMs = Math.max(availableStartMs, availableEndMs - sourceSpanMs);
         const sourceStartMs = Math.max(
-          0,
+          availableStartMs,
           Math.min(maximumStartMs, Math.round(anchor - sourceSpanMs / 2)),
         );
         const sourceEndMs = sourceStartMs + sourceSpanMs;
