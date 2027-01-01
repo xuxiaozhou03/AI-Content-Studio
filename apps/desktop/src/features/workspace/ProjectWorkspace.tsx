@@ -2216,7 +2216,7 @@ export function ProjectWorkspace({
                                                         "脚本引用：" + finding.scriptReference,
                                                         "建议：" + finding.suggestion,
                                                         "请先核对渲染任务对应的 Composition，提出仅影响必要 Shot/Audio/Subtitle 的最小修改提案；不要直接写回项目，等待我确认。",
-                                                      ].join("\\n"),
+                                                      ].join("\n"),
                                                     })}
                                                   >
                                                     将问题带入底部对话
