@@ -68,6 +68,67 @@ describe("Composition to engine-neutral render plan", () => {
     if (result.ok) return;
     expect(result.issues.join(" ")).toContain("源时长与时间线时长/播放速度不一致");
   });
+
+  it("compiles audio crossfade as a real pre-lapped overlap across adjacent Shots", () => {
+    const first = resolvedShot();
+    first.id = "shot-1";
+    first.composition!.audio[0]!.source = {
+      kind: "media", mediaId: "voice-1", sourceStartMs: 0, sourceEndMs: 4000,
+    };
+    const second = resolvedShot();
+    second.id = "shot-2";
+    second.composition!.audio[0]!.source = {
+      kind: "media", mediaId: "voice-2", sourceStartMs: 1000, sourceEndMs: 5000,
+    };
+    const document = documentWith(first);
+    document.segments[0]!.shots.push(second);
+    document.segments[0]!.durationSeconds = 8;
+    document.transitions = [{
+      id: "audio-crossfade",
+      fromShotId: "shot-1",
+      toShotId: "shot-2",
+      visualType: "cut",
+      durationSeconds: 0.5,
+      audioType: "crossfade",
+      note: "旁白柔和衔接",
+    }];
+    const result = compileRenderPlan(document);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.audio[0]).toMatchObject({ timelineStartMs: 0, durationMs: 4000, fadeOutMs: 500 });
+    expect(result.plan.audio[1]).toMatchObject({
+      timelineStartMs: 3500, sourceStartMs: 500, sourceEndMs: 5000,
+      durationMs: 4500, fadeInMs: 500,
+    });
+    expect(result.plan.transitions[0]).toMatchObject({ durationMs: 500, audioType: "crossfade" });
+  });
+
+  it("rejects crossfade when the incoming source has no pre-roll audio", () => {
+    const first = resolvedShot();
+    first.id = "shot-1";
+    const second = resolvedShot();
+    second.id = "shot-2";
+    second.composition!.audio[0]!.source = {
+      kind: "media", mediaId: "voice-2", sourceStartMs: 0, sourceEndMs: 4000,
+    };
+    const document = documentWith(first);
+    document.segments[0]!.shots.push(second);
+    document.segments[0]!.durationSeconds = 8;
+    document.transitions = [{
+      id: "audio-crossfade",
+      fromShotId: "shot-1",
+      toShotId: "shot-2",
+      visualType: "cut",
+      durationSeconds: 0.5,
+      audioType: "crossfade",
+      note: "旁白柔和衔接",
+    }];
+    const result = compileRenderPlan(document);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues.join(" ")).toContain("没有足够的前置源音频");
+  });
+
   it("blocks subtitle burning until the FFmpeg subtitle adapter is implemented", () => {
     const shot = resolvedShot();
     shot.composition!.subtitle.push({
