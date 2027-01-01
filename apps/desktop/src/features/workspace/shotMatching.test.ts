@@ -114,6 +114,20 @@ describe("script-to-media shot retrieval", () => {
     expect(request.desiredDurationMs).toBe(5000);
   });
 
+  it("plans the source duration for the first unresolved Visual clip, including playback rate", () => {
+    const multi = structuredClone(document);
+    multi.segments[0]!.shots[0]!.composition!.visual.push({
+      id: "visual-2",
+      source: { kind: "unresolved", searchIntent: "手机消息特写" },
+      timelineStartMs: 5000,
+      durationMs: 2000,
+      playbackRate: 1,
+      crop: { x: 0, y: 0, width: 1, height: 1 },
+    });
+    multi.segments[0]!.shots[0]!.composition!.visual[0]!.playbackRate = 1.5;
+    expect(buildShotMatchRequests(multi)[0]!.desiredDurationMs).toBe(7_500);
+  });
+
   it("keeps resolved Visual shots in the review flow and excludes their current asset", () => {
     const resolved = structuredClone(document);
     resolved.segments[0]!.shots[0]!.composition!.visual[0]!.source = {
