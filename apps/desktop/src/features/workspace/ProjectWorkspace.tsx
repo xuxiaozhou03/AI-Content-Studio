@@ -2069,9 +2069,26 @@ export function ProjectWorkspace({
                                   </ul>
                                 ) : <small>未检测到达到当前阈值的长静音区间。</small>}
                               </div>
+                              {renderAudioReview.transcription && (
+                                <div>
+                                  <strong>成片语音转写 · {renderAudioReview.transcription.model} · {renderAudioReview.transcription.language ?? "语言未识别"}</strong>
+                                  {renderAudioReview.transcription.segments.length > 0 ? (
+                                    <ul>
+                                      {renderAudioReview.transcription.segments.slice(0, 80).map((segment, index) => (
+                                        <li key={index}>
+                                          {formatMediaDuration(segment.startMs)} – {formatMediaDuration(segment.endMs)}：{segment.text}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : <small>Whisper 未识别出可显示的语音片段。</small>}
+                                </div>
+                              )}
+                              {renderAudioReview.transcriptionUnavailable && (
+                                <small>语音转写未执行：{renderAudioReview.transcriptionUnavailable}</small>
+                              )}
                             </>
                           ) : <p>{renderAudioReview.message ?? "本次成片没有配置音轨。"}</p>}
-                          <small>这是 FFmpeg 音频电平与静音检测，不是主观听感或语音内容审查；不能单凭平均响度判断混音质量。请结合播放器试听。</small>
+                          <small>这是 FFmpeg 音频电平与静音检测；若本机已配置 Whisper 模型，还会展示成片语音转写及时间码。转写不代表旁白内容与脚本的语义/情绪质量已自动判定，请结合播放器试听。</small>
                         </div>
                       )}
                       {renderReviewError && <small role="alert">{renderReviewError}</small>}
