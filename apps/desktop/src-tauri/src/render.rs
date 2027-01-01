@@ -826,15 +826,51 @@ pub async fn render_analyze_output_audio(
     if !ffmpeg.is_file() || ffmpeg_version(&ffmpeg)? != manifest.ffmpeg_version {
         return Err("FFmpeg 可执行文件或版本与成片渲染任务不一致。".into());
     }
+    let app_for_task = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let duration_ms = plan.duration_ms;
         let analysis = media::analyze_audio_file(&ffmpeg, &output_path, Some(duration_ms))?;
         let audio_analysis = serde_json::to_value(analysis)
             .map_err(|error| format!("无法序列化成片音频分析：{error}"))?;
-        Ok(serde_json::json!({
+        let mut result = serde_json::json!({
             "hasAudio": true,
             "audioAnalysis": audio_analysis
-        }))
+        });
+        if duration_ms <= 2 * 60 * 60 * 1000 {
+            let language = std::env::var("AI_CONTENT_STUDIO_WHISPER_LANGUAGE")
+                .unwrap_or_else(|_| "auto".into())
+                .trim()
+                .to_ascii_lowercase();
+            let valid_language = !language.is_empty()
+                && language.len() <= 8
+                && language.chars().all(|character| character.is_ascii_alphabetic());
+            let transcription = (|| -> Result<serde_json::Value, String> {
+                if !valid_language {
+                    return Err("AI_CONTENT_STUDIO_WHISPER_LANGUAGE 必须是 auto 或语言代码。".into());
+                }
+                let whisper_cli = media::find_whisper_cli()?;
+                let model = media::find_whisper_model()?;
+                let transcript = media::transcribe_audio_file(
+                    &app_for_task,
+                    &ffmpeg,
+                    &whisper_cli,
+                    &model,
+                    &output_path,
+                    &language,
+                )?;
+                serde_json::to_value(transcript)
+                    .map_err(|error| format!("无法序列化成片转写结果：{error}"))
+            })();
+            match transcription {
+                Ok(transcript) => result["transcription"] = transcript,
+                Err(error) => result["transcriptionUnavailable"] = serde_json::Value::String(error),
+            }
+        } else {
+            result["transcriptionUnavailable"] = serde_json::Value::String(
+                "本地语音转写最多支持 2 小时成片。".into()
+            );
+        }
+        Ok(result)
     }).await.map_err(|error| format!("成片音频分析任务异常：{error}"))?
 }
 
