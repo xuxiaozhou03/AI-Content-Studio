@@ -710,7 +710,7 @@ pub async fn render_execute_job(
     let filter_graph = manifest.filter_graph.clone();
     let output_path = manifest.output_path.clone();
     let include_audio = !validated_plan.audio_media_ids.is_empty();
-    let ffmpeg_path = manifest.ffmpeg_path.clone();
+    let ffmpeg_command_path = ffmpeg_path.clone();
     let output_result = tauri::async_runtime::spawn_blocking(move || {
         let mut command = Command::new(ffmpeg_command_path);
         command.arg("-hide_banner").arg("-loglevel").arg("error").arg("-nostdin").arg("-n");
