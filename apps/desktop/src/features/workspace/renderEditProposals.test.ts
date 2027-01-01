@@ -200,4 +200,66 @@ describe("creator-confirmed render review edits", () => {
     };
     expect(applyReviewEditProposal(changed, proposal)).toBeNull();
   });
+
+  it("proposes a bounded music mix change without changing its source or timeline", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const music = {
+      id: "music-1", kind: "music" as const,
+      source: { kind: "media" as const, mediaId: "music-media", sourceStartMs: 1_000, sourceEndMs: 5_000 },
+      scriptLineIds: [], timelineStartMs: 500, durationMs: 4_000,
+      gainDb: -18, fadeInMs: 500, fadeOutMs: 700,
+    };
+    const withMusic = {
+      ...shot,
+      composition: { ...shot.composition!, audio: [...shot.composition!.audio, music] },
+    };
+    const before = JSON.stringify({ gainDb: -18, fadeInMs: 500, fadeOutMs: 700 });
+    const proposal = parseReviewEditProposal(JSON.stringify({
+      field: "audio-mix", itemId: "music-1", expectedBefore: before,
+      proposedAfter: "背景音乐降低并延长淡入", rationale: "为旁白留出空间",
+      audioGainDb: -24, audioFadeInMs: 900, audioFadeOutMs: 700,
+    }), "finding-audio", "shot-1", withMusic, 5_000)!;
+    expect(proposal).toMatchObject({ field: "audio-mix", audioGainDb: -24, audioFadeInMs: 900, audioFadeOutMs: 700 });
+    const updated = applyReviewEditProposal({
+      ...document,
+      segments: [{ ...document.segments[0]!, shots: [withMusic] }],
+    }, proposal)!;
+    const updatedShot = updated.segments[0]!.shots[0]!;
+    expect(updatedShot.composition!.audio[1]).toMatchObject({
+      source: music.source, timelineStartMs: 500, durationMs: 4_000,
+      gainDb: -24, fadeInMs: 900, fadeOutMs: 700,
+    });
+    expect(updatedShot.composition!.audio[0]).toEqual(withMusic.composition!.audio[0]);
+    expect(updatedShot.composition!.visual).toEqual(withMusic.composition!.visual);
+  });
+
+  it("rejects voice tracks, out-of-range mix values, and stale audio settings", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const music = {
+      id: "music-1", kind: "music" as const,
+      source: { kind: "unresolved" as const, searchIntent: "背景音乐" },
+      timelineStartMs: 0, durationMs: 5_000, gainDb: -18, fadeInMs: 0, fadeOutMs: 0,
+    };
+    const withMusic = { ...shot, composition: { ...shot.composition!, audio: [...shot.composition!.audio, music] } };
+    const makeRaw = (itemId: string, gain: number) => JSON.stringify({
+      field: "audio-mix", itemId,
+      expectedBefore: JSON.stringify({ gainDb: -18, fadeInMs: 0, fadeOutMs: 0 }),
+      proposedAfter: "调整混音", rationale: "原因",
+      audioGainDb: gain, audioFadeInMs: 0, audioFadeOutMs: 0,
+    });
+    expect(parseReviewEditProposal(makeRaw("music-1", 13), "f", "shot-1", withMusic, 5_000)).toBeNull();
+    expect(parseReviewEditProposal(makeRaw("audio-1", -20), "f", "shot-1", withMusic, 5_000)).toBeNull();
+    const proposal = parseReviewEditProposal(makeRaw("music-1", -24), "f", "shot-1", withMusic, 5_000)!;
+    const changed = {
+      ...document,
+      segments: [{ ...document.segments[0]!, shots: [{
+        ...withMusic,
+        composition: { ...withMusic.composition!, audio: withMusic.composition!.audio.map((clip) =>
+          clip.id === "music-1" ? { ...clip, gainDb: -12 } : clip,
+        ) },
+      }] }],
+    };
+    expect(applyReviewEditProposal(changed, proposal)).toBeNull();
+  });
+
 });
