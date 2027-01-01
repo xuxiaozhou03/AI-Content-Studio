@@ -533,11 +533,11 @@ export function ProjectWorkspace({
                               静音 {asset.audioAnalysis.silenceSegments.length} 段 · 平均{" "}
                               {asset.audioAnalysis.meanVolumeDb === null
                                 ? "—"
-                                : `${asset.audioAnalysis.meanVolumeDb.toFixed(1)} dB`}{" "}
+                                : `${asset.audioAnalysis.meanVolumeDb.toFixed(1)} dBFS`}{" "}
                               · 峰值{" "}
                               {asset.audioAnalysis.maxVolumeDb === null
                                 ? "—"
-                                : `${asset.audioAnalysis.maxVolumeDb.toFixed(1)} dB`}
+                                : `${asset.audioAnalysis.maxVolumeDb.toFixed(1)} dBFS`}
                             </span>
                           ) : (
                             <span>尚未分析</span>
@@ -575,7 +575,7 @@ export function ProjectWorkspace({
                         )}
                         {asset.audioAnalysis && (
                           <small>
-                            静音阈值 {asset.audioAnalysis.silenceThresholdDb} dB，最短时长{" "}
+                            静音阈值 {asset.audioAnalysis.silenceThresholdDb} dBFS，最短时长{" "}
                             {asset.audioAnalysis.minimumSilenceMs} ms
                           </small>
                         )}
