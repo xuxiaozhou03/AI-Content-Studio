@@ -159,6 +159,12 @@ export function ProjectWorkspace({
   const shotMatchResults = scriptDocument
     ? matchShotRequestsToMedia(buildShotMatchRequests(scriptDocument), mediaAssets)
     : [];
+  const shotDecisionProposals = new Map(
+    shotMatchResults.map(({ request, candidates }) => [
+      request.shotId,
+      createShotDecisionProposal(request, candidates),
+    ]),
+  );
 
   async function loadShotCandidatePreview(mediaId: string) {
     if (sceneThumbnailsByAsset[mediaId] || thumbnailLoadingIds.includes(mediaId)) return;
@@ -1106,12 +1112,12 @@ export function ProjectWorkspace({
                     </div>
                   )}
                   <div className="project-media-match-candidate">
-                    <strong>Agent 剪辑建议 · {createShotDecisionProposal(request, candidates).status === "recommend" ? "建议人工审核" : createShotDecisionProposal(request, candidates).status === "locked" ? "尊重锁定" : "证据不足"}</strong>
-                    <small>叙事功能：{createShotDecisionProposal(request, candidates).continuityRole} · 置信参考 {Math.round(createShotDecisionProposal(request, candidates).confidence * 100)}%（不是审美评分）</small>
-                    {createShotDecisionProposal(request, candidates).reasons.map((reason) => <small key={reason}>{reason}</small>)}
-                    {createShotDecisionProposal(request, candidates).caveats.map((caveat) => <small key={caveat}>检查：{caveat}</small>)}
-                    {createShotDecisionProposal(request, candidates).sourceRangeMs && (
-                      <small>建议源区间：{formatMediaDuration(createShotDecisionProposal(request, candidates).sourceRangeMs!.startMs)}–{formatMediaDuration(createShotDecisionProposal(request, candidates).sourceRangeMs!.endMs)}</small>
+                    <strong>Agent 剪辑建议 · {shotDecisionProposals.get(request.shotId)!.status === "recommend" ? "建议人工审核" : shotDecisionProposals.get(request.shotId)!.status === "locked" ? "尊重锁定" : "证据不足"}</strong>
+                    <small>叙事功能：{shotDecisionProposals.get(request.shotId)!.continuityRole} · 置信参考 {Math.round(shotDecisionProposals.get(request.shotId)!.confidence * 100)}%（不是审美评分）</small>
+                    {shotDecisionProposals.get(request.shotId)!.reasons.map((reason) => <small key={reason}>{reason}</small>)}
+                    {shotDecisionProposals.get(request.shotId)!.caveats.map((caveat) => <small key={caveat}>检查：{caveat}</small>)}
+                    {shotDecisionProposals.get(request.shotId)!.sourceRangeMs && (
+                      <small>建议源区间：{formatMediaDuration(shotDecisionProposals.get(request.shotId)!.sourceRangeMs!.startMs)}–{formatMediaDuration(shotDecisionProposals.get(request.shotId)!.sourceRangeMs!.endMs)}</small>
                     )}
                     <small>该建议不会自动写入项目，必须由创作者预览并确认。</small>
                   </div>
@@ -1155,7 +1161,7 @@ export function ProjectWorkspace({
                         <button
                           type="button"
                           className="project-media-match-apply"
-                          onClick={() => applyMediaCandidate(request.shotId, candidate, createShotDecisionProposal(request, candidates).candidate?.assetId === candidate.assetId ? createShotDecisionProposal(request, candidates).anchorTimestampMs : null)}
+                          onClick={() => applyMediaCandidate(request.shotId, candidate, shotDecisionProposals.get(request.shotId)!.candidate?.assetId === candidate.assetId ? shotDecisionProposals.get(request.shotId)!.anchorTimestampMs : null)}
                         >
                           {request.currentMediaIds.length > 0 ? "替换 Visual" : "应用到 Visual"}
                         </button>
