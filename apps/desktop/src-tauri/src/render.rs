@@ -107,9 +107,13 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
         return Err("Render Plan 没有镜头。".into());
     }
     let mut shot_ids = Vec::new();
+    let mut unique_shot_ids = std::collections::HashSet::new();
     let mut previous_end = 0.0;
     for shot in shots {
         let id = json_string(shot, "shotId")?.to_string();
+        if !unique_shot_ids.insert(id.clone()) {
+            return Err(format!("Render Plan 存在重复镜头标识 {id}。"));
+        }
         let start = json_number(shot, "timelineStartMs")?;
         let length = json_number(shot, "durationMs")?;
         if start < 0.0 || length <= 0.0 || (start - previous_end).abs() > 2.0 {
@@ -159,6 +163,10 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
 
     for clip in json_array(plan, "audio")? {
         let id = json_string(clip, "id")?;
+        let shot_id = json_string(clip, "shotId")?;
+        if !unique_shot_ids.contains(shot_id) {
+            return Err(format!("音频片段 {id} 引用了不存在的镜头。"));
+        }
         let media_id = json_string(clip, "mediaId")?.to_string();
         let start = json_number(clip, "sourceStartMs")?;
         let end = json_number(clip, "sourceEndMs")?;
@@ -181,6 +189,10 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
 
     for cue in json_array(plan, "subtitles")? {
         let id = json_string(cue, "id")?;
+        let shot_id = json_string(cue, "shotId")?;
+        if !unique_shot_ids.contains(shot_id) {
+            return Err(format!("字幕 {id} 引用了不存在的镜头。"));
+        }
         let _ = json_string(cue, "text")?;
         let start = json_number(cue, "startMs")?;
         let end = json_number(cue, "endMs")?;
@@ -305,6 +317,20 @@ pub fn render_prepare_job(
     let validated_plan = validate_render_plan(&request.render_plan)?;
     let video_inputs = media::resolve_render_inputs(&app, &project_id, &validated_plan.video_media_ids, "video")?;
     let audio_inputs = media::resolve_render_inputs(&app, &project_id, &validated_plan.audio_media_ids, "audio")?;
+    for (clip, input) in request.render_plan["video"].as_array().unwrap().iter().zip(video_inputs.iter()) {
+        let source_end = clip.get("sourceEndMs").and_then(serde_json::Value::as_f64).unwrap_or(f64::INFINITY);
+        let duration = input.duration_ms.ok_or_else(|| format!("素材「{}」尚未完成媒体探测。", input.name))?;
+        if source_end > duration as f64 + 2.0 {
+            return Err(format!("视频片段引用超出素材「{}」的实际时长。", input.name));
+        }
+    }
+    for (clip, input) in request.render_plan["audio"].as_array().unwrap().iter().zip(audio_inputs.iter()) {
+        let source_end = clip.get("sourceEndMs").and_then(serde_json::Value::as_f64).unwrap_or(f64::INFINITY);
+        let duration = input.duration_ms.ok_or_else(|| format!("素材「{}」尚未完成媒体探测。", input.name))?;
+        if source_end > duration as f64 + 2.0 {
+            return Err(format!("音频片段引用超出素材「{}」的实际时长。", input.name));
+        }
+    }
     let ffmpeg_path = media::find_ffmpeg()?;
     let version = ffmpeg_version(&ffmpeg_path)?;
 
