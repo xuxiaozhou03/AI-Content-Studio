@@ -38,6 +38,7 @@ import {
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
 import { createShotDecisionProposal } from "./shotDecision";
+import { buildEditSequencePlan } from "./editSequencePlan";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -165,6 +166,9 @@ export function ProjectWorkspace({
       createShotDecisionProposal(request, candidates),
     ] as const),
   );
+  const editSequencePlan = scriptDocument
+    ? buildEditSequencePlan(scriptDocument, shotDecisionProposals)
+    : null;
 
   async function loadShotCandidatePreview(mediaId: string) {
     if (sceneThumbnailsByAsset[mediaId] || thumbnailLoadingIds.includes(mediaId)) return;
@@ -1097,6 +1101,29 @@ export function ProjectWorkspace({
           </p>
           {scriptDocument && (
             <div className="project-media-match-results">
+              {editSequencePlan && (
+                <div className="project-media-audio-summary">
+                  <strong>整段剪辑结构 · {editSequencePlan.readyForRender ? "结构检查通过" : "仍有待处理项"}</strong>
+                  <span>
+                    {editSequencePlan.shots.length} 个 Shot · 总时长 {formatMediaDuration(editSequencePlan.durationMs)} ·
+                    Visual {editSequencePlan.visual.length} 段 · Audio {editSequencePlan.audio.length} 段 ·
+                    Subtitle {editSequencePlan.subtitles.length} 条 · Transition {editSequencePlan.transitions.length} 个
+                  </span>
+                  <small>
+                    时间线已按 Shot 顺序展开为四条制作维度；当前只是只读结构计划，尚未执行渲染。
+                  </small>
+                  {editSequencePlan.shots.map((shot) => (
+                    <small key={shot.shotId}>
+                      {shot.title} · {formatMediaDuration(shot.timelineStartMs)}–{formatMediaDuration(shot.timelineStartMs + shot.durationMs)} ·
+                      {shot.sourceStatus === "resolved" ? "素材已绑定" : shot.sourceStatus === "pending" ? "画面待匹配" : "缺少画面"}
+                      {shot.decisionStatus === "recommend" ? " · Agent 有建议" : shot.decisionStatus === "locked" ? " · 创作者已锁定" : ""}
+                    </small>
+                  ))}
+                  {editSequencePlan.warnings.slice(0, 8).map((warning) => (
+                    <small key={warning}>待处理：{warning}</small>
+                  ))}
+                </div>
+              )}
               <div className="project-media-audio-summary">
                 <strong>脚本镜头匹配</strong>
                 <span>按每个 Shot 的 Visual 意图和所属 Beat，从本地已理解素材中召回候选。</span>
