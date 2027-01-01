@@ -779,8 +779,10 @@ fn find_whisper_cli() -> Result<PathBuf, String> {
 }
 
 fn find_whisper_model() -> Result<PathBuf, String> {
-    let configured = env::var_os("AI_CONTENT_STUDIO_WHISPER_MODEL")
-        .ok_or_else(|| "未配置 Whisper 模型。请设置 AI_CONTENT_STUDIO_WHISPER_MODEL 指向本地 GGML 模型文件。".to_string())?;
+    let configured = env::var_os("AI_CONTENT_STUDIO_WHISPER_MODEL").ok_or_else(|| {
+        "未配置 Whisper 模型。请设置 AI_CONTENT_STUDIO_WHISPER_MODEL 指向本地 GGML 模型文件。"
+            .to_string()
+    })?;
     let path = PathBuf::from(configured);
     if !path.is_file() {
         return Err("AI_CONTENT_STUDIO_WHISPER_MODEL 指向的模型文件不存在。".into());
@@ -1469,7 +1471,7 @@ pub fn media_import_files(
 mod media_analysis_tests {
     use super::{
         encode_base64, is_safe_thumbnail_file_name, parse_audio_silence_segments,
-        parse_audio_volume, sample_scene_indices,
+        parse_audio_volume, parse_whisper_transcription, sample_scene_indices,
     };
 
     #[test]
@@ -1539,6 +1541,49 @@ mod media_analysis_tests {
             parse_audio_volume("mean_volume: -inf dB", "mean_volume:"),
             None
         );
+    }
+
+
+    #[test]
+    fn parses_whisper_json_into_timed_transcript_segments() {
+        let content = r#"{
+            "result": { "language": "zh" },
+            "transcription": [
+                {
+                    "timestamps": { "offsets": { "from": 1200, "to": 2800 } },
+                    "text": " 你好，世界。 "
+                },
+                {
+                    "timestamps": { "offsets": { "from": 3000, "to": 4200 } },
+                    "text": "这是第二段。"
+                },
+                {
+                    "timestamps": { "offsets": { "from": 5000, "to": 5000 } },
+                    "text": "无效的零长度片段"
+                }
+            ]
+        }"#;
+        let summary = parse_whisper_transcription(content, "ggml-small.bin").unwrap();
+
+        assert_eq!(summary.provider, "whisper.cpp");
+        assert_eq!(summary.model, "ggml-small.bin");
+        assert_eq!(summary.language.as_deref(), Some("zh"));
+        assert_eq!(summary.segments.len(), 2);
+        assert_eq!(summary.segments[0].start_ms, 1_200);
+        assert_eq!(summary.segments[0].end_ms, 2_800);
+        assert_eq!(summary.segments[0].text, "你好，世界。");
+    }
+
+    #[test]
+    fn accepts_empty_whisper_transcription_without_fabricating_segments() {
+        let summary = parse_whisper_transcription(
+            r#"{"result":{"language":"en"},"transcription":[]}"#,
+            "ggml-base.bin",
+        )
+        .unwrap();
+
+        assert_eq!(summary.language.as_deref(), Some("en"));
+        assert!(summary.segments.is_empty());
     }
 
     #[test]
