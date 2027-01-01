@@ -2454,9 +2454,33 @@ pub(crate) fn resolve_render_inputs(
 #[cfg(test)]
 mod media_analysis_tests {
     use super::{
-        encode_base64, is_safe_thumbnail_file_name, parse_audio_silence_segments,
+        encode_base64, has_quarter_turn_rotation, is_safe_thumbnail_file_name, parse_audio_silence_segments,
         parse_audio_volume, parse_whisper_transcription, sample_scene_indices,
     };
+
+    #[test]
+    fn detects_display_matrix_quarter_turn_rotation() {
+        let clockwise = serde_json::json!({
+            "side_data_list": [{"side_data_type":"Display Matrix","rotation":-90.0}]
+        });
+        assert_eq!(has_quarter_turn_rotation(&clockwise), Ok(true));
+
+        let half_turn = serde_json::json!({
+            "side_data_list": [{"side_data_type":"Display Matrix","rotation":180.0}]
+        });
+        assert_eq!(has_quarter_turn_rotation(&half_turn), Ok(false));
+
+        let no_rotation = serde_json::json!({"width":1920,"height":1080});
+        assert_eq!(has_quarter_turn_rotation(&no_rotation), Ok(false));
+    }
+
+    #[test]
+    fn rejects_non_quarter_turn_display_rotation() {
+        let rotated = serde_json::json!({
+            "side_data_list": [{"side_data_type":"Display Matrix","rotation":12.5}]
+        });
+        assert!(has_quarter_turn_rotation(&rotated).is_err());
+    }
 
     #[test]
     fn samples_all_scene_indices_when_under_limit() {
