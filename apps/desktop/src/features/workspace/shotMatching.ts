@@ -69,7 +69,7 @@ function getShotIntent(shot: ScriptShot): string {
     shot.visual,
     shot.assetRequest,
     shot.shotRequest,
-    ...unresolved ?? [],
+    ...(unresolved ?? []),
     ...(shot.composition?.script.map((line) => line.text) ?? []),
   ]
     .filter(Boolean)
