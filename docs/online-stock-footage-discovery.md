@@ -1,0 +1,29 @@
+# Online stock-footage discovery
+
+## Objective
+
+Allow a script/shot intent to drive searches against online footage catalogs before any local media is supplied. The first adapter is Pexels video search; the provider boundary is intentionally isolated in the Python Runtime so additional catalogs can be added without coupling the editor to vendor APIs.
+
+## Current vertical slice
+
+- Desktop command `runtime_search_online_video_assets` forwards a typed request to the authenticated local Runtime.
+- Runtime endpoint `POST /v1/assets/search` validates the shot intent, up to five Agent-generated query variants, orientation and result count.
+- Pexels adapter searches each query, normalizes candidate metadata, deduplicates by provider asset ID and returns the creator, source page, preview, duration, dimensions, best available MP4 URL and license reference.
+- Search is discovery only: it does not download, import, analyze or bind assets. The UI must show source/creator attribution and keep licensing review explicit.
+- API key is read only from `PEXELS_API_KEY` in the local Runtime environment; it is never sent to the webview or persisted in project data.
+
+## Configure
+
+Set `PEXELS_API_KEY` in the environment used to launch the desktop Runtime, then restart the app. Request a key from [Pexels API](https://www.pexels.com/api/). Pexels requires an Authorization header and asks API integrations to show a prominent Pexels link and credit creators when possible. See [official API documentation](https://www.pexels.com/api/documentation/) and [Pexels License](https://www.pexels.com/license/).
+
+## Agent search strategy
+
+The Script/Shot Agent should create a concise primary query and up to five query variants from the shot's visual intent: subject + observable action + environment + framing/movement + mood. Prefer concrete footage language over abstract narrative labels. Search English and Chinese variants where useful; do not silently invent a location, identity or action not present in the script. The UI can present the search terms used so the creator can refine them.
+
+## Safety and known limitations
+
+- Search results are candidates, not proof that a particular use is permitted. Preserve provider, creator, source URL and license reference with any future imported asset; require a human license/use check before production use.
+- The adapter currently supports Pexels video search only. It does not scrape arbitrary websites, bypass access controls, or assume that a page's downloadable media is reusable.
+- Direct MP4 URLs are transient provider delivery URLs, not stable asset identifiers. Persist the provider asset ID and canonical page URL; resolve a fresh download URL when the user chooses to import.
+- Downloading, safe redirect/host validation, local import, FFmpeg probe, multimodal understanding and shot matching remain the next integration steps.
+- Automated tests are added but are not executed in this development pass, consistent with the project's batched-validation policy.
