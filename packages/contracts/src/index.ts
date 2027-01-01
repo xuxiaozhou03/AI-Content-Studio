@@ -127,6 +127,19 @@ export interface MediaUnderstandingAnalysis {
   temporalSegments?: MediaTemporalSegment[];
 }
 
+export interface MediaConfirmedActionSegment {
+  segmentId: string;
+  sourceReviewId: string;
+  segmentIndex: number;
+  startMs: number;
+  endMs: number;
+  action: string;
+  actionPhase: MediaActionPhase;
+  confidence: number;
+  evidenceTimestampsMs: number[];
+  confirmedAtMs: number;
+}
+
 export interface MediaTemporalReview {
   reviewId: string;
   segmentIndex: number;
