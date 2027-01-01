@@ -5335,6 +5335,25 @@ body {
   text-underline-offset: 2px;
 }
 @media (max-width: 640px) {
+.project-media-online-assessment {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 10px;
+  border: 1px solid #4a4054;
+  border-radius: 7px;
+  background: #211c28;
+}
+.project-media-online-assessment strong {
+  color: #e3d3f7;
+  font-size: 11px;
+}
+.project-media-online-assessment small {
+  color: #b8adbf;
+  font-size: 10px;
+}
+
   .project-media-online-result {
     grid-template-columns: 1fr;
   }
