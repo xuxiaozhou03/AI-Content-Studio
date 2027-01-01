@@ -2,6 +2,7 @@ import { getShotCompositionIssues } from "../shot-composition";
 import type {
   AudioTransitionType,
   ProjectDirection,
+  resolveShotComposition,
   ScriptSegment,
   ShotTransition,
   VisualTransitionType,
@@ -119,9 +120,33 @@ export function ScriptWorkbench({
             <div className="segment-shot-list">
               {segment.shots.map((shot) => {
                 const shotIndex = flatShots.findIndex((item) => item.id === shot.id);
-                const compositionIssues = shot.composition
-                  ? getShotCompositionIssues(shot.composition)
-                  : [];
+                const shotDurationMs = Math.max(
+                  1,
+                  Math.round(segment.durationSeconds * 1000 / Math.max(1, segment.shots.length)),
+                );
+                const composition = resolveShotComposition(shot, shotDurationMs);
+                const compositionIssues = getShotCompositionIssues(composition);
+                const scriptSummary = composition.script.map((line) => line.text).join("\n");
+                const visualSummary = composition.visual
+                  .map((clip) =>
+                    clip.source.kind === "media"
+                      ? clip.source.mediaId
+                      : clip.source.searchIntent,
+                  )
+                  .join("\n");
+                const audioSummary =
+                  composition.audio
+                    .map((clip) =>
+                      clip.source.kind === "media"
+                        ? clip.source.mediaId
+                        : clip.source.kind === "pending-generation"
+                          ? clip.source.instruction
+                          : clip.source.searchIntent,
+                    )
+                    .join("\n") || "留空 · 静音";
+                const subtitleSummary =
+                  composition.subtitle.map((cue) => cue.text).join("\n") ||
+                  "留空 · 无独立字幕";
                 const nextShot = flatShots[shotIndex + 1];
                 const transition = nextShot
                   ? transitions.find(
@@ -144,10 +169,10 @@ export function ScriptWorkbench({
                             onSelect(
                               `${shot.title} · ${segment.title}`,
                               [
-                                `Script：${shot.script}`,
-                                `Visual：${shot.visual}`,
-                                `Audio：${shot.audio || "留空 · 静音"}`,
-                                `Subtitle：${shot.subtitle || "留空 · 无独立字幕"}`,
+                                `Script：${scriptSummary}`,
+                                `Visual：${visualSummary}`,
+                                `Audio：${audioSummary}`,
+                                `Subtitle：${subtitleSummary}`,
                               ].join("\n"),
                               shot.id,
                             )
@@ -157,18 +182,18 @@ export function ScriptWorkbench({
                         </button>
                       </div>
                       <div className="segment-shot-grid shot-creative-grid">
-                        <ReviewField label="Script · 脚本 / 旁白 / 台词" value={shot.script} />
-                        <ReviewField label="Visual · 镜头画面" value={shot.visual} />
+                        <ReviewField label="Script · 脚本 / 旁白 / 台词" value={scriptSummary} />
+                        <ReviewField label="Visual · 镜头画面" value={visualSummary} />
                         <ReviewField
                           label="Audio · 配音 / 音乐 / 环境音 / 音效"
-                          value={shot.audio || "留空 · 静音"}
+                          value={audioSummary}
                         />
                         <ReviewField
                           label="Subtitle · 字幕 / 屏幕文字"
-                          value={shot.subtitle || "留空 · 无独立字幕"}
+                          value={subtitleSummary}
                         />
                       </div>
-                      {shot.composition && (
+                      {composition && (
                         <div className="shot-composition-review">
                           <div className="shot-composition-heading">
                             <strong>结构化制作计划</strong>
@@ -181,10 +206,10 @@ export function ScriptWorkbench({
                           <div className="shot-composition-grid">
                             <section>
                               <strong>Script · 表达片段</strong>
-                              {shot.composition.script.length === 0 ? (
+                              {composition.script.length === 0 ? (
                                 <p>尚无脚本片段</p>
                               ) : (
-                                shot.composition.script.map((line) => (
+                                composition.script.map((line) => (
                                   <div className="shot-composition-item" key={line.id}>
                                     <span>{line.kind}</span>
                                     <p>{line.text}</p>
@@ -200,7 +225,7 @@ export function ScriptWorkbench({
                             </section>
                             <section>
                               <strong>Visual · 画面片段</strong>
-                              {shot.composition.visual.map((clip) => (
+                              {composition.visual.map((clip) => (
                                 <div className="shot-composition-item" key={clip.id}>
                                   <span>
                                     {clip.source.kind === "media" ? "已关联素材" : "待素材匹配"}
@@ -219,10 +244,10 @@ export function ScriptWorkbench({
                             </section>
                             <section>
                               <strong>Audio · 声音片段</strong>
-                              {shot.composition.audio.length === 0 ? (
+                              {composition.audio.length === 0 ? (
                                 <p>留空 · 静音是合法状态</p>
                               ) : (
-                                shot.composition.audio.map((clip) => (
+                                composition.audio.map((clip) => (
                                   <div className="shot-composition-item" key={clip.id}>
                                     <span>
                                       {clip.source.kind === "media"
@@ -248,10 +273,10 @@ export function ScriptWorkbench({
                             </section>
                             <section>
                               <strong>Subtitle · 字幕片段</strong>
-                              {shot.composition.subtitle.length === 0 ? (
+                              {composition.subtitle.length === 0 ? (
                                 <p>留空 · 无独立字幕</p>
                               ) : (
-                                shot.composition.subtitle.map((cue) => (
+                                composition.subtitle.map((cue) => (
                                   <div className="shot-composition-item" key={cue.id}>
                                     <span>{cue.kind}</span>
                                     <p>{cue.text}</p>
@@ -274,9 +299,7 @@ export function ScriptWorkbench({
                       <div className="segment-shot-asset-status">
                         <span>生产状态</span>
                         <strong>
-                          {shot.composition
-                            ? "制作计划已生成 · 等待素材与音频就绪"
-                            : "等待 Agent 理解素材并生成实际画面"}
+                          {"结构化计划已建立 · 等待素材与音频就绪"}
                         </strong>
                         <small>素材来源、时间区间与处理参数由生产引擎内部记录。</small>
                       </div>
