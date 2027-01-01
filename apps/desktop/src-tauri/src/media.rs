@@ -1416,15 +1416,12 @@ fn sample_temporal_timestamps(start_ms: u64, end_ms: u64, count: usize) -> Vec<u
     if count < 2 || end_ms <= start_ms {
         return Vec::new();
     }
-    let last_valid_ms = end_ms - 1;
-    let available_span = last_valid_ms - start_ms;
-    if available_span < (count - 1) as u64 {
+    let span = end_ms - start_ms;
+    if span <= count as u64 {
         return Vec::new();
     }
     (0..count)
-        .map(|index| {
-            start_ms + available_span * index as u64 / (count - 1) as u64
-        })
+        .map(|index| start_ms + span * (index as u64 + 1) / (count as u64 + 1))
         .collect()
 }
 
@@ -2048,9 +2045,9 @@ mod media_analysis_tests {
     fn samples_unique_evenly_spaced_timestamps_inside_half_open_range() {
         assert_eq!(
             sample_temporal_timestamps(1_000, 6_000, 6),
-            vec![1_000, 1_999, 2_999, 3_999, 4_999, 5_999]
+            vec![1_714, 2_428, 3_142, 3_857, 4_571, 5_285]
         );
-        assert_eq!(sample_temporal_timestamps(0, 4, 6), Vec::<u64>::new());
+        assert_eq!(sample_temporal_timestamps(0, 6, 6), Vec::<u64>::new());
         assert_eq!(sample_temporal_timestamps(500, 500, 3), Vec::<u64>::new());
         assert_eq!(sample_temporal_timestamps(0, 1_000, 1), Vec::<u64>::new());
     }
