@@ -281,8 +281,8 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 - **范围**：首期接入 Pexels 与 Pixabay 官方视频搜索 API，并行聚合结果；支持一条主搜索意图与最多五组查询变体、横/竖/方画幅筛选、结果去重、预览图、时长/分辨率、创作者、来源页面、视频文件 URL 和许可参考；搜索请求通过 Tauri IPC 进入本地 Runtime，API Key 仅由 Runtime 环境变量 `PEXELS_API_KEY` / `PIXABAY_API_KEY` 读取。
 - **依赖**：用户自行申请 Pexels/Pixabay API Key，至少配置 `PEXELS_API_KEY` 或 `PIXABAY_API_KEY`；脚本/镜头已有 Visual 意图；联网环境。
 - **交付物**：Python Pexels/Pixabay Adapters、Runtime 搜索接口、Rust/Tauri command、共享 TS 契约、镜头工作区在线搜索入口、候选结果与来源/许可展示、单元测试和配置文档。
-- **当前进度**：已实现 Pexels 与 Pixabay 视频搜索 API 的 Runtime Adapter 和桌面 IPC/UI 入口；按镜头意图触发搜索；优先调用已配置文本 Agent 扩写最多五组具体检索词，Provider 不可用时回退镜头标题/Beat 标题；显示实际搜索词、去重候选、预览、创作者、视频信息、原始素材页及许可参考；创作者可显式下载候选并加入当前项目素材库。下载仅允许 Pexels 视频 CDN HTTPS MP4，执行重定向主机校验、MP4 签名校验和 350 MB 上限；来源页面、作者、许可、Provider 素材 ID、搜索词和下载时间随资产持久化。同项目按 Provider 素材 ID 去重。入库后自动执行 FFprobe 探测、场景切分和已配置多模态模型的素材级镜头理解；模型调用失败不会回滚已入库素材。
-- **验证**：自动化测试覆盖多组搜索、去重、凭据缺失、参数校验、Pexels/Pixabay 来源/许可字段、下载主机白名单和 MP4 下载；尚未执行测试，也尚未使用真实 Provider Key 发起线上请求。需在配置 Key 后验证空结果、限流、网络失败、结果来源和真实 UI 展示。
+- **当前进度**：已实现 Pexels 与 Pixabay 视频搜索 API 的 Runtime Adapter 和桌面 IPC/UI 入口；按镜头意图触发搜索；优先调用已配置文本 Agent 扩写最多五组具体检索词，Provider 不可用时回退镜头标题/Beat 标题；显示实际搜索词、去重候选、预览、创作者、视频信息、原始素材页及许可参考；创作者可显式下载候选并加入当前项目素材库。下载仅允许对应 Provider 官方视频 CDN HTTPS MP4，执行重定向主机校验、MP4 签名校验和 350 MB 上限；来源页面、作者、许可、Provider 素材 ID、搜索词和下载时间随资产持久化。同项目按 Provider 素材 ID 去重。入库后自动执行 FFprobe 探测、场景切分和已配置多模态模型的素材级镜头理解；模型调用失败不会回滚已入库素材。
+- **验证**：自动化测试覆盖多组搜索、去重、凭据缺失、参数校验、Pexels/Pixabay 搜索、来源/许可字段、下载主机白名单和 MP4 下载；尚未执行测试，也尚未使用真实 Provider Key 发起线上请求。需在配置 Key 后验证空结果、限流、网络失败、结果来源和真实 UI 展示。
 - **验收标准**：没有本地视频也能从镜头意图发起在线搜索；结果能追溯到来源页面、创作者和许可参考；未确认许可、未下载、未理解的在线候选不得被当作已入库素材或直接进入渲染。
 - **当前边界与后续**：目前已支持 Pexels 与 Pixabay 两个 Provider；查询变体由通用文本 Agent 临时扩写，尚未形成专门 Asset Agent 的多轮搜索/结果反馈策略；MP4 URL 仅是临时交付链接，持久资产以 Provider ID 和本地文件为准；尚未形成独立许可确认工作流，也未将下载素材自动应用到具体脚本 Visual。下一步完善 Asset Agent 的多轮搜索与候选比较，并将已理解的在线 Shot 与本地 Shot Catalog 统一评分、候选反馈和人工确认。
 - **状态**：代码切片已提交，待本地配置与真实 API 验收；不标记为已通过。
