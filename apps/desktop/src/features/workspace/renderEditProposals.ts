@@ -1,4 +1,3 @@
-import type { ShotComposition } from "@studio/contracts";
 import type { ScriptDocument, ScriptShot } from "../script-studio/model";
 import { resolveShotComposition } from "../script-studio/model";
 
