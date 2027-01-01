@@ -117,6 +117,15 @@ describe("multi-track edit sequence plan", () => {
     expect(plan.warnings.join(" ")).toContain("重复转场");
   });
 
+  it("does not mark a Shot with no Visual clips as render-ready", () => {
+    const document = documentWith([shot("one", 3_000, true)]);
+    document.segments[0]!.shots[0]!.composition!.visual = [];
+    const plan = buildEditSequencePlan(document);
+    expect(plan.shots[0]!.sourceStatus).toBe("empty");
+    expect(plan.readyForRender).toBe(false);
+    expect(plan.warnings.join(" ")).toContain("缺少 Visual");
+  });
+
   it("does not mutate the source ScriptDocument", () => {
     const document = documentWith([shot("one", 3_000, true)]);
     const original = structuredClone(document);
