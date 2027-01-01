@@ -89,7 +89,7 @@ def _search_pexels(query: str, orientation: str, per_page: int) -> list[dict[str
             item for item in files
             if isinstance(item, dict)
             and isinstance(item.get("link"), str)
-            and item["link"].startswith("https://")
+            and _is_supported_video_url(item["link"])
             and item.get("file_type") == "video/mp4"
         ]
         usable_files.sort(
@@ -174,6 +174,14 @@ def _validate_video_url(value: Any) -> str:
     ):
         raise AgentError("unsafe_download_url", "只允许下载 Pexels 官方视频 CDN 提供的 HTTPS MP4 文件。")
     return value
+
+
+def _is_supported_video_url(value: str) -> bool:
+    try:
+        _validate_video_url(value)
+        return True
+    except AgentError:
+        return False
 
 
 def download_online_video_asset(payload: Any) -> dict[str, Any]:
