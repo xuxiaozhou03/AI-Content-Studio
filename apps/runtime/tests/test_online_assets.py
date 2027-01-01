@@ -85,7 +85,7 @@ class OnlineAssetSearchTests(unittest.TestCase):
         class Response:
             headers = {"Content-Type": "video/mp4", "Content-Length": "12"}
             def __init__(self):
-                self.payload = b"\\x00\\x00\\x00\\x18ftypisom"
+                self.payload = bytes.fromhex("000000186674797069736f6d")
             def __enter__(self): return self
             def __exit__(self, *_args): return None
             def read(self, _size=-1):
