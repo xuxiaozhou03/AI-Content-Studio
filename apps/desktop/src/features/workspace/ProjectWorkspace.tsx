@@ -377,7 +377,7 @@ export function ProjectWorkspace({
           "你是最终成片的旁白与声音脚本核对 Agent。请比较实际成片的本地 Whisper 转写与脚本中每个 Shot 的 narration/audio/subtitle。",
           "只做文本内容核对：找出可能漏读、错读、顺序异常、额外语句、字幕与旁白文本明显不一致的地方；每条问题必须引用转写中的真实 startMs/endMs。",
           "不要判断波形级音画同步、语气情绪、发音清晰度、背景音乐混音、音效品质或转写未覆盖的声音。Whisper 可能识别错误；把疑点标记为待人工试听，不要把转写当作绝对真值。",
-          "按 JSON 输出：summary 字符串，findings 数组（severity: high/medium/low，startMs，endMs，issue，scriptReference，transcriptEvidence，suggestion），unmatchedScript 数组，extraTranscript 数组。没有问题返回空数组。不要修改项目。",
+          "按严格 JSON 输出：summary 字符串，findings 数组（severity: high/medium/low，startMs，endMs，issue，scriptReference，transcriptEvidence，suggestion），unmatchedScript 字符串数组，extraTranscript 字符串数组。startMs/endMs 必须是最终成片的绝对毫秒时间码，满足 0 <= startMs < endMs <= durationMs；不得用源素材时间码，不得估造脚本未提供的时间。renderTimeline 是这次真实渲染的 Shot 绝对时间区间；问题跨越多个 Shot 时保留完整时间范围。没有问题返回空数组。不要修改项目。",
         ].join("\n"),
         context: JSON.stringify({
           project: project.title,
@@ -385,6 +385,10 @@ export function ProjectWorkspace({
           transcriptionProvider: transcript.provider,
           transcriptionModel: transcript.model,
           scriptAudio,
+          renderTimeline: preparedRenderPlan?.shots.map((shot) => ({
+            ...shot,
+            shotTitle: scriptAudio.find((item) => item.shotId === shot.shotId)?.shot ?? shot.shotId,
+          })) ?? [],
           actualTranscript: transcriptText,
         }),
       });
