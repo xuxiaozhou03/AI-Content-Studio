@@ -1,12 +1,14 @@
 use serde::{Deserialize, Serialize};
 use std::{
     env,
-    fs,
+    fs::{self, File},
+    io::Write,
     path::PathBuf,
     process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::Manager;
+use uuid::Uuid;
 
 const MAX_LIBRARY_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_LOG_BYTES: usize = 4 * 1024 * 1024;
@@ -176,12 +178,22 @@ pub fn media_analyze_quality(
     if serialized.len() as u64 > MAX_LIBRARY_BYTES {
         return Err("本地素材目录索引超过 10 MB 安全限制，未写入文件。".into());
     }
-    let temporary = library_path.with_extension("quality.tmp");
-    fs::write(&temporary, serialized).map_err(|error| format!("写入分析结果失败：{error}"))?;
-    fs::rename(&temporary, &library_path).map_err(|error| {
+    let temporary = library_path.with_extension(format!("{}.quality.tmp", Uuid::new_v4()));
+    let write_result = (|| -> Result<(), String> {
+        let mut file = File::create(&temporary)
+            .map_err(|error| format!("创建分析结果临时文件失败：{error}"))?;
+        file.write_all(&serialized)
+            .map_err(|error| format!("写入分析结果失败：{error}"))?;
+        file.sync_all()
+            .map_err(|error| format!("同步分析结果失败：{error}"))?;
+        fs::rename(&temporary, &library_path)
+            .map_err(|error| format!("保存分析结果失败：{error}"))?;
+        Ok(())
+    })();
+    if write_result.is_err() {
         let _ = fs::remove_file(&temporary);
-        format!("保存分析结果失败：{error}")
-    })?;
+    }
+    write_result?;
     let mut response = asset.clone();
     if let Some(object) = response.as_object_mut() {
         object.remove("path");
