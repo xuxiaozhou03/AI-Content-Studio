@@ -170,6 +170,8 @@ pub struct MediaShotUnderstandingAnalysis {
     narrative_roles: Vec<String>,
     confidence: f64,
     evidence: Vec<String>,
+    #[serde(default)]
+    shot_language: Option<MediaShotLanguage>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
