@@ -70,11 +70,39 @@ class OnlineAssetSearchTests(unittest.TestCase):
         self.assertEqual(result["results"][0]["licenseUrl"], "https://www.pexels.com/license/")
 
 
+
+    def test_pixabay_search_returns_provider_and_license_provenance(self) -> None:
+        payload = {
+            "hits": [{
+                "id": 77,
+                "pageURL": "https://pixabay.com/videos/city-77/",
+                "duration": 9,
+                "user": "Creator",
+                "user_id": 123,
+                "videos": {
+                    "large": {
+                        "url": "https://cdn.pixabay.com/video/2024/01/01/77_large.mp4",
+                        "width": 1920,
+                        "height": 1080,
+                        "thumbnail": "https://cdn.pixabay.com/video/77.jpg",
+                    }
+                },
+            }]
+        }
+        with patch.dict(os.environ, {"PIXABAY_API_KEY": "pixabay-key"}, clear=True):
+            with patch("runtime.online_assets.urllib.request.urlopen", return_value=FakeResponse(payload)):
+                result = search_online_video_assets({"query": "city at night"})
+        self.assertEqual(result["providers"], ["pixabay"])
+        self.assertEqual(result["results"][0]["provider"], "pixabay")
+        self.assertEqual(result["results"][0]["licenseName"], "Pixabay Content License")
+        self.assertEqual(result["results"][0]["downloadUrl"], "https://cdn.pixabay.com/video/2024/01/01/77_large.mp4")
+
     def test_download_rejects_untrusted_hosts_before_network_access(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             destination = os.path.join(directory, "stock.mp4")
             with self.assertRaises(AgentError) as raised:
                 download_online_video_asset({
+                    "provider": "pexels",
                     "downloadUrl": "https://example.com/video-files/123.mp4",
                     "destinationPath": destination,
                 })
@@ -99,6 +127,7 @@ class OnlineAssetSearchTests(unittest.TestCase):
             destination = os.path.join(directory, "stock.mp4")
             with patch("runtime.online_assets.urllib.request.build_opener", return_value=Opener()):
                 result = download_online_video_asset({
+                    "provider": "pexels",
                     "downloadUrl": "https://videos.pexels.com/video-files/123/123.mp4",
                     "destinationPath": destination,
                 })
