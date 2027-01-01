@@ -192,7 +192,7 @@ pub struct MediaShotUnderstandingAnalysis {
 
 fn valid_frame_timestamps(frame_timestamps_ms: &[u64], duration_ms: u64) -> bool {
     !frame_timestamps_ms.is_empty()
-        && frame_timestamps_ms.len() <= 6
+        && frame_timestamps_ms.len() <= 12
         && frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
         && frame_timestamps_ms.iter().all(|timestamp| *timestamp < duration_ms)
 }
@@ -226,7 +226,7 @@ fn valid_temporal_segments(
             && segment.confidence.is_finite()
             && (0.0..=1.0).contains(&segment.confidence)
             && !segment.evidence_timestamps_ms.is_empty()
-            && segment.evidence_timestamps_ms.len() <= 6
+            && segment.evidence_timestamps_ms.len() <= 12
             && segment.evidence_timestamps_ms.iter().all(|timestamp| {
                 *timestamp >= segment.start_ms
                     && *timestamp <= segment.end_ms
@@ -1469,8 +1469,8 @@ pub fn media_sample_temporal_frames(
     {
         return Err("项目或素材标识无效。".into());
     }
-    if !(2..=6).contains(&frame_count) || end_ms <= start_ms {
-        return Err("时间采样范围或帧数无效（每次需采样 2–6 帧）。".into());
+    if !(2..=12).contains(&frame_count) || end_ms <= start_ms {
+        return Err("时间采样范围或帧数无效（每次需采样 2–12 帧）。".into());
     }
 
     let snapshot = load_media_library(&app)?;
@@ -1589,7 +1589,7 @@ pub fn media_save_shot_understanding(
     {
         return Err("镜头理解 Provider 或模型标识无效。".into());
     }
-    if frame_timestamps_ms.is_empty() || frame_timestamps_ms.len() > 6
+    if frame_timestamps_ms.is_empty() || frame_timestamps_ms.len() > 12
         || !frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
     {
         return Err("镜头理解关键帧时间码无效。".into());
@@ -1643,7 +1643,7 @@ pub fn media_save_shot_understanding(
     snapshot.assets[index].shot_understanding = Some(MediaShotUnderstandingSummary {
         provider,
         model,
-        prompt_version: "shot-understanding-v3".into(),
+        prompt_version: "shot-understanding-v4".into(),
         frame_timestamps_ms,
         analysis,
         analyzed_at_ms: SystemTime::now()
@@ -1685,7 +1685,7 @@ pub fn media_save_shot_record(
     }
     if start_ms >= end_ms || !matches!(boundary_source.as_str(), "scene-detection" | "manual")
         || !matches!(provider.as_str(), "openai" | "anthropic") || model.is_empty() || model.len() > 128
-        || frame_timestamps_ms.len() < 2 || frame_timestamps_ms.len() > 6
+        || frame_timestamps_ms.len() < 2 || frame_timestamps_ms.len() > 12
         || !frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
         || frame_timestamps_ms.iter().any(|timestamp| *timestamp < start_ms || *timestamp >= end_ms)
     {
@@ -2207,7 +2207,7 @@ mod media_analysis_tests {
         assert!(!valid_frame_timestamps(&[], 4_000));
         assert!(!valid_frame_timestamps(&[2_000, 1_000], 4_000));
         assert!(!valid_frame_timestamps(&[1_000, 4_000], 4_000));
-        assert!(!valid_frame_timestamps(&[1_000, 2_000, 3_000, 4_000, 5_000, 6_000, 7_000], 8_000));
+        assert!(valid_frame_timestamps(&(1..=12).map(|value| value * 500).collect::<Vec<_>>(), 7_000));\n        assert!(!valid_frame_timestamps(&(1..=13).map(|value| value * 500).collect::<Vec<_>>(), 8_000));
     }
 
     #[test]
@@ -2218,7 +2218,7 @@ mod media_analysis_tests {
         );
         assert_eq!(sample_temporal_timestamps(0, 6, 6), Vec::<u64>::new());
         assert_eq!(sample_temporal_timestamps(500, 500, 3), Vec::<u64>::new());
-        assert_eq!(sample_temporal_timestamps(0, 1_000, 1), Vec::<u64>::new());
+        assert_eq!(sample_temporal_timestamps(0, 1_000, 1), Vec::<u64>::new());\n        assert_eq!(sample_temporal_timestamps(0, 13_000, 12).len(), 12);
     }
 
     #[test]
