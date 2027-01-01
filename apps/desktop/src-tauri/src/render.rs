@@ -1160,4 +1160,11 @@ mod tests {
         };
         assert!(validate_request(&invalid).is_err());
     }
+    #[test]
+    fn encodes_review_frame_bytes_as_base64() {
+        assert_eq!(encode_review_frame(b"f"), "Zg==");
+        assert_eq!(encode_review_frame(b"fo"), "Zm8=");
+        assert_eq!(encode_review_frame(b"foo"), "Zm9v");
+    }
+
 }
