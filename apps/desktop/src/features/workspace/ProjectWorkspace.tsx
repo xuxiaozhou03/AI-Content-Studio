@@ -15,6 +15,7 @@ import type {
   MediaUnderstandingResponse,
   PreparedRenderJob,
   RenderExecutionResult,
+  RenderPlan,
   OnlineVideoAsset,
   OnlineVideoAssetSearchResponse,
 } from "@studio/contracts";
@@ -66,6 +67,7 @@ import { buildMediaShotRanges, type MediaShotRange } from "./mediaShotRanges";
 import { createShotDecisionProposal } from "./shotDecision";
 import { buildEditSequencePlan } from "./editSequencePlan";
 import { compileRenderPlan } from "./renderPlan";
+import { parseNarrationReviewReport, type NarrationReviewReport } from "./renderReview";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -182,6 +184,7 @@ export function ProjectWorkspace({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [renderPreparing, setRenderPreparing] = useState(false);
   const [preparedRenderJob, setPreparedRenderJob] = useState<PreparedRenderJob | null>(null);
+  const [preparedRenderPlan, setPreparedRenderPlan] = useState<RenderPlan | null>(null);
   const [renderExecuting, setRenderExecuting] = useState(false);
   const [renderExecution, setRenderExecution] = useState<RenderExecutionResult | null>(null);
   const [renderPreviewError, setRenderPreviewError] = useState<string | null>(null);
@@ -194,6 +197,7 @@ export function ProjectWorkspace({
   const [renderAudioReviewError, setRenderAudioReviewError] = useState<string | null>(null);
   const [renderNarrationReviewRunning, setRenderNarrationReviewRunning] = useState(false);
   const [renderNarrationReview, setRenderNarrationReview] = useState<string | null>(null);
+  const [renderNarrationReport, setRenderNarrationReport] = useState<NarrationReviewReport | null>(null);
   const [renderNarrationReviewError, setRenderNarrationReviewError] = useState<string | null>(null);
   const mediaOperationInProgress =
     mediaLoading ||
@@ -247,6 +251,7 @@ export function ProjectWorkspace({
       const outputFileName = baseName + "-" + Date.now() + ".mp4";
       const job = await prepareProjectRenderJob(project.id, renderPlanCompilation.plan, outputFileName);
       setPreparedRenderJob(job);
+      setPreparedRenderPlan(renderPlanCompilation.plan);
       setRenderExecution(null);
       setRenderPreviewError(null);
       setRenderReview(null);
@@ -254,6 +259,7 @@ export function ProjectWorkspace({
       setRenderAudioReview(null);
       setRenderAudioReviewError(null);
       setRenderNarrationReview(null);
+      setRenderNarrationReport(null);
       setRenderNarrationReviewError(null);
       setMediaError(null);
       setMediaMessage("渲染任务已准备：" + job.jobId + "。当前只完成输入快照和校验，尚未生成视频。");
@@ -345,6 +351,7 @@ export function ProjectWorkspace({
     setRenderNarrationReviewRunning(true);
     setRenderNarrationReviewError(null);
     setRenderNarrationReview(null);
+    setRenderNarrationReport(null);
     try {
       const providers = await getAgentProviders();
       const provider = providers.providers.find((item) => item.executable)?.id;
@@ -385,6 +392,9 @@ export function ProjectWorkspace({
         throw new Error(result.error?.message ?? "旁白与脚本核对失败。");
       }
       setRenderNarrationReview(result.assistantMessage);
+      if (preparedRenderPlan) {
+        setRenderNarrationReport(parseNarrationReviewReport(result.assistantMessage, preparedRenderPlan));
+      }
     } catch (error) {
       setRenderNarrationReviewError(error instanceof Error ? error.message : "旁白与脚本核对失败。");
     } finally {
@@ -2167,7 +2177,57 @@ export function ProjectWorkspace({
                                   {renderNarrationReview && (
                                     <div className="project-media-render-narration-review">
                                       <strong>旁白与脚本核对结果</strong>
-                                      <pre>{renderNarrationReview}</pre>
+                                      {renderNarrationReport ? (
+                                        <>
+                                          <p>{renderNarrationReport.summary || "核对完成。"}</p>
+                                          {renderNarrationReport.findings.length > 0 ? (
+                                            <div className="project-media-review-findings">
+                                              {renderNarrationReport.findings.map((finding) => (
+                                                <article key={finding.id} className="project-media-review-finding">
+                                                  <div className="project-media-review-finding-heading">
+                                                    <span>{finding.severity === "high" ? "高优先级" : finding.severity === "medium" ? "中优先级" : "待复核"}</span>
+                                                    <strong>{formatMediaDuration(finding.startMs)} – {formatMediaDuration(finding.endMs)}</strong>
+                                                    <small>{finding.relatedShotIds.map((id) => scriptDocument?.segments.flatMap((segment) => segment.shots).find((shot) => shot.id === id)?.title ?? id).join("、")}</small>
+                                                  </div>
+                                                  <p>{finding.issue}</p>
+                                                  {finding.transcriptEvidence && <small>转写证据：{finding.transcriptEvidence}</small>}
+                                                  {finding.scriptReference && <small>脚本引用：{finding.scriptReference}</small>}
+                                                  <p>建议：{finding.suggestion}</p>
+                                                  <button
+                                                    className="project-media-probe-button"
+                                                    type="button"
+                                                    onClick={() => onSelectionChange({
+                                                      label: "成片审查问题 · " + finding.relatedShotIds.join(" / "),
+                                                      projectId: project.id,
+                                                      projectTitle: project.title,
+                                                      creatorId: project.creatorId,
+                                                      stage: "script",
+                                                      targetId: finding.primaryShotId ?? finding.relatedShotIds[0],
+                                                      text: [
+                                                        "这是一个待创作者确认的成片审查问题，不是已批准的修改。",
+                                                        "时间码：" + formatMediaDuration(finding.startMs) + " – " + formatMediaDuration(finding.endMs),
+                                                        "关联 Shot：" + finding.relatedShotIds.join("、"),
+                                                        "问题：" + finding.issue,
+                                                        "转写证据：" + finding.transcriptEvidence,
+                                                        "脚本引用：" + finding.scriptReference,
+                                                        "建议：" + finding.suggestion,
+                                                        "请先核对渲染任务对应的 Composition，提出仅影响必要 Shot/Audio/Subtitle 的最小修改提案；不要直接写回项目，等待我确认。",
+                                                      ].join("\\n"),
+                                                    })}
+                                                  >
+                                                    将问题带入底部对话
+                                                  </button>
+                                                </article>
+                                              ))}
+                                            </div>
+                                          ) : <small>没有可定位到时间线的旁白问题。</small>}
+                                        </>
+                                      ) : (
+                                        <>
+                                          <small>模型返回内容未能通过结构化时间码校验，暂不生成修改定位。以下保留原始报告供人工查看。</small>
+                                          <pre>{renderNarrationReview}</pre>
+                                        </>
+                                      )}
                                     </div>
                                   )}
                                 </>
