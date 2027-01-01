@@ -224,9 +224,9 @@ export function applyShotMatchCandidate(
   document: ScriptDocument,
   shotId: string,
   candidate: ShotMatchCandidate,
-): ScriptDocument {
+): ScriptDocument | null {
   let applied = false;
-  return {
+  const nextDocument: ScriptDocument = {
     ...document,
     segments: document.segments.map((segment) => ({
       ...segment,
@@ -269,4 +269,5 @@ export function applyShotMatchCandidate(
       }),
     })),
   };
+  return applied ? nextDocument : null;
 }
