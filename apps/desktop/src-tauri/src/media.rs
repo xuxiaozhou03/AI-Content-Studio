@@ -37,6 +37,8 @@ struct MediaAssetRecord {
     quality_analysis: Option<MediaQualityAnalysisSummary>,
     #[serde(default)]
     shot_understanding: Option<MediaShotUnderstandingSummary>,
+    #[serde(default)]
+    shots: Vec<MediaShotRecord>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -258,6 +260,23 @@ pub struct MediaShotUnderstandingSummary {
     human_review: Option<MediaShotUnderstandingReview>,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaShotRecord {
+    shot_id: String,
+    start_ms: u64,
+    end_ms: u64,
+    boundary_source: String,
+    provider: String,
+    model: String,
+    prompt_version: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+    analyzed_at_ms: u64,
+    #[serde(default)]
+    human_review: Option<MediaShotUnderstandingReview>,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAssetSummary {
@@ -275,6 +294,7 @@ pub struct MediaAssetSummary {
     transcription: Option<MediaTranscriptionSummary>,
     quality_analysis: Option<MediaQualityAnalysisSummary>,
     shot_understanding: Option<MediaShotUnderstandingSummary>,
+    shots: Vec<MediaShotRecord>,
 }
 
 #[derive(Serialize)]
@@ -400,6 +420,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         transcription: record.transcription.clone(),
         quality_analysis: record.quality_analysis.clone(),
         shot_understanding: record.shot_understanding.clone(),
+        shots: record.shots.clone(),
     }
 }
 
@@ -1638,6 +1659,123 @@ pub fn media_save_shot_understanding(
 
 
 #[tauri::command]
+pub fn media_save_shot_record(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    shot_id: String,
+    start_ms: u64,
+    end_ms: u64,
+    boundary_source: String,
+    provider: String,
+    model: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    let shot_id = shot_id.trim().to_string();
+    let boundary_source = boundary_source.trim().to_string();
+    let provider = provider.trim().to_string();
+    let model = model.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256 || media_id.is_empty() || media_id.len() > 256
+        || shot_id.is_empty() || shot_id.len() > 128
+    {
+        return Err("项目、素材或 Shot 标识无效。".into());
+    }
+    if start_ms >= end_ms || !matches!(boundary_source.as_str(), "scene-detection" | "manual")
+        || !matches!(provider.as_str(), "openai" | "anthropic") || model.is_empty() || model.len() > 128
+        || frame_timestamps_ms.len() < 2 || frame_timestamps_ms.len() > 6
+        || !frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
+        || frame_timestamps_ms.iter().any(|timestamp| *timestamp < start_ms || *timestamp >= end_ms)
+    {
+        return Err("Shot 时间范围、来源或采样帧无效。".into());
+    }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_shot_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
+    if !valid_temporal_segments(analysis.temporal_segments.as_deref(), &frame_timestamps_ms)
+        || analysis.shot_summary.trim().is_empty() || analysis.shot_summary.len() > 1_200
+        || !valid_list(&analysis.subjects) || !valid_list(&analysis.actions)
+        || !valid_list(&analysis.visual_details) || !valid_list(&analysis.evidence)
+        || analysis.narrative_roles.len() > 7
+        || !analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || analysis.shot_language.as_ref().map_or(false, |language| !valid_shot_language(language))
+        || !analysis.confidence.is_finite() || !(0.0..=1.0).contains(&analysis.confidence)
+    {
+        return Err("Shot 理解结果字段无效或超出安全限制。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot.assets.iter().position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let duration_ms = snapshot.assets[index].probe.as_ref().and_then(|probe| probe.duration_ms)
+        .ok_or_else(|| "素材尚未完成时长探测。".to_string())?;
+    if end_ms > duration_ms || !snapshot.assets[index].path.is_file() || snapshot.assets[index].kind != "video" {
+        return Err("Shot 范围超出可用视频素材。".into());
+    }
+    let analyzed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+        .as_millis().min(u64::MAX as u128) as u64;
+    let record = MediaShotRecord {
+        shot_id: shot_id.clone(), start_ms, end_ms, boundary_source, provider, model,
+        prompt_version: "shot-understanding-v3".into(), frame_timestamps_ms, analysis,
+        analyzed_at_ms, human_review: None,
+    };
+    let shots = &mut snapshot.assets[index].shots;
+    if let Some(existing) = shots.iter_mut().find(|shot| shot.shot_id == shot_id) {
+        *existing = record;
+    } else {
+        if shots.len() >= 2_000 {
+            return Err("单个素材的 Shot 数量超过安全限制。".into());
+        }
+        shots.push(record);
+        shots.sort_by_key(|shot| (shot.start_ms, shot.end_ms));
+    }
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+#[tauri::command]
+pub fn media_confirm_shot_record(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    shot_id: String,
+    reviewed_analysis: MediaShotUnderstandingAnalysis,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    let shot_id = shot_id.trim().to_string();
+    if project_id.is_empty() || media_id.is_empty() || shot_id.is_empty() {
+        return Err("项目、素材或 Shot 标识无效。".into());
+    }
+    if reviewed_analysis.shot_summary.trim().is_empty() || reviewed_analysis.shot_summary.len() > 1_200
+        || !reviewed_analysis.confidence.is_finite() || !(0.0..=1.0).contains(&reviewed_analysis.confidence)
+        || reviewed_analysis.subjects.len() > 12 || reviewed_analysis.actions.len() > 12
+        || reviewed_analysis.visual_details.len() > 12 || reviewed_analysis.evidence.len() > 12
+    {
+        return Err("人工确认的 Shot 理解结果无效。".into());
+    }
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot.assets.iter().position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let shot = snapshot.assets[index].shots.iter_mut().find(|shot| shot.shot_id == shot_id)
+        .ok_or_else(|| "指定 Shot 尚无模型理解结果。".to_string())?;
+    let reviewed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+        .as_millis().min(u64::MAX as u128) as u64;
+    shot.human_review = Some(MediaShotUnderstandingReview { reviewed_analysis, reviewed_at_ms });
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+#[tauri::command]
 pub fn media_confirm_shot_understanding(
     app: tauri::AppHandle,
     project_id: String,
@@ -1836,6 +1974,7 @@ pub fn media_import_files(
             transcription: None,
             quality_analysis: None,
             shot_understanding: None,
+            shots: Vec::new(),
         });
         imported_count += 1;
     }
