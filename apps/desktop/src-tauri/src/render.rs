@@ -603,6 +603,49 @@ fn current_time_ms() -> u64 {
         .min(u64::MAX as u128) as u64
 }
 
+fn validate_render_output(
+    probe: &media::MediaProbeSummary,
+    plan: &serde_json::Value,
+    expected_width: u32,
+    expected_height: u32,
+    expected_duration_ms: u64,
+) -> Result<(), String> {
+    if !probe.has_video {
+        return Err("FFmpeg 输出文件缺少视频流。".into());
+    }
+    if probe.width != Some(expected_width) || probe.height != Some(expected_height) {
+        return Err(format!(
+            "成片分辨率不符合预期：期望 {}×{}，实际 {:?}×{:?}。",
+            expected_width, expected_height, probe.width, probe.height
+        ));
+    }
+    let actual_duration = probe.duration_ms.ok_or_else(|| "ffprobe 未能读取成片时长。".to_string())?;
+    let frame_rate = plan["video"].as_array()
+        .and_then(|clips| clips.first())
+        .and_then(|_| Some(30.0_f64))
+        .unwrap_or(30.0);
+    let tolerance_ms = (1000.0 / frame_rate).ceil().max(100.0) as u64;
+    if actual_duration.abs_diff(expected_duration_ms) > tolerance_ms {
+        return Err(format!(
+            "成片时长不符合预期：期望 {} ms，实际 {} ms（容差 {} ms）。",
+            expected_duration_ms, actual_duration, tolerance_ms
+        ));
+    }
+    let expects_audio = plan.get("audio").and_then(serde_json::Value::as_array)
+        .is_some_and(|clips| !clips.is_empty());
+    if expects_audio && !probe.has_audio {
+        return Err("Composition 包含音频轨道，但成片缺少音频流。".into());
+    }
+    if !expects_audio && probe.has_audio {
+        return Err("Composition 未包含音频轨道，但成片出现了非预期音频流。".into());
+    }
+    let format = probe.format_name.as_deref().unwrap_or_default();
+    if !format.split(',').any(|name| name == "mp4" || name == "mov") {
+        return Err(format!("成片容器不是受支持的 MP4 容器：{format}。"));
+    }
+    Ok(())
+}
+
 fn validate_source_bounds(
     plan: &serde_json::Value,
     video_inputs: &[media::RenderInputAsset],
@@ -734,7 +777,21 @@ pub async fn render_execute_job(
         None
     };
     let error_message = if output.status.success() && output_size_bytes.is_some() {
-        None
+        match media::probe_render_output(&manifest.output_path).and_then(|probe| {
+            validate_render_output(
+                &probe,
+                &manifest.render_plan,
+                manifest.output_width,
+                manifest.output_height,
+                validated_plan.duration_ms,
+            )
+        }) {
+            Ok(()) => None,
+            Err(error) => {
+                let _ = fs::remove_file(&manifest.output_path);
+                Some(format!("成片验收失败：{error}"))
+            }
+        }
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let tail = stderr.lines().rev().take(20).collect::<Vec<_>>();
@@ -766,7 +823,7 @@ pub async fn render_execute_job(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_ffmpeg_filter_graph, validate_output_file_name, validate_render_plan,
+        build_ffmpeg_filter_graph, validate_output_file_name, validate_render_output, validate_render_plan,
         validate_request, PrepareRenderJobRequest,
     };
     use serde_json::json;
@@ -794,6 +851,46 @@ mod tests {
             "subtitles": [],
             "transitions": []
         })
+    }
+
+    #[test]
+    fn validates_rendered_mp4_streams_dimensions_and_duration() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: Some(1920),
+            height: Some(1080),
+            has_video: true,
+            has_audio: true,
+            format_name: Some("mov,mp4,m4a,3gp,3g2,mj2".into()),
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 4_000).is_ok());
+    }
+
+    #[test]
+    fn rejects_rendered_mp4_with_missing_audio_stream() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: Some(1920),
+            height: Some(1080),
+            has_video: true,
+            has_audio: false,
+            format_name: Some("mp4".into()),
+        };
+        let error = validate_render_output(&probe, &valid_plan(), 1920, 1080, 4_000).unwrap_err();
+        assert!(error.contains("缺少音频流"));
+    }
+
+    #[test]
+    fn rejects_rendered_mp4_with_incorrect_duration() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(2_000),
+            width: Some(1920),
+            height: Some(1080),
+            has_video: true,
+            has_audio: true,
+            format_name: Some("mp4".into()),
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 4_000).is_err());
     }
 
     #[test]
