@@ -1187,7 +1187,7 @@ export function ProjectWorkspace({
                       <button
                         className="project-media-probe-button"
                         type="button"
-                        disabled={!renderPlanCompilation.ok || renderPreparing || mediaOperationInProgress}
+                        disabled={!renderPlanCompilation.ok || renderPreparing || renderExecuting || mediaOperationInProgress}
                         onClick={() => void prepareRenderJob()}
                       >
                         {renderPreparing ? "正在准备任务…" : "准备渲染任务"}
@@ -1197,10 +1197,10 @@ export function ProjectWorkspace({
                   {preparedRenderJob && (
                     <small>
                       最近任务：{preparedRenderJob.jobId} · {formatMediaDuration(preparedRenderJob.durationMs)} ·
-                      {preparedRenderJob.outputWidth}×{preparedRenderJob.outputHeight} · {preparedRenderJob.outputFrameRate.toFixed(2)} fps · {preparedRenderJob.ffmpegVersion} · 状态 {preparedRenderJob.status}
+                      {preparedRenderJob.outputWidth}×{preparedRenderJob.outputHeight} · {preparedRenderJob.outputFrameRate.toFixed(2)} fps · {preparedRenderJob.ffmpegVersion} · 状态 {renderExecution ? "已执行" : preparedRenderJob.status}
                     </small>
                   )}
-                  {preparedRenderJob?.limitations.map((limitation) => <small key={limitation}>{limitation}</small>)}
+                  {!renderExecution && preparedRenderJob?.limitations.map((limitation) => <small key={limitation}>{limitation}</small>)}
                   {preparedRenderJob && !renderExecution && (
                     <button className="project-media-probe-button" type="button"
                       disabled={renderPreparing || renderExecuting || mediaOperationInProgress}

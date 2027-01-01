@@ -594,6 +594,27 @@ fn validate_source_bounds(
     Ok(())
 }
 
+
+fn fail_render_job(
+    manifest_path: &PathBuf,
+    manifest: &mut RenderJobManifest,
+    message: String,
+) -> Result<RenderExecutionResult, String> {
+    let _ = fs::remove_file(&manifest.output_path);
+    manifest.status = "failed".into();
+    manifest.completed_at_ms = Some(current_time_ms());
+    manifest.output_size_bytes = None;
+    manifest.error_message = Some(message.clone());
+    write_manifest(manifest_path, manifest)?;
+    Ok(RenderExecutionResult {
+        job_id: manifest.job_id.clone(),
+        status: "failed".into(),
+        output_path: manifest.output_path.to_string_lossy().into_owned(),
+        output_size_bytes: None,
+        error_message: Some(message),
+    })
+}
+
 #[tauri::command]
 pub async fn render_execute_job(
     app: tauri::AppHandle,
@@ -654,27 +675,22 @@ pub async fn render_execute_job(
     let output_path = manifest.output_path.clone();
     let include_audio = !validated_plan.audio_media_ids.is_empty();
     let ffmpeg_path = manifest.ffmpeg_path.clone();
-    let output = tauri::async_runtime::spawn_blocking(move || {
+    let output_result = tauri::async_runtime::spawn_blocking(move || {
         let mut command = Command::new(ffmpeg_path);
         command.arg("-hide_banner").arg("-loglevel").arg("error").arg("-n");
-        for path in input_paths {
-            command.arg("-i").arg(path);
-        }
+        for path in input_paths { command.arg("-i").arg(path); }
         command.arg("-filter_complex").arg(filter_graph).arg("-map").arg("[vout]");
-        if include_audio {
-            command.arg("-map").arg("[aout]").arg("-c:a").arg("aac").arg("-b:a").arg("192k");
-        }
-        command.arg("-c:v").arg("libx264")
-            .arg("-preset").arg("medium")
-            .arg("-crf").arg("20")
-            .arg("-pix_fmt").arg("yuv420p")
-            .arg("-movflags").arg("+faststart")
-            .arg(output_path);
+        if include_audio { command.arg("-map").arg("[aout]").arg("-c:a").arg("aac").arg("-b:a").arg("192k"); }
+        command.arg("-c:v").arg("libx264").arg("-preset").arg("medium")
+            .arg("-crf").arg("20").arg("-pix_fmt").arg("yuv420p")
+            .arg("-movflags").arg("+faststart").arg(output_path);
         command.output().map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| format!("渲染工作线程异常：{error}"))?
-    .map_err(|error| format!("无法启动 FFmpeg：{error}"))?;
+    }).await;
+    let output = match output_result {
+        Ok(Ok(output)) => output,
+        Ok(Err(error)) => return fail_render_job(&manifest_path, &mut manifest, format!("无法启动 FFmpeg：{error}")),
+        Err(error) => return fail_render_job(&manifest_path, &mut manifest, format!("渲染工作线程异常：{error}")),
+    };
 
     let output_size_bytes = if output.status.success() {
         fs::metadata(&manifest.output_path).ok().map(|metadata| metadata.len()).filter(|size| *size > 0)
