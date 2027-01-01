@@ -50,7 +50,6 @@ pub struct MediaProbeSummary {
     probed_at_ms: u64,
 }
 
-
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaSilenceSegment {
@@ -560,7 +559,6 @@ pub fn media_detect_scenes(
     let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
-
 
 const AUDIO_SILENCE_THRESHOLD_DB: f64 = -45.0;
 const AUDIO_MINIMUM_SILENCE_MS: u64 = 500;
@@ -1182,7 +1180,6 @@ mod media_analysis_tests {
         assert!(!is_safe_thumbnail_file_name("frame-aa.jpg"));
         assert!(!is_safe_thumbnail_file_name("frame-01.png"));
     }
-
 
     #[test]
     fn parses_completed_silence_intervals_and_trailing_silence() {
