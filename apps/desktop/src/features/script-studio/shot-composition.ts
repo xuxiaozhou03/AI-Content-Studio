@@ -420,6 +420,8 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     if (
       !isWithinDuration(clip.timelineStartMs, clip.durationMs, durationMs) ||
       !Number.isFinite(clip.gainDb) ||
+      clip.gainDb < -60 ||
+      clip.gainDb > 12 ||
       !Number.isFinite(clip.fadeInMs) ||
       !Number.isFinite(clip.fadeOutMs) ||
       clip.fadeInMs < 0 ||
