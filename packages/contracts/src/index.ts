@@ -91,6 +91,18 @@ export type MediaNarrativeRole =
   | "atmosphere"
   | "unknown";
 
+export type MediaShotScale = "extreme-wide" | "wide" | "medium" | "close-up" | "extreme-close-up" | "unknown";
+export type MediaCameraMovement = "static" | "push-in" | "pull-out" | "pan" | "tilt" | "tracking" | "handheld" | "zoom" | "unknown";
+export type MediaActionPhase = "start" | "developing" | "peak" | "complete" | "static" | "unknown";
+export type MediaMotionDirection = "left-to-right" | "right-to-left" | "toward-camera" | "away-camera" | "vertical" | "circular" | "mixed" | "unknown";
+
+export interface MediaShotLanguage {
+  shotScale: MediaShotScale;
+  cameraMovement: MediaCameraMovement;
+  actionPhase: MediaActionPhase;
+  motionDirection: MediaMotionDirection;
+}
+
 export interface MediaUnderstandingAnalysis {
   shotSummary: string;
   subjects: string[];
@@ -99,6 +111,8 @@ export interface MediaUnderstandingAnalysis {
   narrativeRoles: MediaNarrativeRole[];
   confidence: number;
   evidence: string[];
+  /** Optional to keep previously persisted analyses readable. */
+  shotLanguage?: MediaShotLanguage;
 }
 
 export interface MediaUnderstandingResponse {
