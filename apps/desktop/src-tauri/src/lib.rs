@@ -370,6 +370,101 @@ fn runtime_search_online_video_assets(
     runtime_request(port, &token, "POST", "/v1/assets/search", Some(payload))
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OnlineAssetDownloadRequest {
+    project_id: String,
+    provider_asset_id: String,
+    download_url: String,
+    source_page_url: String,
+    creator_name: Option<String>,
+    creator_url: Option<String>,
+    license_name: String,
+    license_url: String,
+    search_query: String,
+}
+
+
+#[tauri::command]
+fn runtime_download_and_import_online_video(
+    app: tauri::AppHandle,
+    process: State<'_, RuntimeProcess>,
+    request: OnlineAssetDownloadRequest,
+) -> Result<media::MediaAssetSummary, String> {
+    if request.project_id.trim().is_empty() || request.project_id.len() > 256 {
+        return Err("项目标识无效。".into());
+    }
+    if request.provider_asset_id.trim().is_empty()
+        || request.provider_asset_id.len() > 64
+        || request.search_query.trim().is_empty()
+        || request.search_query.chars().count() > 180
+        || !request.source_page_url.starts_with("https://www.pexels.com/video/")
+        || request.source_page_url.len() > 2048
+        || request.creator_name.as_ref().is_some_and(|value| value.len() > 256)
+        || request.creator_url.as_ref().is_some_and(|value| {
+            !value.starts_with("https://www.pexels.com/") || value.len() > 2048
+        })
+        || request.license_name != "Pexels License"
+        || request.license_url != "https://www.pexels.com/license/"
+    {
+        return Err("在线素材来源或许可信息无效。".into());
+    }
+
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("无法定位应用数据目录：{error}"))?;
+    let directory = app_data.join("online-assets");
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("无法创建在线素材目录：{error}"))?;
+    let destination = directory.join(format!("{}.mp4", Uuid::new_v4()));
+    let (port, token) = runtime_connection(&process)?;
+    let payload = serde_json::json!({
+        "downloadUrl": request.download_url,
+        "destinationPath": destination.to_string_lossy(),
+    });
+    let download_result = runtime_request(
+        port,
+        &token,
+        "POST",
+        "/v1/assets/download",
+        Some(payload),
+    )?;
+    if download_result.get("downloaded").and_then(serde_json::Value::as_bool) != Some(true)
+        || download_result.get("destinationPath").and_then(serde_json::Value::as_str)
+            != Some(destination.to_string_lossy().as_ref())
+    {
+        let _ = fs::remove_file(&destination);
+        return Err("在线素材下载未能通过 Runtime 完成确认。".into());
+    }
+
+    let source = media::MediaAssetSource {
+        provider: "pexels".into(),
+        provider_asset_id: request.provider_asset_id,
+        source_page_url: request.source_page_url,
+        creator_name: request.creator_name,
+        creator_url: request.creator_url,
+        license_name: request.license_name,
+        license_url: request.license_url,
+        search_query: request.search_query,
+        downloaded_at_ms: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(u64::MAX as u128) as u64,
+    };
+    match media::import_downloaded_online_asset(
+        &app,
+        &request.project_id,
+        &destination,
+        source,
+    ) {
+        Ok(asset) => Ok(asset),
+        Err(error) => {
+            let _ = fs::remove_file(&destination);
+            Err(error)
+        }
+    }
+}
+
 #[tauri::command]
 fn runtime_media_understand(
     process: State<'_, RuntimeProcess>,
@@ -592,6 +687,7 @@ pub fn run() {
             runtime_agent_run,
             runtime_media_understand,
             runtime_search_online_video_assets,
+            runtime_download_and_import_online_video,
             workspace_load,
             workspace_save,
             media::media_list,
