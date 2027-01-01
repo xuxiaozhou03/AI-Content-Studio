@@ -34,11 +34,14 @@ import {
   type MediaTranscriptionStatus,
   type MediaTranscriptionSummary,
   transcribeProjectMediaAudio,
+  prepareProjectRenderJob,
+  type PreparedRenderJob,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
 import { createShotDecisionProposal } from "./shotDecision";
 import { buildEditSequencePlan } from "./editSequencePlan";
+import { compileRenderPlan } from "./renderPlan";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -141,6 +144,8 @@ export function ProjectWorkspace({
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+  const [renderPreparing, setRenderPreparing] = useState(false);
+  const [preparedRenderJob, setPreparedRenderJob] = useState<PreparedRenderJob | null>(null);
   const mediaOperationInProgress =
     mediaLoading ||
     mediaProbingIds.length > 0 ||
@@ -169,6 +174,32 @@ export function ProjectWorkspace({
   const editSequencePlan = scriptDocument
     ? buildEditSequencePlan(scriptDocument, shotDecisionProposals)
     : null;
+  const renderPlanCompilation = scriptDocument ? compileRenderPlan(scriptDocument) : null;
+
+  async function prepareRenderJob() {
+    if (!scriptDocument || !renderPlanCompilation) return;
+    if (!renderPlanCompilation.ok) {
+      setMediaError("暂时不能准备渲染：" + renderPlanCompilation.issues.slice(0, 5).join("；"));
+      return;
+    }
+    setRenderPreparing(true);
+    try {
+      const baseName = project.title
+        .normalize("NFKD")
+        .replace(/[^a-zA-Z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48) || "video";
+      const outputFileName = baseName + "-" + Date.now() + ".mp4";
+      const job = await prepareProjectRenderJob(project.id, renderPlanCompilation.plan, outputFileName);
+      setPreparedRenderJob(job);
+      setMediaError(null);
+      setMediaMessage("渲染任务已准备：" + job.jobId + "。当前只完成输入快照和校验，尚未生成视频。");
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "准备渲染任务失败。");
+    } finally {
+      setRenderPreparing(false);
+    }
+  }
 
   async function loadShotCandidatePreview(mediaId: string) {
     if (sceneThumbnailsByAsset[mediaId] || thumbnailLoadingIds.includes(mediaId)) return;
@@ -1123,6 +1154,30 @@ export function ProjectWorkspace({
                   {editSequencePlan.warnings.slice(0, 8).map((warning) => (
                     <small key={warning}>待处理：{warning}</small>
                   ))}
+                  {renderPlanCompilation && (
+                    <>
+                      <small>
+                        Render Plan：{renderPlanCompilation.ok ? "已通过前端结构编译" : "存在阻断项"}
+                      </small>
+                      {!renderPlanCompilation.ok && renderPlanCompilation.issues.slice(0, 5).map((issue) => (
+                        <small key={issue}>渲染阻断：{issue}</small>
+                      ))}
+                      <button
+                        className="project-media-probe-button"
+                        type="button"
+                        disabled={!renderPlanCompilation.ok || renderPreparing || mediaOperationInProgress}
+                        onClick={() => void prepareRenderJob()}
+                      >
+                        {renderPreparing ? "正在准备任务…" : "准备渲染任务"}
+                      </button>
+                    </>
+                  )}
+                  {preparedRenderJob && (
+                    <small>
+                      最近任务：{preparedRenderJob.jobId} · {formatMediaDuration(preparedRenderJob.durationMs)} ·
+                      {preparedRenderJob.ffmpegVersion} · 状态 {preparedRenderJob.status}（尚未执行渲染）
+                    </small>
+                  )}
                 </div>
               )}
               <div className="project-media-audio-summary">
