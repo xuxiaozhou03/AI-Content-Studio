@@ -69,3 +69,44 @@ export interface AgentRuntimeError {
     message: string;
   };
 }
+
+
+export interface MediaFrameInput {
+  timestampMs: number;
+  dataUrl: string;
+}
+
+export interface MediaUnderstandingRequest {
+  provider: AgentProviderId;
+  context: string;
+  frames: MediaFrameInput[];
+}
+
+export type MediaNarrativeRole =
+  | "opening"
+  | "evidence"
+  | "emotion"
+  | "transition"
+  | "ending"
+  | "atmosphere"
+  | "unknown";
+
+export interface MediaUnderstandingAnalysis {
+  shotSummary: string;
+  subjects: string[];
+  actions: string[];
+  visualDetails: string[];
+  narrativeRoles: MediaNarrativeRole[];
+  confidence: number;
+  evidence: string[];
+}
+
+export interface MediaUnderstandingResponse {
+  requestId: string;
+  status: "completed";
+  provider: AgentProviderId;
+  model: string;
+  frameTimestampsMs: number[];
+  analysis: MediaUnderstandingAnalysis;
+  applied: false;
+}
