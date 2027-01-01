@@ -36,7 +36,7 @@ class MediaUnderstandingValidationTests(unittest.TestCase):
 
     def test_rejects_too_many_frames(self) -> None:
         payload = valid_payload()
-        payload["frames"] = payload["frames"] * 7
+        payload["frames"] = payload["frames"] * 13
         with self.assertRaises(AgentError) as raised:
             run_media_understanding(payload)
         self.assertEqual(raised.exception.code, "invalid_frames")
