@@ -2239,11 +2239,13 @@ pub(crate) fn import_downloaded_online_asset(
             source.source_page_url.starts_with("https://www.pexels.com/video/")
                 && source.license_name == "Pexels License"
                 && source.license_url == "https://www.pexels.com/license/"
+                && source.creator_url.as_ref().is_none_or(|value| value.starts_with("https://www.pexels.com/"))
         }
         "pixabay" => {
             source.source_page_url.starts_with("https://pixabay.com/videos/")
                 && source.license_name == "Pixabay Content License"
                 && source.license_url == "https://pixabay.com/service/license-summary/"
+                && source.creator_url.as_ref().is_none_or(|value| value.starts_with("https://pixabay.com/users/"))
         }
         _ => false,
     };
@@ -2253,9 +2255,7 @@ pub(crate) fn import_downloaded_online_asset(
         || source.search_query.trim().is_empty()
         || source.search_query.chars().count() > 180
         || source.creator_name.as_ref().is_some_and(|value| value.len() > 256)
-        || source.creator_url.as_ref().is_some_and(|value| {
-            !value.starts_with("https://www.pexels.com/") || value.len() > 2048
-        })
+        || source.creator_url.as_ref().is_some_and(|value| value.len() > 2048)
     {
         return Err("在线素材来源或许可信息无效，未加入素材库。".into());
     }
