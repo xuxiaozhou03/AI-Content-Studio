@@ -175,8 +175,8 @@ export function ProjectWorkspace({
   function applyMediaCandidate(shotId: string, candidate: Parameters<typeof applyShotMatchCandidate>[2]) {
     if (!scriptDocument) return;
     const nextDocument = applyShotMatchCandidate(scriptDocument, shotId, candidate);
-    if (nextDocument === scriptDocument) {
-      setMediaError("无法应用该候选：镜头没有待匹配的 Visual 片段，或素材时间范围无效。");
+    if (!nextDocument) {
+      setMediaError("无法应用该候选：镜头没有可替换的 Visual 片段，或素材时间范围无效。");
       return;
     }
     onScriptDocumentChange(nextDocument, "确认镜头素材");
