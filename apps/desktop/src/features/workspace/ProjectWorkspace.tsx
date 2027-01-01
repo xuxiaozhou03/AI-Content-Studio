@@ -16,7 +16,7 @@ import type {
   OnlineVideoAssetSearchResponse,
 } from "@studio/contracts";
 import type { ScriptDocument } from "../script-studio/model";
-import { getAgentProviders, understandMediaFrames, searchOnlineVideoAssets } from "../../services/runtime";
+import { getAgentProviders, runAgent, understandMediaFrames, searchOnlineVideoAssets } from "../../services/runtime";
 import {
   analyzeProjectMediaAudio,
   analyzeProjectMediaQuality,
@@ -273,11 +273,38 @@ export function ProjectWorkspace({
     setOnlineSearchingIds((current) => [...current, request.shotId]);
     setMediaError(null);
     try {
+      const baseQuery = request.intent.slice(0, 180);
+      let searchTerms = [request.shotTitle, request.beatTitle]
+        .map((value) => value.trim())
+        .filter((value) => value.length > 0 && value.length <= 180);
+      try {
+        const providers = await getAgentProviders();
+        const provider = providers.providers.find((item) => item.executable)?.id;
+        if (provider) {
+          const expansion = await runAgent({
+            provider,
+            prompt: "请为这个视频镜头生成 3–5 组适合搜索真实视频素材网站的具体检索词。优先英文短语，可补充中文；保留脚本中明确的主体、动作、场景和镜头方式，不得编造人物身份、地点或事件。只返回 JSON 字符串数组，不要解释。",
+            context: `镜头标题：${request.shotTitle}\n所属段落：${request.beatTitle}\n镜头意图：${request.intent.slice(0, 1600)}`,
+          });
+          if ("assistantMessage" in expansion) {
+            const normalized = expansion.assistantMessage
+              .trim()
+              .replace(/^\`\`\`(?:json)?\s*/i, "")
+              .replace(/\s*\`\`\`$/, "");
+            const parsed: unknown = JSON.parse(normalized);
+            if (Array.isArray(parsed)) {
+              searchTerms = parsed.filter(
+                (item): item is string => typeof item === "string" && item.trim().length > 0 && item.length <= 180,
+              ).slice(0, 5);
+            }
+          }
+        }
+      } catch {
+        // Keep deterministic script-derived terms when the query-expansion model is unavailable.
+      }
       const result = await searchOnlineVideoAssets({
-        query: request.intent.slice(0, 180),
-        searchTerms: [request.shotTitle, request.beatTitle]
-          .map((value) => value.trim())
-          .filter((value) => value.length > 0 && value.length <= 180),
+        query: baseQuery,
+        searchTerms,
         orientation: "landscape",
         perPage: 6,
       });
