@@ -128,6 +128,20 @@ describe("multi-track edit sequence plan", () => {
     expect(plan.warnings.join(" ")).toContain("缺少 Visual");
   });
 
+
+  it("surfaces adjacent reuse of an overlapping source interval without blocking the edit", () => {
+    const document = documentWith([shot("one", 3_000, true), shot("two", 2_000, true)]);
+    const first = document.segments[0]!.shots[0]!.composition!.visual[0]!;
+    const second = document.segments[0]!.shots[1]!.composition!.visual[0]!;
+    if (first.source.kind !== "media" || second.source.kind !== "media") throw new Error("fixture must be resolved");
+    second.source.mediaId = first.source.mediaId;
+    second.source.sourceStartMs = first.source.sourceStartMs + 500;
+    second.source.sourceEndMs = first.source.sourceEndMs - 500;
+    const plan = buildEditSequencePlan(document);
+    expect(plan.continuityReviews.some((review) => review.shotId === "two" && review.notes.some((note) => note.includes("重叠源区间")))).toBe(true);
+    expect(plan.compositionComplete).toBe(true);
+  });
+
   it("does not mutate the source ScriptDocument", () => {
     const document = documentWith([shot("one", 3_000, true)]);
     const original = structuredClone(document);
