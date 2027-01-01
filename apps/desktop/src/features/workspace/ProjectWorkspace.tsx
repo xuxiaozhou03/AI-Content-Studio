@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   CheckCircle2,
   Clapperboard,
@@ -179,6 +180,7 @@ export function ProjectWorkspace({
   const [preparedRenderJob, setPreparedRenderJob] = useState<PreparedRenderJob | null>(null);
   const [renderExecuting, setRenderExecuting] = useState(false);
   const [renderExecution, setRenderExecution] = useState<RenderExecutionResult | null>(null);
+  const [renderPreviewError, setRenderPreviewError] = useState<string | null>(null);
   const mediaOperationInProgress =
     mediaLoading ||
     mediaProbingIds.length > 0 ||
@@ -211,6 +213,9 @@ export function ProjectWorkspace({
     ? buildEditSequencePlan(scriptDocument, shotDecisionProposals)
     : null;
   const renderPlanCompilation = scriptDocument ? compileRenderPlan(scriptDocument) : null;
+  const renderPreviewUrl = renderExecution?.status === "completed"
+    ? convertFileSrc(renderExecution.outputPath)
+    : null;
 
   async function prepareRenderJob() {
     if (!scriptDocument || !renderPlanCompilation) return;
@@ -229,6 +234,7 @@ export function ProjectWorkspace({
       const job = await prepareProjectRenderJob(project.id, renderPlanCompilation.plan, outputFileName);
       setPreparedRenderJob(job);
       setRenderExecution(null);
+      setRenderPreviewError(null);
       setMediaError(null);
       setMediaMessage("渲染任务已准备：" + job.jobId + "。当前只完成输入快照和校验，尚未生成视频。");
     } catch (error) {
@@ -244,6 +250,7 @@ export function ProjectWorkspace({
     try {
       const result = await executeProjectRenderJob(preparedRenderJob.jobId);
       setRenderExecution(result);
+      setRenderPreviewError(null);
       if (result.status === "completed") {
         setMediaError(null);
         setMediaMessage("视频已生成：" + result.outputPath);
@@ -1904,6 +1911,27 @@ export function ProjectWorkspace({
                       {renderExecution.outputSizeBytes ? formatMediaSize(renderExecution.outputSizeBytes) : "无有效输出"} ·
                       {renderExecution.outputPath}
                     </small>
+                  )}
+                  {renderExecution?.status === "completed" && renderPreviewUrl && (
+                    <div className="project-media-render-preview">
+                      <div className="project-media-render-preview-heading">
+                        <strong>成片预览</strong>
+                        <span>本地 MP4 · {preparedRenderJob?.outputWidth}×{preparedRenderJob?.outputHeight} · {preparedRenderJob?.outputFrameRate.toFixed(2)} fps</span>
+                      </div>
+                      {renderPreviewError ? (
+                        <small role="alert">无法播放成片：{renderPreviewError}</small>
+                      ) : (
+                        <video
+                          className="project-media-render-video"
+                          controls
+                          playsInline
+                          preload="metadata"
+                          src={renderPreviewUrl}
+                          onError={() => setRenderPreviewError("媒体资源无法读取。请确认成片文件仍存在，并重新渲染。")}
+                        />
+                      )}
+                      <small>请在此检查镜头衔接、画面构图、音量与声音连续性；预览播放不代表创作者已确认交付。</small>
+                    </div>
                   )}
                 </div>
               )}
