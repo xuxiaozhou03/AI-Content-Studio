@@ -1412,6 +1412,80 @@ pub fn media_extract_scene_thumbnails(
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
+fn sample_temporal_timestamps(start_ms: u64, end_ms: u64, count: usize) -> Vec<u64> {
+    if count < 2 || end_ms <= start_ms {
+        return Vec::new();
+    }
+    let span = end_ms - start_ms;
+    (0..count)
+        .map(|index| start_ms + (span * index as u64 / (count - 1) as u64))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, timestamp)| {
+            let bounded = if index + 1 == count {
+                timestamp.saturating_sub(1)
+            } else {
+                timestamp
+            };
+            (bounded < end_ms).then_some(bounded)
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn media_sample_temporal_frames(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    start_ms: u64,
+    end_ms: u64,
+    frame_count: usize,
+) -> Result<Vec<MediaSceneThumbnailSummary>, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256
+        || media_id.is_empty() || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+    if !(2..=6).contains(&frame_count) || end_ms <= start_ms {
+        return Err("时间采样范围或帧数无效（每次需采样 2–6 帧）。".into());
+    }
+
+    let snapshot = load_media_library(&app)?;
+    let asset = snapshot.assets.iter()
+        .find(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    if asset.kind != "video" || asset.availability != "available" {
+        return Err("只能对可用的视频素材进行时间采样。".into());
+    }
+    let duration_ms = asset.probe.as_ref().and_then(|probe| probe.duration_ms)
+        .ok_or_else(|| "请先完成视频探测，确认素材时长。".to_string())?;
+    if end_ms > duration_ms {
+        return Err("采样结束时间超出视频时长。".into());
+    }
+    let source = asset.path.clone();
+    if !source.is_file() {
+        return Err("源文件已不存在，请重新连接原始素材文件。".into());
+    }
+
+    let timestamps = sample_temporal_timestamps(start_ms, end_ms, frame_count);
+    if timestamps.len() != frame_count {
+        return Err("采样区间过短，无法生成足够的不同时间点。".into());
+    }
+    let ffmpeg = find_ffmpeg()?;
+    let mut frames = Vec::with_capacity(frame_count);
+    for timestamp_ms in timestamps {
+        let bytes = extract_scene_thumbnail(&ffmpeg, &source, timestamp_ms)?;
+        frames.push(MediaSceneThumbnailSummary {
+            timestamp_ms,
+            data_url: format!("data:image/jpeg;base64,{}", encode_base64(&bytes)),
+        });
+    }
+    Ok(frames)
+}
+
 #[tauri::command]
 pub fn media_scene_thumbnails(
     app: tauri::AppHandle,
