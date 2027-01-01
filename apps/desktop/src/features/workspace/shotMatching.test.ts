@@ -176,7 +176,7 @@ describe("script-to-media shot retrieval", () => {
     expect(updatedShot.composition!.subtitle).toEqual(originalShot.composition!.subtitle);
   });
 
-  it("does not apply a candidate when the Shot has no unresolved Visual clip", () => {
+  it("does not apply a candidate when the confirmed Visual selection is locked", () => {
     const [request] = buildShotMatchRequests(document);
     const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
     const resolved = structuredClone(document);
@@ -186,6 +186,7 @@ describe("script-to-media shot retrieval", () => {
       sourceStartMs: 0,
       sourceEndMs: 5000,
     };
+    resolved.segments[0].shots[0].selectionLocked = true;
     expect(applyShotMatchCandidate(resolved, "shot-1", candidate)).toBeNull();
   });
 
