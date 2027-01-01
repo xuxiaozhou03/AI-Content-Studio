@@ -133,6 +133,30 @@ describe("mock creative suggestion builder", () => {
     expect(current.segments[0]!.shots[0]!.composition).toBeUndefined();
   });
 
+
+  it("deep-clones nested Shot composition before preparing a proposal", () => {
+    const current = createDocument();
+    const originalShot = current.segments[0]!.shots[0]!;
+    const originalComposition = originalShot.composition!;
+    const originalVisual = originalComposition.visual[0]!;
+
+    const suggestion = createMockCreativeSuggestion(
+      current,
+      {
+        label: "观点阶段",
+        text: "",
+        projectTitle: current.brief.title,
+        stage: "thesis",
+      },
+      "完善观点",
+    );
+    const proposedShot = suggestion.proposedDocument.segments[0]!.shots[0]!;
+
+    expect(proposedShot.composition).not.toBe(originalComposition);
+    expect(proposedShot.composition?.visual[0]).not.toBe(originalVisual);
+    expect(proposedShot.composition?.visual[0]?.crop).not.toBe(originalVisual.crop);
+  });
+
   it("does not fall back to another Shot when an explicit target id is missing", () => {
     const current = createDocument();
     const suggestion = createMockCreativeSuggestion(
