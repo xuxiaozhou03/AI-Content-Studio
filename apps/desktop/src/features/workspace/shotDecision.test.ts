@@ -87,4 +87,12 @@ describe("Agent shot decision proposals", () => {
     expect(proposal.status).toBe("insufficient-evidence");
     expect(proposal.sourceRangeMs).toBeNull();
   });
+
+  it("rejects invalid media duration instead of calculating a source range", () => {
+    const proposal = createShotDecisionProposal(request, [
+      candidate({ sourceDurationMs: Number.NaN }),
+    ]);
+    expect(proposal.status).toBe("insufficient-evidence");
+    expect(proposal.sourceRangeMs).toBeNull();
+  });
 });
