@@ -163,7 +163,7 @@ export function ProjectWorkspace({
     shotMatchResults.map(({ request, candidates }) => [
       request.shotId,
       createShotDecisionProposal(request, candidates),
-    ]),
+    ] as const),
   );
 
   async function loadShotCandidatePreview(mediaId: string) {
@@ -179,9 +179,16 @@ export function ProjectWorkspace({
     }
   }
 
-  function applyMediaCandidate(shotId: string, candidate: Parameters<typeof applyShotMatchCandidate>[2], anchorTimestampMs?: number | null) {
+  function applyMediaCandidate(
+    shotId: string,
+    candidate: Parameters<typeof applyShotMatchCandidate>[2],
+    anchorTimestampMs?: number | null,
+  ) {
     if (!scriptDocument) return;
-    const confirmedCandidate = anchorTimestampMs === null || anchorTimestampMs === undefined ? candidate : { ...candidate, frameTimestampsMs: [anchorTimestampMs] };
+    const confirmedCandidate =
+      anchorTimestampMs === null || anchorTimestampMs === undefined
+        ? candidate
+        : { ...candidate, frameTimestampsMs: [anchorTimestampMs] };
     const nextDocument = applyShotMatchCandidate(scriptDocument, shotId, confirmedCandidate);
     if (!nextDocument) {
       setMediaError("无法应用该候选：镜头没有可替换的 Visual 片段，或素材时间范围无效。");
@@ -1161,7 +1168,16 @@ export function ProjectWorkspace({
                         <button
                           type="button"
                           className="project-media-match-apply"
-                          onClick={() => applyMediaCandidate(request.shotId, candidate, shotDecisionProposals.get(request.shotId)!.candidate?.assetId === candidate.assetId ? shotDecisionProposals.get(request.shotId)!.anchorTimestampMs : null)}
+                          onClick={() =>
+                            applyMediaCandidate(
+                              request.shotId,
+                              candidate,
+                              shotDecisionProposals.get(request.shotId)!.candidate?.assetId ===
+                                candidate.assetId
+                                ? shotDecisionProposals.get(request.shotId)!.anchorTimestampMs
+                                : null,
+                            )
+                          }
                         >
                           {request.currentMediaIds.length > 0 ? "替换 Visual" : "应用到 Visual"}
                         </button>
