@@ -2441,7 +2441,15 @@ export function ProjectWorkspace({
                                                                 <div><small>{proposal.field === "visual-source" ? "替换为" : "建议修改后"}</small><p>{proposal.field === "visual-source" ? proposal.sourceMediaName : proposal.proposedAfter}</p></div>
                                                               </div>
                                                               {proposal.field === "visual-source" && (
-                                                                <small>目标素材：{proposal.sourceMediaName} · 源区间 {formatMediaDuration(proposal.sourceStartMs ?? 0)} – {formatMediaDuration(proposal.sourceEndMs ?? 0)}。只替换源素材，不改变时间线位置、镜头时长、裁切或播放速度。</small>
+                                                                <>
+                                                                  <small>目标素材：{proposal.sourceMediaName} · 源区间 {formatMediaDuration(proposal.sourceStartMs ?? 0)} – {formatMediaDuration(proposal.sourceEndMs ?? 0)}。只替换源素材，不改变时间线位置、镜头时长、裁切或播放速度。</small>
+                                                                  {(() => {
+                                                                    const asset = mediaAssets.find((item) => item.id === proposal.sourceMediaId);
+                                                                    return asset?.source ? (
+                                                                      <small>来源：{asset.source.provider} · 作者：{asset.source.creatorName ?? "未提供"} · 许可：{asset.source.licenseName}。请在正式发布前核对具体使用条件。</small>
+                                                                    ) : <small>来源：项目本地素材库。请确认该素材具备当前发布用途的使用权。</small>;
+                                                                  })()}
+                                                                </>
                                                               )}
                                                               <small>理由：{proposal.rationale}</small>
                                                               <div className="project-media-review-proposal-actions">
