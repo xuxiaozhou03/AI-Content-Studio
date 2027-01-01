@@ -36,7 +36,7 @@ import {
   transcribeProjectMediaAudio,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
-import { buildShotMatchRequests, matchShotRequestsToMedia } from "./shotMatching";
+import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia } from "./shotMatching";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -158,6 +158,18 @@ export function ProjectWorkspace({
   const shotMatchResults = scriptDocument
     ? matchShotRequestsToMedia(buildShotMatchRequests(scriptDocument), mediaAssets)
     : [];
+
+  function applyMediaCandidate(shotId: string, candidate: Parameters<typeof applyShotMatchCandidate>[2]) {
+    if (!scriptDocument) return;
+    const nextDocument = applyShotMatchCandidate(scriptDocument, shotId, candidate);
+    if (nextDocument === scriptDocument) {
+      setMediaError("无法应用该候选：镜头没有待匹配的 Visual 片段，或素材时间范围无效。");
+      return;
+    }
+    onScriptDocumentChange(nextDocument, "确认镜头素材");
+    setMediaError(null);
+    setMediaMessage(`已将 ${candidate.assetName} 应用到镜头 Visual。脚本、音频和字幕保持不变。`);
+  }
 
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
@@ -1030,7 +1042,7 @@ export function ProjectWorkspace({
               <div className="project-media-audio-summary">
                 <strong>脚本镜头匹配</strong>
                 <span>按每个 Shot 的 Visual 意图和所属 Beat，从本地已理解素材中召回候选。</span>
-                <small>这是可解释的第一轮检索，不会自动写入 Visual，也不代表审美质量评分。</small>
+                <small>候选不会自动写入。确认后才会应用到 Visual；脚本、音频和字幕保持不变。</small>
               </div>
               {shotMatchResults.map(({ request, candidates }) => (
                 <div className="project-media-match-shot" key={request.shotId}>
@@ -1049,6 +1061,13 @@ export function ProjectWorkspace({
                           <small>技术检查：{candidate.technicalWarnings.join("；")}</small>
                         )}
                         <small>来源：{candidate.provenance.provider} · {candidate.provenance.model} · {candidate.provenance.promptVersion}</small>
+                        <button
+                          type="button"
+                          className="project-media-match-apply"
+                          onClick={() => applyMediaCandidate(request.shotId, candidate)}
+                        >
+                          应用到 Visual
+                        </button>
                       </div>
                     ))
                   )}
