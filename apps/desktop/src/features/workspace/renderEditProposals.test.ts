@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import type { ScriptDocument } from "../script-studio/model";
+import { applyReviewEditProposal, parseReviewEditProposal } from "./renderEditProposals";
+
+const document: ScriptDocument = {
+  brief: { title: "测试", topic: "测试", viewpoint: "观点", audience: "观众", platform: "短视频", durationSeconds: 10 },
+  thesis: { mainThesis: "观点", arguments: [] },
+  beats: [],
+  direction: { visualStyle: "", narrativeStructure: "", soundStyle: "", productionRules: "" },
+  segments: [{
+    id: "segment-1", beatId: "beat-1", title: "开场", narration: "旧旁白",
+    durationSeconds: 5, shotRequest: "人物行动",
+    shots: [{
+      id: "shot-1", title: "开场镜头", shotRequest: "人物行动",
+      script: "旧旁白", visual: "街道", audio: "", subtitle: "旧字幕", assetRequest: "街道",
+      composition: {
+        schemaVersion: 2, durationMs: 5_000,
+        script: [{ id: "line-1", kind: "voiceover", text: "旧旁白", startMs: 0, endMs: 5_000 }],
+        visual: [{
+          id: "visual-1", source: { kind: "media", mediaId: "media-1", sourceStartMs: 0, sourceEndMs: 5_000 },
+          timelineStartMs: 0, durationMs: 5_000, playbackRate: 1,
+          crop: { x: 0, y: 0, width: 1, height: 1 },
+        }],
+        audio: [{
+          id: "audio-1", kind: "voiceover",
+          source: { kind: "pending-generation", instruction: "根据旁白生成配音" },
+          scriptLineIds: ["line-1"], timelineStartMs: 0, durationMs: 5_000,
+          gainDb: 0, fadeInMs: 0, fadeOutMs: 0,
+        }],
+        subtitle: [{ id: "cue-1", text: "旧字幕", kind: "dialogue", startMs: 0, endMs: 5_000, style: { emphasis: false } }],
+      },
+    }],
+  }],
+};
+
+describe("creator-confirmed render review edits", () => {
+  it("parses a proposal only when its expected-before matches the targeted script line", () => {
+    const proposal = parseReviewEditProposal(JSON.stringify({
+      field: "script", itemId: "line-1", expectedBefore: "旧旁白",
+      proposedAfter: "更准确的旁白", rationale: "修正漏读内容",
+    }), "finding-1", "shot-1", document.segments[0]!.shots[0]!, 5_000);
+    expect(proposal).toMatchObject({
+      field: "script", itemId: "line-1", expectedBefore: "旧旁白",
+      proposedAfter: "更准确的旁白",
+    });
+  });
+
+  it("rejects unknown targets and malformed model output", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    expect(parseReviewEditProposal(JSON.stringify({
+      field: "script", itemId: "missing", expectedBefore: "旧旁白",
+      proposedAfter: "新旁白", rationale: "原因",
+    }), "finding-1", "shot-1", shot, 5_000)).toBeNull();
+    expect(parseReviewEditProposal("模型建议改一下", "finding-1", "shot-1", shot, 5_000)).toBeNull();
+  });
+
+  it("applies a subtitle proposal without changing visual or audio clips", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const proposal = parseReviewEditProposal(JSON.stringify({
+      field: "subtitle", itemId: "cue-1", expectedBefore: "旧字幕",
+      proposedAfter: "修正后的字幕", rationale: "与实际旁白保持一致",
+    }), "finding-2", "shot-1", shot, 5_000)!;
+    const updated = applyReviewEditProposal(document, proposal)!;
+    const updatedShot = updated.segments[0]!.shots[0]!;
+    expect(updatedShot.subtitle).toBe("修正后的字幕");
+    expect(updatedShot.composition?.subtitle[0]?.text).toBe("修正后的字幕");
+    expect(updatedShot.composition?.visual).toEqual(shot.composition?.visual);
+    expect(updatedShot.composition?.audio).toEqual(shot.composition?.audio);
+  });
+
+  it("refuses stale proposals after the creator has changed the same line", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const proposal = parseReviewEditProposal(JSON.stringify({
+      field: "script", itemId: "line-1", expectedBefore: "旧旁白",
+      proposedAfter: "Agent 修改", rationale: "修正识别差异",
+    }), "finding-3", "shot-1", shot, 5_000)!;
+    const changed: ScriptDocument = {
+      ...document,
+      segments: document.segments.map((segment) => ({
+        ...segment,
+        shots: segment.shots.map((item) => item.id === "shot-1"
+          ? { ...item, composition: { ...item.composition!, script: item.composition!.script.map((line) => ({ ...line, text: "创作者新版本" })) } }
+          : item),
+      })),
+    };
+    expect(applyReviewEditProposal(changed, proposal)).toBeNull();
+  });
+});
