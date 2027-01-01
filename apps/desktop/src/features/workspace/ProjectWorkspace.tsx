@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
-import type { PreparedRenderJob } from "@studio/contracts";
+import type { PreparedRenderJob, RenderExecutionResult } from "@studio/contracts";
 import type { ScriptDocument } from "../script-studio/model";
 import { getAgentProviders, understandMediaFrames } from "../../services/runtime";
 import {
@@ -36,6 +36,7 @@ import {
   type MediaTranscriptionSummary,
   transcribeProjectMediaAudio,
   prepareProjectRenderJob,
+  executeProjectRenderJob,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
@@ -146,6 +147,8 @@ export function ProjectWorkspace({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [renderPreparing, setRenderPreparing] = useState(false);
   const [preparedRenderJob, setPreparedRenderJob] = useState<PreparedRenderJob | null>(null);
+  const [renderExecuting, setRenderExecuting] = useState(false);
+  const [renderExecution, setRenderExecution] = useState<RenderExecutionResult | null>(null);
   const mediaOperationInProgress =
     mediaLoading ||
     mediaProbingIds.length > 0 ||
@@ -192,6 +195,7 @@ export function ProjectWorkspace({
       const outputFileName = baseName + "-" + Date.now() + ".mp4";
       const job = await prepareProjectRenderJob(project.id, renderPlanCompilation.plan, outputFileName);
       setPreparedRenderJob(job);
+      setRenderExecution(null);
       setMediaError(null);
       setMediaMessage("渲染任务已准备：" + job.jobId + "。当前只完成输入快照和校验，尚未生成视频。");
     } catch (error) {
@@ -201,6 +205,24 @@ export function ProjectWorkspace({
     }
   }
 
+  async function executeRenderJob() {
+    if (!preparedRenderJob || renderExecuting || renderExecution) return;
+    setRenderExecuting(true);
+    try {
+      const result = await executeProjectRenderJob(preparedRenderJob.jobId);
+      setRenderExecution(result);
+      if (result.status === "completed") {
+        setMediaError(null);
+        setMediaMessage("视频已生成：" + result.outputPath);
+      } else {
+        setMediaError(result.errorMessage || "FFmpeg 渲染失败。");
+      }
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "执行渲染任务失败。");
+    } finally {
+      setRenderExecuting(false);
+    }
+  }
   async function loadShotCandidatePreview(mediaId: string) {
     if (sceneThumbnailsByAsset[mediaId] || thumbnailLoadingIds.includes(mediaId)) return;
     setThumbnailLoadingIds((current) => [...current, mediaId]);
@@ -1175,7 +1197,23 @@ export function ProjectWorkspace({
                   {preparedRenderJob && (
                     <small>
                       最近任务：{preparedRenderJob.jobId} · {formatMediaDuration(preparedRenderJob.durationMs)} ·
-                      {preparedRenderJob.outputWidth}×{preparedRenderJob.outputHeight} · {preparedRenderJob.outputFrameRate.toFixed(2)} fps · {preparedRenderJob.ffmpegVersion} · 状态 {preparedRenderJob.status}（尚未执行渲染）
+                      {preparedRenderJob.outputWidth}×{preparedRenderJob.outputHeight} · {preparedRenderJob.outputFrameRate.toFixed(2)} fps · {preparedRenderJob.ffmpegVersion} · 状态 {preparedRenderJob.status}
+                    </small>
+                  )}
+                  {preparedRenderJob?.limitations.map((limitation) => <small key={limitation}>{limitation}</small>)}
+                  {preparedRenderJob && !renderExecution && (
+                    <button className="project-media-probe-button" type="button"
+                      disabled={renderPreparing || renderExecuting || mediaOperationInProgress}
+                      onClick={() => void executeRenderJob()}
+                    >
+                      {renderExecuting ? "正在生成视频…" : "开始渲染"}
+                    </button>
+                  )}
+                  {renderExecution && (
+                    <small>
+                      渲染结果：{renderExecution.status === "completed" ? "已完成" : "失败"} ·
+                      {renderExecution.outputSizeBytes ? formatMediaSize(renderExecution.outputSizeBytes) : "无有效输出"} ·
+                      {renderExecution.outputPath}
                     </small>
                   )}
                 </div>
