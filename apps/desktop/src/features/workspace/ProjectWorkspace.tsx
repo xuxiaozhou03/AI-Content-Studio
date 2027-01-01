@@ -145,6 +145,7 @@ function describeReviewProposalBefore(
   proposal: ReviewEditProposal,
   assets: MediaAssetSummary[],
 ): string {
+  if (proposal.field === "audio-mix") return proposal.expectedBefore;
   if (proposal.field !== "visual-source") return proposal.expectedBefore;
   try {
     const source = JSON.parse(proposal.expectedBefore) as { kind?: string; mediaId?: string; searchIntent?: string };
@@ -471,11 +472,11 @@ export function ProjectWorkspace({
       const result = await runAgent({
         provider,
         prompt: [
-          "你是严谨的剪辑修改提案 Agent。针对一个已经映射到最终成片时间线的问题，只能提出一项最小修改；可修改 Script 文本、Subtitle 文本，或替换一个 Visual 片段的源素材。",
-          "只允许 field 为 script、subtitle 或 visual-source。visual-source 只能替换目标 Visual Clip 的视频素材和源片段区间；不得改变 Clip 的时间线位置、时长、播放速度、裁切、其他 Visual、Audio、字幕或镜头顺序。不得生成多个改动。",
+          "你是严谨的剪辑修改提案 Agent。针对一个已经映射到最终成片时间线的问题，只能提出一项最小修改；可修改 Script 文本、Subtitle 文本、替换一个 Visual 片段的源素材，或调整一个非语音 Audio 层的混音参数。",
+          "只允许 field 为 script、subtitle、visual-source 或 audio-mix。audio-mix 只能调整 kind 为 music、ambience、sound-effect 的 Audio Clip 的 gainDb、fadeInMs、fadeOutMs，不得改变 source、时间线位置、时长、Audio 类型或其他轨道。gainDb 必须在 -60 到 12 dB，fadeInMs/fadeOutMs 必须是 0 到该 Clip.durationMs 的整数。expectedBefore 必须是目标 Clip 当前 {gainDb,fadeInMs,fadeOutMs} 对象按该键顺序 JSON.stringify 的完整字符串。audio-mix 输出 audioGainDb、audioFadeInMs、audioFadeOutMs。不得调整 voiceover/dialogue，避免改动人声录音。visual-source 只能替换目标 Visual Clip 的视频素材和源片段区间；不得改变 Clip 的时间线位置、时长、播放速度、裁切、其他 Visual、Audio、字幕或镜头顺序。不得生成多个改动。",
           "Script/Subtitle 的 itemId 必须从输入结构中原样选择；仅当 composition.subtitle 为空且 legacySubtitle 非空时，subtitle 可用 legacy。expectedBefore 必须逐字复制目标原文。visual-source 的 itemId 必须是 composition.visual[].id，expectedBefore 必须是该 Clip 当前 source 对象的 JSON 字符串；sourceMediaId 必须来自 availableVideoAssets，sourceStartMs/sourceEndMs 必须落在该素材时长内，且源区间长度不得短于 Clip.durationMs * playbackRate。visual-source 输出还需 sourceMediaId、sourceStartMs、sourceEndMs，proposedAfter 写清替换后的素材名称。不得改动时间线参数。",
           "若没有明确且安全的 Script/Subtitle 目标，返回 {\"notApplicable\":true,\"reason\":\"...\"}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
-          "严格 JSON 输出字段：field、itemId、expectedBefore、proposedAfter、rationale；visual-source 另含 sourceMediaId、sourceStartMs、sourceEndMs。无安全方案时返回包含 notApplicable=true 与 reason 的 JSON 对象。不要 Markdown，不要直接修改项目。",
+          "严格 JSON 输出字段：field、itemId、expectedBefore、proposedAfter、rationale；visual-source 另含 sourceMediaId、sourceStartMs、sourceEndMs；audio-mix 另含 audioGainDb、audioFadeInMs、audioFadeOutMs。无安全方案时返回包含 notApplicable=true 与 reason 的 JSON 对象。不要 Markdown，不要直接修改项目。",
         ].join("\n"),
         context: JSON.stringify({
           finding: {
@@ -605,7 +606,7 @@ export function ProjectWorkspace({
     setRenderNarrationReview(null);
     setRenderNarrationReport(null);
     setRenderNarrationReviewError(null);
-    setMediaMessage("已确认并保存最小文本修改提案。旧成片审查结果已失效，原版本保留在项目版本历史中；请重新准备并渲染，复核修改效果。");
+    setMediaMessage("已确认并保存最小剪辑修改提案。旧成片审查结果已失效，原版本保留在项目版本历史中；请重新准备并渲染，复核修改效果。");
   }
 
   async function loadShotCandidatePreview(
@@ -2432,14 +2433,17 @@ export function ProjectWorkspace({
                                                         <div className="project-media-review-proposal" key={shotId}>
                                                           <div className="project-media-review-proposal-heading">
                                                             <strong>针对 {preparedRenderScript.find((item) => item.shotId === shotId)?.shot ?? shotId}</strong>
-                                                            <small>仅提出一项最小 Script / Subtitle / Visual 修改</small>
+                                                            <small>仅提出一项最小 Script / Subtitle / Visual / Audio 修改</small>
                                                           </div>
                                                           {proposal ? (
                                                             <>
                                                               <div className="project-media-review-proposal-diff">
-                                                                <div><small>{proposal.field === "visual-source" ? "当前画面素材" : "修改前"}</small><p>{describeReviewProposalBefore(proposal, mediaAssets)}</p></div>
-                                                                <div><small>{proposal.field === "visual-source" ? "替换为" : "建议修改后"}</small><p>{proposal.field === "visual-source" ? proposal.sourceMediaName : proposal.proposedAfter}</p></div>
+                                                                <div><small>{proposal.field === "visual-source" ? "当前画面素材" : proposal.field === "audio-mix" ? "当前混音参数" : "修改前"}</small><p>{describeReviewProposalBefore(proposal, mediaAssets)}</p></div>
+                                                                <div><small>{proposal.field === "visual-source" ? "替换为" : proposal.field === "audio-mix" ? "建议混音参数" : "建议修改后"}</small><p>{proposal.field === "visual-source" ? proposal.sourceMediaName : proposal.field === "audio-mix" ? proposal.proposedAfter + "（" + proposal.audioGainDb + " dB；淡入 " + proposal.audioFadeInMs + " ms；淡出 " + proposal.audioFadeOutMs + " ms）" : proposal.proposedAfter}</p></div>
                                                               </div>
+                                                              {proposal.field === "audio-mix" && (
+                                                                <small>仅调整混音参数：增益 {proposal.audioGainDb} dB · 淡入 {proposal.audioFadeInMs} ms · 淡出 {proposal.audioFadeOutMs} ms。不会替换音频源或移动时间线，也不会修改旁白/对白录音。</small>
+                                                              )}
                                                               {proposal.field === "visual-source" && (
                                                                 <>
                                                                   <small>目标素材：{proposal.sourceMediaName} · 源区间 {formatMediaDuration(proposal.sourceStartMs ?? 0)} – {formatMediaDuration(proposal.sourceEndMs ?? 0)}。只替换源素材，不改变时间线位置、镜头时长、裁切或播放速度。</small>
