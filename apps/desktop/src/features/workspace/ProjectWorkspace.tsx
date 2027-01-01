@@ -10,12 +10,12 @@ import {
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
-import type { MediaUnderstandingAnalysis } from "@studio/contracts";
 import { getAgentProviders, understandMediaFrames } from "../../services/runtime";
 import {
   analyzeProjectMediaAudio,
   analyzeProjectMediaQuality,
   detectProjectMediaScenes,
+  saveProjectMediaShotUnderstanding,
   getMediaTranscriptionStatus,
   extractProjectMediaThumbnails,
   importProjectMedia,
@@ -126,9 +126,6 @@ export function ProjectWorkspace({
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
   const [qualityAnalyzingIds, setQualityAnalyzingIds] = useState<string[]>([]);
   const [understandingIds, setUnderstandingIds] = useState<string[]>([]);
-  const [mediaUnderstandingByAsset, setMediaUnderstandingByAsset] = useState<
-    Record<string, MediaUnderstandingAnalysis>
-  >({});
   const [transcribingIds, setTranscribingIds] = useState<string[]>([]);
   const [transcriptionStatus, setTranscriptionStatus] = useState<MediaTranscriptionStatus | null>(
     null,
@@ -334,11 +331,11 @@ export function ProjectWorkspace({
       if ("error" in result) {
         throw new Error(result.error.message);
       }
-      setMediaUnderstandingByAsset((current) => ({
-        ...current,
-        [mediaId]: result.analysis,
-      }));
-      setMediaMessage(`镜头理解完成：分析了 ${result.frameTimestampsMs.length} 张关键帧（${result.model}）。`);
+      const updatedAsset = await saveProjectMediaShotUnderstanding(project.id, mediaId, result);
+      setMediaAssets((current) =>
+        current.map((item) => (item.id === mediaId ? updatedAsset : item)),
+      );
+      setMediaMessage(`镜头理解已保存：分析了 ${result.frameTimestampsMs.length} 张关键帧（${result.model}）。`);
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "镜头语义理解失败。");
     } finally {
@@ -375,11 +372,6 @@ export function ProjectWorkspace({
 
     try {
       const updatedAsset = await detectProjectMediaScenes(project.id, mediaId);
-      setMediaUnderstandingByAsset((current) => {
-        const next = { ...current };
-        delete next[mediaId];
-        return next;
-      });
       setMediaAssets((current) =>
         current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
       );
@@ -690,27 +682,31 @@ export function ProjectWorkspace({
                     <small>
                       {asset.probe ? describeMediaProbe(asset.probe) : "媒体信息尚未解析"}
                     </small>
-                    {mediaUnderstandingByAsset[asset.id] && (
+                    {asset.shotUnderstanding && (
                       <div className="project-media-audio-analysis">
                         <div className="project-media-audio-summary">
                           <strong>镜头语义理解</strong>
-                          <span>{mediaUnderstandingByAsset[asset.id].shotSummary}</span>
+                          <span>{asset.shotUnderstanding.analysis.shotSummary}</span>
                           <small>
-                            模型自评置信度（仅供参考） {Math.round(mediaUnderstandingByAsset[asset.id].confidence * 100)}% ·
-                            叙事用途 {mediaUnderstandingByAsset[asset.id].narrativeRoles.join("、") || "待判断"}
+                            模型自评置信度（仅供参考） {Math.round(asset.shotUnderstanding.analysis.confidence * 100)}% ·
+                            叙事用途 {asset.shotUnderstanding.analysis.narrativeRoles.join("、") || "待判断"}
+                          </small>
+                          <small>
+                            {asset.shotUnderstanding.provider} · {asset.shotUnderstanding.model} ·
+                            {asset.shotUnderstanding.frameTimestampsMs.length} 张关键帧
                           </small>
                         </div>
-                        {mediaUnderstandingByAsset[asset.id].subjects.length > 0 && (
-                          <small>主体：{mediaUnderstandingByAsset[asset.id].subjects.join("、")}</small>
+                        {asset.shotUnderstanding.analysis.subjects.length > 0 && (
+                          <small>主体：{asset.shotUnderstanding.analysis.subjects.join("、")}</small>
                         )}
-                        {mediaUnderstandingByAsset[asset.id].actions.length > 0 && (
-                          <small>动作：{mediaUnderstandingByAsset[asset.id].actions.join("、")}</small>
+                        {asset.shotUnderstanding.analysis.actions.length > 0 && (
+                          <small>动作：{asset.shotUnderstanding.analysis.actions.join("、")}</small>
                         )}
-                        {mediaUnderstandingByAsset[asset.id].visualDetails.length > 0 && (
-                          <small>画面：{mediaUnderstandingByAsset[asset.id].visualDetails.join("、")}</small>
+                        {asset.shotUnderstanding.analysis.visualDetails.length > 0 && (
+                          <small>画面：{asset.shotUnderstanding.analysis.visualDetails.join("、")}</small>
                         )}
-                        {mediaUnderstandingByAsset[asset.id].evidence.length > 0 && (
-                          <small>可见证据：{mediaUnderstandingByAsset[asset.id].evidence.join("；")}</small>
+                        {asset.shotUnderstanding.analysis.evidence.length > 0 && (
+                          <small>可见证据：{asset.shotUnderstanding.analysis.evidence.join("；")}</small>
                         )}
                       </div>
                     )}
