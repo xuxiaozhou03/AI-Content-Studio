@@ -51,6 +51,8 @@ export interface RenderOutputAudioAnalysis {
   hasAudio: boolean;
   message?: string;
   audioAnalysis?: MediaAudioAnalysisSummary;
+  transcription?: MediaTranscriptionSummary;
+  transcriptionUnavailable?: string;
 }
 
 export interface MediaAudioAnalysisSummary {
