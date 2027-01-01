@@ -5475,3 +5475,28 @@ body {
   font-size: 9px;
   font-variant-numeric: tabular-nums;
 }
+
+
+.project-media-render-narration-review {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #393541;
+  border-radius: 7px;
+  background: #131218;
+}
+.project-media-render-narration-review > strong {
+  color: #d8d0e4;
+  font-size: 11px;
+}
+.project-media-render-narration-review pre {
+  max-width: 100%;
+  max-height: 360px;
+  margin: 0;
+  overflow: auto;
+  color: #c5bdce;
+  font: 10px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
