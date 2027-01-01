@@ -549,17 +549,19 @@ export function ProjectWorkspace({
                             </button>
                             {(sceneThumbnailsByAsset[asset.id] ?? []).length > 0 && (
                               <div className="project-media-thumbnail-grid">
-                                {(sceneThumbnailsByAsset[asset.id] ?? []).map((thumbnail, index) => (
-                                  <figure key={`${asset.id}-thumbnail-${thumbnail.timestampMs}`}>
-                                    <img
-                                      src={thumbnail.dataUrl}
-                                      alt={`镜头变化画面 ${index + 1}`}
-                                    />
-                                    <figcaption>
-                                      {formatMediaDuration(thumbnail.timestampMs)}
-                                    </figcaption>
-                                  </figure>
-                                ))}
+                                {(sceneThumbnailsByAsset[asset.id] ?? []).map(
+                                  (thumbnail, index) => (
+                                    <figure key={`${asset.id}-thumbnail-${thumbnail.timestampMs}`}>
+                                      <img
+                                        src={thumbnail.dataUrl}
+                                        alt={`镜头变化画面 ${index + 1}`}
+                                      />
+                                      <figcaption>
+                                        {formatMediaDuration(thumbnail.timestampMs)}
+                                      </figcaption>
+                                    </figure>
+                                  ),
+                                )}
                               </div>
                             )}
                           </>
