@@ -693,6 +693,7 @@ export function ProjectWorkspace({
                           </small>
                           <small>
                             {asset.shotUnderstanding.provider} · {asset.shotUnderstanding.model} ·
+                            {asset.shotUnderstanding.promptVersion} ·
                             {asset.shotUnderstanding.frameTimestampsMs.length} 张关键帧 ·
                             {new Date(asset.shotUnderstanding.analyzedAtMs).toLocaleString()}
                           </small>
