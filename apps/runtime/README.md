@@ -64,9 +64,10 @@ The desktop workspace can explicitly send up to six locally generated JPEG keyfr
 configured OpenAI or Anthropic provider for a first-pass visual description. The runtime
 validates image type, per-frame size, frame count, and the structured response contract.
 Results include visible subjects/actions, visual details, candidate narrative roles,
-confidence, and evidence. The result is a review hint only: it is not persisted, does not
-select footage, and does not modify a script. Keyframes are transmitted to the configured
-provider when the user triggers this action; this is not local-only inference.
+confidence, and evidence. The result is persisted in the local media-library record as a
+review hint only: it does not select footage or modify a script. Keyframes are transmitted
+to the configured provider when the user triggers this action; this is not local-only
+inference.
 
 ## Current execution boundary
 
