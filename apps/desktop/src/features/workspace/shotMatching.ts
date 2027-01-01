@@ -1,0 +1,205 @@
+import type { MediaAssetSummary } from "../../services/mediaLibrary";
+import type { ScriptDocument, ScriptShot } from "../script-studio/model";
+
+export interface ShotMatchRequest {
+  shotId: string;
+  shotTitle: string;
+  beatId: string;
+  beatTitle: string;
+  intent: string;
+  desiredDurationMs: number | null;
+}
+
+export interface ShotMatchCandidate {
+  assetId: string;
+  assetName: string;
+  score: number;
+  matchedSignals: string[];
+  missingSignals: string[];
+  reasons: string[];
+  frameTimestampsMs: number[];
+  provenance: {
+    provider: string;
+    model: string;
+    promptVersion: string;
+    analyzedAtMs: number;
+  };
+  technicalWarnings: string[];
+}
+
+export interface ShotMatchResult {
+  request: ShotMatchRequest;
+  candidates: ShotMatchCandidate[];
+}
+
+const stopWords = new Set([
+  "一个", "一些", "这个", "那个", "可以", "需要", "通过", "进行", "以及", "或者",
+  "镜头", "画面", "素材", "视频", "内容", "表现", "体现", "寻找", "优先", "避免",
+  "能够", "应该", "真实", "具体", "明确", "不同", "相关", "用于", "作为",
+]);
+
+function compact(value: string): string {
+  return value.toLocaleLowerCase().replace(/[\u0000-\u001f\s，。！？、；：,.!?;:()[\]{}"'“”‘’《》<>|/\\_-]+/g, "");
+}
+
+function terms(value: string): Set<string> {
+  const normalized = value.toLocaleLowerCase();
+  const result = new Set<string>();
+  const chunks = normalized.match(/[a-z0-9]+|[\u3400-\u9fff]+/g) ?? [];
+
+  for (const chunk of chunks) {
+    if (/^[a-z0-9]+$/.test(chunk)) {
+      if (chunk.length > 1 && !stopWords.has(chunk)) result.add(chunk);
+      continue;
+    }
+    if (chunk.length >= 2 && !stopWords.has(chunk)) result.add(chunk);
+    for (let index = 0; index < chunk.length - 1; index += 1) {
+      const pair = chunk.slice(index, index + 2);
+      if (!stopWords.has(pair)) result.add(pair);
+    }
+  }
+  return result;
+}
+
+function getShotIntent(shot: ScriptShot): string {
+  const unresolved = shot.composition?.visual
+    .filter((clip) => clip.source.kind === "unresolved")
+    .map((clip) => (clip.source.kind === "unresolved" ? clip.source.searchIntent : ""));
+  return [
+    shot.visual,
+    shot.assetRequest,
+    shot.shotRequest,
+    ...unresolved ?? [],
+    ...(shot.composition?.script.map((line) => line.text) ?? []),
+  ]
+    .filter(Boolean)
+    .join("。");
+}
+
+export function buildShotMatchRequests(document: ScriptDocument): ShotMatchRequest[] {
+  const beats = new Map(document.beats.map((beat) => [beat.id, beat]));
+  return document.segments.flatMap((segment) =>
+    segment.shots.map((shot) => {
+      const beat = beats.get(segment.beatId);
+      const unresolvedDurations = shot.composition?.visual
+        .filter((clip) => clip.source.kind === "unresolved")
+        .map((clip) => clip.durationMs) ?? [];
+      return {
+        shotId: shot.id,
+        shotTitle: shot.title,
+        beatId: segment.beatId,
+        beatTitle: beat?.title ?? segment.title,
+        intent: [
+          getShotIntent(shot),
+          beat?.purpose ?? "",
+          beat?.emotion ?? "",
+          beat?.shotRequest ?? "",
+          document.direction.visualStyle,
+        ].filter(Boolean).join("。"),
+        desiredDurationMs: unresolvedDurations.length
+          ? unresolvedDurations.reduce((sum, duration) => sum + duration, 0)
+          : Math.round(segment.durationSeconds * 1000),
+      };
+    }),
+  );
+}
+
+function inferNarrativeRoles(request: ShotMatchRequest): Set<string> {
+  const text = compact(`${request.beatTitle}${request.intent}`);
+  const roles = new Set<string>();
+  const includes = (patterns: string[]) => patterns.some((pattern) => text.includes(pattern));
+  if (includes(["hook", "开场", "引出", "问题", "好奇", "悬念"])) roles.add("opening");
+  if (includes(["证据", "数据", "案例", "论证", "支撑", "事实"])) roles.add("evidence");
+  if (includes(["情绪", "共鸣", "人物", "感受", "情感"])) roles.add("emotion");
+  if (includes(["转折", "过渡", "变化", "对照", "反差"])) roles.add("transition");
+  if (includes(["收束", "结尾", "结束", "回应", "余韵", "总结"])) roles.add("ending");
+  if (includes(["环境", "氛围", "空间", "建立场景", "背景"])) roles.add("atmosphere");
+  return roles;
+}
+
+function candidateText(asset: MediaAssetSummary): string {
+  const analysis = asset.shotUnderstanding?.analysis;
+  if (!analysis) return "";
+  return [
+    analysis.shotSummary,
+    ...analysis.subjects,
+    ...analysis.actions,
+    ...analysis.visualDetails,
+    ...analysis.evidence,
+  ].join("。");
+}
+
+function technicalWarnings(asset: MediaAssetSummary): string[] {
+  const warnings: string[] = [];
+  if (asset.availability !== "available") warnings.push("原始素材当前不可用");
+  if (asset.qualityAnalysis?.blackSegments.length) warnings.push("检测到黑帧区间，使用前需检查");
+  if (asset.qualityAnalysis?.freezeSegments.length) warnings.push("检测到冻结画面区间，使用前需检查");
+  if (asset.qualityAnalysis?.exposureWarnings.length) warnings.push("存在曝光异常抽样，需人工检查");
+  return warnings;
+}
+
+function scoreCandidate(
+  request: ShotMatchRequest,
+  asset: MediaAssetSummary,
+): ShotMatchCandidate | null {
+  const understanding = asset.shotUnderstanding;
+  if (!understanding || asset.availability !== "available") return null;
+
+  const requestTerms = terms(request.intent);
+  const sourceText = candidateText(asset);
+  const candidateTerms = terms(sourceText);
+  const matchedTerms = [...requestTerms].filter((term) => candidateTerms.has(term));
+  const coverage = requestTerms.size ? matchedTerms.length / requestTerms.size : 0;
+  const exactPhrase = compact(sourceText).includes(compact(request.intent));
+  const requestRoles = inferNarrativeRoles(request);
+  const candidateRoles = new Set(understanding.analysis.narrativeRoles);
+  const matchedRoles = [...requestRoles].filter((role) => candidateRoles.has(role));
+  const roleCoverage = requestRoles.size ? matchedRoles.length / requestRoles.size : 0;
+  const score = Math.min(100, Math.round(
+    coverage * 75 + roleCoverage * 20 + (exactPhrase ? 5 : 0),
+  ));
+  const missingSignals = [...requestTerms]
+    .filter((term) => !candidateTerms.has(term))
+    .slice(0, 6);
+  const reasons: string[] = [];
+  if (matchedTerms.length) reasons.push(`语义命中：${matchedTerms.slice(0, 6).join("、")}`);
+  if (matchedRoles.length) reasons.push(`叙事用途匹配：${matchedRoles.join("、")}`);
+  if (exactPhrase) reasons.push("素材描述覆盖了完整镜头意图");
+  if (!reasons.length) reasons.push("当前只有较弱的文本或叙事线索，需要人工判断");
+  if (missingSignals.length) reasons.push(`未覆盖的需求线索：${missingSignals.join("、")}`);
+
+  return {
+    assetId: asset.id,
+    assetName: asset.name,
+    score,
+    matchedSignals: [...matchedTerms.slice(0, 8), ...matchedRoles.map((role) => `叙事:${role}`)],
+    missingSignals,
+    reasons,
+    frameTimestampsMs: understanding.frameTimestampsMs,
+    provenance: {
+      provider: understanding.provider,
+      model: understanding.model,
+      promptVersion: understanding.promptVersion,
+      analyzedAtMs: understanding.analyzedAtMs,
+    },
+    technicalWarnings: technicalWarnings(asset),
+  };
+}
+
+/**
+ * Explainable first-pass retrieval over locally persisted shot descriptions.
+ * The score is a retrieval aid, not an aesthetic quality or automatic edit decision.
+ */
+export function matchShotRequestsToMedia(
+  requests: ShotMatchRequest[],
+  assets: MediaAssetSummary[],
+): ShotMatchResult[] {
+  return requests.map((request) => ({
+    request,
+    candidates: assets
+      .map((asset) => scoreCandidate(request, asset))
+      .filter((candidate): candidate is ShotMatchCandidate => candidate !== null)
+      .sort((left, right) => right.score - left.score || left.assetName.localeCompare(right.assetName))
+      .slice(0, 5),
+  }));
+}
