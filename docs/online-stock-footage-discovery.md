@@ -18,12 +18,12 @@ Set `PEXELS_API_KEY` in the environment used to launch the desktop Runtime, then
 
 ## Agent search strategy
 
-The Script/Shot Agent should create a concise primary query and up to five query variants from the shot's visual intent: subject + observable action + environment + framing/movement + mood. Prefer concrete footage language over abstract narrative labels. Search English and Chinese variants where useful; do not silently invent a location, identity or action not present in the script. The UI can present the search terms used so the creator can refine them.
+The workspace now asks the configured text Agent to derive up to five concrete query variants from the shot title, Beat and Visual intent. It prefers English footage-search phrases and may include Chinese variants; it must preserve the scripted subject/action/environment/framing and must not invent identities, locations or events. If no text Provider is configured or expansion fails, the workspace falls back to deterministic shot-title/Beat terms. The exact queries are shown beside the results so the creator can refine them.
 
 ## Safety and known limitations
 
 - Search results are candidates, not proof that a particular use is permitted. Preserve provider, creator, source URL and license reference with any future imported asset; require a human license/use check before production use.
-- The adapter currently supports Pexels video search only. It does not scrape arbitrary websites, bypass access controls, or assume that a page's downloadable media is reusable.
+- The adapter currently supports Pexels video search only. Query expansion uses the configured Anthropic/OpenAI text Provider when available; the Pexels API Key is separate. It does not scrape arbitrary websites, bypass access controls, or assume that a page's downloadable media is reusable.
 - Direct MP4 URLs are transient provider delivery URLs, not stable asset identifiers. Persist the provider asset ID and canonical page URL; resolve a fresh download URL when the user chooses to import.
 - Downloading, safe redirect/host validation, local import, FFmpeg probe, multimodal understanding and shot matching remain the next integration steps.
 - Automated tests are added but are not executed in this development pass, consistent with the project's batched-validation policy.
