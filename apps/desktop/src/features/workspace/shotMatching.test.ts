@@ -107,7 +107,7 @@ function asset(overrides: Partial<MediaAssetSummary> = {}): MediaAssetSummary {
 
 describe("script-to-media shot retrieval", () => {
   it("derives a request from the Shot visual intent and its NarrativeBeat", () => {
-    const [request] = buildShotMatchRequests(document);
+    const request = buildShotMatchRequests(document)[0]!;
     expect(request.shotId).toBe("shot-1");
     expect(request.beatId).toBe("beat-hook");
     expect(request.intent).toContain("行人穿过街道");
@@ -116,13 +116,13 @@ describe("script-to-media shot retrieval", () => {
 
   it("keeps resolved Visual shots in the review flow and excludes their current asset", () => {
     const resolved = structuredClone(document);
-    resolved.segments[0].shots[0].composition!.visual[0].source = {
+    resolved.segments[0]!.shots[0]!.composition!.visual[0].source = {
       kind: "media",
       mediaId: "media-existing",
       sourceStartMs: 0,
       sourceEndMs: 5000,
     };
-    const [request] = buildShotMatchRequests(resolved);
+    const request = buildShotMatchRequests(resolved)[0]!;
     expect(request.currentMediaIds).toEqual(["media-existing"]);
     expect(matchShotRequestsToMedia([request], [asset({ id: "media-existing" }), asset({ id: "alternative" })])[0].candidates.map((item) => item.assetId)).toEqual(["alternative"]);
   });
@@ -152,19 +152,19 @@ describe("script-to-media shot retrieval", () => {
       }),
     ]);
 
-    expect(results[0].candidates[0].assetId).toBe("media-1");
-    expect(results[0].candidates[0].matchedSignals.length).toBeGreaterThan(0);
-    expect(results[0].candidates[0].reasons.join(" ")).toContain("语义命中");
-    expect(results[0].candidates[0].provenance.model).toBe("vision-model");
+    expect(results[0]!.candidates[0]!.assetId).toBe("media-1");
+    expect(results[0]!.candidates[0]!.matchedSignals.length).toBeGreaterThan(0);
+    expect(results[0]!.candidates[0]!.reasons.join(" ")).toContain("语义命中");
+    expect(results[0]!.candidates[0]!.provenance.model).toBe("vision-model");
   });
 
   it("applies an explicitly selected candidate to Visual without changing Script, Audio or Subtitle", () => {
-    const [request] = buildShotMatchRequests(document);
-    const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
+    const request = buildShotMatchRequests(document)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [asset()])[0]!.candidates[0]!;
     const updated = applyShotMatchCandidate(document, "shot-1", candidate);
     expect(updated).not.toBeNull();
-    const originalShot = document.segments[0].shots[0];
-    const updatedShot = updated!.segments[0].shots[0];
+    const originalShot = document.segments[0]!.shots[0]!;
+    const updatedShot = updated!.segments[0]!.shots[0]!;
     expect(updatedShot.composition!.visual[0].source).toMatchObject({
       kind: "media",
       mediaId: "media-1",
@@ -177,13 +177,13 @@ describe("script-to-media shot retrieval", () => {
   });
 
   it("clamps source trimming near the end of a candidate without exceeding media duration", () => {
-    const [request] = buildShotMatchRequests(document);
-    const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
+    const request = buildShotMatchRequests(document)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [asset()])[0]!.candidates[0]!;
     const updated = applyShotMatchCandidate(document, "shot-1", {
       ...candidate,
       frameTimestampsMs: [11_000],
     });
-    expect(updated?.segments[0].shots[0].composition!.visual[0].source).toMatchObject({
+    expect(updated?.segments[0]!.shots[0]!.composition!.visual[0].source).toMatchObject({
       kind: "media",
       mediaId: "media-1",
       sourceStartMs: 7_000,
@@ -192,39 +192,39 @@ describe("script-to-media shot retrieval", () => {
   });
 
   it("does not apply a candidate when the confirmed Visual selection is locked", () => {
-    const [request] = buildShotMatchRequests(document);
-    const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
+    const request = buildShotMatchRequests(document)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [asset()])[0]!.candidates[0]!;
     const resolved = structuredClone(document);
-    resolved.segments[0].shots[0].composition!.visual[0].source = {
+    resolved.segments[0]!.shots[0]!.composition!.visual[0].source = {
       kind: "media",
       mediaId: "already-selected",
       sourceStartMs: 0,
       sourceEndMs: 5000,
     };
-    resolved.segments[0].shots[0].selectionLocked = true;
+    resolved.segments[0]!.shots[0]!.selectionLocked = true;
     expect(applyShotMatchCandidate(resolved, "shot-1", candidate)).toBeNull();
   });
 
   it("records explicit rejection reasons on the script shot", () => {
-    const [request] = buildShotMatchRequests(document);
-    const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
+    const request = buildShotMatchRequests(document)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [asset()])[0]!.candidates[0]!;
     const updated = recordShotMatchRejection(document, "shot-1", candidate, "叙事用途不符");
-    expect(updated?.segments[0].shots[0].matchFeedback?.at(-1)).toMatchObject({
+    expect(updated?.segments[0]!.shots[0]!.matchFeedback?.at(-1)).toMatchObject({
       mediaId: "media-1",
       decision: "rejected",
       reason: "叙事用途不符",
     });
-    expect(document.segments[0].shots[0].matchFeedback).toBeUndefined();
+    expect(document.segments[0]!.shots[0]!.matchFeedback).toBeUndefined();
   });
 
   it("locks and unlocks confirmed selection decisions", () => {
     const locked = setShotSelectionLocked(document, "shot-1", true);
-    expect(locked?.segments[0].shots[0].selectionLocked).toBe(true);
+    expect(locked?.segments[0]!.shots[0]!.selectionLocked).toBe(true);
     const [request] = buildShotMatchRequests(locked!);
     expect(request.selectionLocked).toBe(true);
     expect(matchShotRequestsToMedia([request], [asset()])[0].candidates).toEqual([]);
     const unlocked = setShotSelectionLocked(locked!, "shot-1", false);
-    expect(unlocked?.segments[0].shots[0].selectionLocked).toBe(false);
+    expect(unlocked?.segments[0]!.shots[0]!.selectionLocked).toBe(false);
   });
 
   it("does not treat unavailable or unanalyzed assets as candidates", () => {
@@ -232,7 +232,7 @@ describe("script-to-media shot retrieval", () => {
       asset({ id: "missing", availability: "missing" }),
       asset({ id: "unread", shotUnderstanding: null }),
     ]);
-    expect(results[0].candidates).toEqual([]);
+    expect(results[0]!.candidates).toEqual([]);
   });
 
   it("keeps technical warnings separate from semantic relevance", () => {
@@ -253,7 +253,7 @@ describe("script-to-media shot retrieval", () => {
           analyzedAtMs: 1_800_000_000_000,
         },
       }),
-    ])[0].candidates[0];
+    ])[0]!.candidates[0]!;
 
     expect(result.score).toBeGreaterThan(0);
     expect(result.technicalWarnings).toContain("检测到黑帧区间，使用前需检查");
