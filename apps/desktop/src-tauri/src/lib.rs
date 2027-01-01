@@ -563,6 +563,7 @@ pub fn run() {
             media::media_scene_thumbnails,
             media_quality::media_analyze_quality,
             media::media_save_shot_understanding,
+            media::media_confirm_shot_understanding,
             render::render_prepare_job,
             render::render_execute_job
         ])
