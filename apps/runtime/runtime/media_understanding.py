@@ -47,7 +47,11 @@ def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
             raise AgentError("invalid_frame_image", "关键帧图片编码无效。") from None
         if not image or len(image) > MAX_FRAME_BYTES:
             raise AgentError("invalid_frame_image", "单张关键帧不能超过 750 KB。")
-        validated.append({"timestampMs": timestamp, "mediaType": match.group(1), "imageData": match.group(2)})
+        validated.append({
+            "timestampMs": timestamp,
+            "mediaType": match.group(1),
+            "imageData": match.group(2),
+        })
     return provider, context.strip(), validated
 
 
@@ -126,7 +130,11 @@ def _call_anthropic(context: str, frames: list[dict[str, Any]]) -> tuple[str, st
     }).encode("utf-8")
     request = urllib.request.Request(
         "https://api.anthropic.com/v1/messages", data=body,
-        headers={"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
+        headers={
+            "content-type": "application/json",
+            "x-api-key": key,
+            "anthropic-version": "2023-06-01",
+        },
         method="POST",
     )
     try:
@@ -151,24 +159,40 @@ def _call_anthropic(context: str, frames: list[dict[str, Any]]) -> tuple[str, st
 
 def run_media_understanding(payload: Any) -> dict[str, Any]:
     provider, context, frames = _validate(payload)
-    model, raw = _call_openai(context, frames) if provider == "openai" else _call_anthropic(context, frames)
+    if provider == "openai":
+        model, raw = _call_openai(context, frames)
+    else:
+        model, raw = _call_anthropic(context, frames)
     try:
         analysis = json.loads(raw)
     except json.JSONDecodeError:
         raise AgentError("invalid_analysis_json", "模型返回的镜头理解结果不是有效 JSON。", 502) from None
-    required = ("shotSummary", "subjects", "actions", "visualDetails", "narrativeRoles", "confidence", "evidence")
+    required = (
+        "shotSummary",
+        "subjects",
+        "actions",
+        "visualDetails",
+        "narrativeRoles",
+        "confidence",
+        "evidence",
+    )
     if not isinstance(analysis, dict) or any(key not in analysis for key in required):
         raise AgentError("incomplete_analysis", "镜头理解结果缺少必要字段。", 502)
     string_lists = ("subjects", "actions", "visualDetails", "narrativeRoles", "evidence")
     if not isinstance(analysis["shotSummary"], str) or any(
-        not isinstance(analysis[key], list) or not all(isinstance(item, str) for item in analysis[key])
+        not isinstance(analysis[key], list)
+        or not all(isinstance(item, str) for item in analysis[key])
         for key in string_lists
     ):
         raise AgentError("invalid_analysis_shape", "镜头理解结果字段类型无效。", 502)
     if any(role not in ROLES for role in analysis["narrativeRoles"]):
         raise AgentError("invalid_analysis_role", "镜头理解包含未知叙事用途标签。", 502)
     confidence = analysis["confidence"]
-    if not isinstance(confidence, (int, float)) or isinstance(confidence, bool) or not 0 <= confidence <= 1:
+    if (
+        not isinstance(confidence, (int, float))
+        or isinstance(confidence, bool)
+        or not 0 <= confidence <= 1
+    ):
         raise AgentError("invalid_analysis_confidence", "镜头理解置信度无效。", 502)
     _AUTHENTICATED_PROVIDERS.add(provider)
     return {
