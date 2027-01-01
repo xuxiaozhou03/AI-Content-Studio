@@ -174,6 +174,28 @@ describe("script-to-media shot retrieval", () => {
     expect(updatedShot.composition!.script).toEqual(originalShot.composition!.script);
     expect(updatedShot.composition!.audio).toEqual(originalShot.composition!.audio);
     expect(updatedShot.composition!.subtitle).toEqual(originalShot.composition!.subtitle);
+    expect(updatedShot.matchFeedback?.at(-1)).toMatchObject({
+      mediaId: "media-1",
+      decision: "accepted",
+      reason: "创作者确认应用到 Visual",
+    });
+  });
+
+  it("replaces an existing Visual source only after an explicit new selection", () => {
+    const resolved = structuredClone(document);
+    resolved.segments[0]!.shots[0]!.composition!.visual[0]!.source = {
+      kind: "media",
+      mediaId: "media-old",
+      sourceStartMs: 0,
+      sourceEndMs: 5000,
+    };
+    const request = buildShotMatchRequests(resolved)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [asset({ id: "media-new" })])[0]!.candidates[0]!;
+    const updated = applyShotMatchCandidate(resolved, "shot-1", candidate);
+    expect(updated?.segments[0]!.shots[0]!.composition!.visual[0]!.source).toMatchObject({
+      kind: "media",
+      mediaId: "media-new",
+    });
   });
 
   it("clamps source trimming near the end of a candidate without exceeding media duration", () => {
