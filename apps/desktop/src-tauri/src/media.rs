@@ -1583,6 +1583,14 @@ mod media_analysis_tests {
     }
 
     #[test]
+    fn rejects_whisper_json_without_transcription_array() {
+        assert!(
+            parse_whisper_transcription(r#"{"result":{"language":"en"}}"#, "ggml-base.bin")
+                .is_err()
+        );
+    }
+
+    #[test]
     fn accepts_empty_whisper_transcription_without_fabricating_segments() {
         let summary = parse_whisper_transcription(
             r#"{"result":{"language":"en"},"transcription":[]}"#,
