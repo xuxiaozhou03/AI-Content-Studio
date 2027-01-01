@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from runtime.agent import AgentError
-from runtime.media_understanding import _validate, run_media_understanding
+from runtime.media_understanding import _system_instruction, _validate, run_media_understanding
 
 
 def valid_payload() -> dict[str, object]:
@@ -20,6 +20,14 @@ def valid_payload() -> dict[str, object]:
 
 
 class MediaUnderstandingValidationTests(unittest.TestCase):
+    def test_temporal_review_prompt_does_not_treat_candidate_as_fact(self) -> None:
+        prompt = _system_instruction(
+            "[TEMPORAL_SEGMENT_REVIEW] candidate: 1000ms-3000ms"
+        )
+        self.assertIn("候选时间范围当作事实", prompt)
+        self.assertIn("temporalSegments 必须返回空数组", prompt)
+        self.assertIn("evidenceTimestampsMs 必须引用本次输入帧", prompt)
+
     def test_rejects_empty_frames(self) -> None:
         payload = valid_payload()
         payload["frames"] = []
