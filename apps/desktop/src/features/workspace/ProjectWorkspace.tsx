@@ -173,7 +173,7 @@ export function ProjectWorkspace({
   const mediaSceneAnalysisAvailable = isMediaSceneAnalysisAvailable();
   const mediaSceneThumbnailAvailable = isMediaSceneThumbnailAvailable();
   const shotMatchResults = scriptDocument
-    ? matchShotRequestsToMedia(buildShotMatchRequests(scriptDocument), mediaAssets)
+    ? matchShotRequestsToMedia(buildShotMatchRequests(scriptDocument, mediaAssets), mediaAssets)
     : [];
   const shotDecisionProposals = new Map(
     shotMatchResults.map(({ request, candidates }) => [
