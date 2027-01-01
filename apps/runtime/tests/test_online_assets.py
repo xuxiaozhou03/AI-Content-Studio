@@ -34,7 +34,7 @@ def video(video_id: int) -> dict[str, object]:
         "height": 1080,
         "user": {"name": "Creator", "url": "https://www.pexels.com/@creator"},
         "video_files": [{
-            "link": f"https://videos.pexels.com/{video_id}.mp4",
+            "link": f"https://videos.pexels.com/video-files/{video_id}/{video_id}.mp4",
             "file_type": "video/mp4",
             "width": 1920,
             "height": 1080,
@@ -64,7 +64,7 @@ class OnlineAssetSearchTests(unittest.TestCase):
         self.assertIn("orientation=landscape", first_request.full_url)
         self.assertEqual(result["totalResults"], 3)
         self.assertEqual([item["id"] for item in result["results"]], ["1", "2", "3"])
-        self.assertEqual(result["results"][0]["downloadUrl"], "https://videos.pexels.com/1.mp4")
+        self.assertEqual(result["results"][0]["downloadUrl"], "https://videos.pexels.com/video-files/1/1.mp4")
         self.assertEqual(result["results"][0]["creatorName"], "Creator")
         self.assertFalse(result["downloaded"])
         self.assertEqual(result["results"][0]["licenseUrl"], "https://www.pexels.com/license/")
