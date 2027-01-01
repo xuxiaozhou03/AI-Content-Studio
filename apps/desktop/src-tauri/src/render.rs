@@ -1222,6 +1222,16 @@ mod tests {
     }
 
     #[test]
+    fn identifies_when_render_plan_has_no_audio_track() {
+        let mut plan = valid_plan();
+        plan["audio"] = json!([]);
+        plan["mediaIds"] = json!(["video-1"]);
+        let validated = validate_render_plan(&plan).expect("valid silent plan");
+        assert!(validated.audio_media_ids.is_empty());
+        assert_eq!(validated.video_media_ids, vec!["video-1"]);
+    }
+
+    #[test]
     fn rejects_track_clips_that_reference_unknown_shots() {
         let mut plan = valid_plan();
         plan["video"][0]["shotId"] = json!("missing-shot");
