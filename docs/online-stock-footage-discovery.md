@@ -9,10 +9,10 @@ Allow a script/shot intent to drive searches against online footage catalogs bef
 - Desktop command `runtime_search_online_video_assets` forwards a typed request to the authenticated local Runtime.
 - Runtime endpoint `POST /v1/assets/search` validates the shot intent, up to five Agent-generated query variants, orientation and result count.
 - Pexels and Pixabay adapters search each query, normalize candidate metadata, deduplicate by provider + asset ID and return the creator, source page, preview, duration, dimensions, best available MP4 URL and provider-specific license reference.
-- The creator can explicitly download a candidate into the current project. Runtime restricts downloads to the Pexels video CDN over HTTPS, validates redirects and MP4 content, streams to a temporary file, and enforces a 350 MB cap before atomic placement in the app data directory.
+- The creator can explicitly download a candidate into the current project. Runtime restricts downloads to the provider-specific Pexels/Pixabay video CDN over HTTPS, validates redirects and MP4 content, streams to a temporary file, and enforces a 350 MB cap before atomic placement in the app data directory.
 - Tauri then validates the file location and MP4 signature, imports it into the existing media library, and persists the provider asset ID, source page, creator, license reference, exact search query and download timestamp. Duplicate provider assets in the same project are not imported twice.
 - Successful import automatically runs the existing FFprobe media probe and scene-boundary detection. Multimodal Shot understanding remains an explicit next step in the existing media workspace; no expensive model call is silently triggered.
-- API key is read only from `PEXELS_API_KEY` in the local Runtime environment; it is never sent to the webview or persisted in project data.
+- Pexels and Pixabay API keys are read only from `PEXELS_API_KEY` and `PIXABAY_API_KEY` in the local Runtime environment; at least one is required. Keys are never sent to the webview or persisted in project data.
 
 ## Configure
 
