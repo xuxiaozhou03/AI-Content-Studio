@@ -4,18 +4,24 @@ import { ProjectWorkspace } from "./ProjectWorkspace";
 
 const {
   detectProjectMediaScenes,
+  extractProjectMediaThumbnails,
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
+  isMediaSceneThumbnailAvailable,
   listProjectMedia,
+  listProjectMediaSceneThumbnails,
   probeProjectMedia,
 } = vi.hoisted(() => ({
   importProjectMedia: vi.fn(),
   isMediaImportAvailable: vi.fn(() => false),
   isMediaProbeAvailable: vi.fn(() => false),
   isMediaSceneAnalysisAvailable: vi.fn(() => false),
+  isMediaSceneThumbnailAvailable: vi.fn(() => false),
   listProjectMedia: vi.fn(),
+  listProjectMediaSceneThumbnails: vi.fn(),
+  extractProjectMediaThumbnails: vi.fn(),
   detectProjectMediaScenes: vi.fn(),
   probeProjectMedia: vi.fn(),
 }));
@@ -25,8 +31,11 @@ vi.mock("../../services/mediaLibrary", () => ({
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
+  isMediaSceneThumbnailAvailable,
   listProjectMedia,
+  listProjectMediaSceneThumbnails,
   probeProjectMedia,
+  extractProjectMediaThumbnails,
   detectProjectMediaScenes,
 }));
 
@@ -76,6 +85,9 @@ describe("ProjectWorkspace media library", () => {
     isMediaImportAvailable.mockReturnValue(false);
     isMediaProbeAvailable.mockReturnValue(false);
     isMediaSceneAnalysisAvailable.mockReturnValue(false);
+    isMediaSceneThumbnailAvailable.mockReturnValue(false);
+    listProjectMediaSceneThumbnails.mockReset();
+    extractProjectMediaThumbnails.mockReset();
     probeProjectMedia.mockReset();
     detectProjectMediaScenes.mockReset();
   });
@@ -94,6 +106,7 @@ describe("ProjectWorkspace media library", () => {
     isMediaImportAvailable.mockReturnValue(true);
     isMediaProbeAvailable.mockReturnValue(true);
     isMediaSceneAnalysisAvailable.mockReturnValue(true);
+    isMediaSceneThumbnailAvailable.mockReturnValue(true);
     importProjectMedia.mockResolvedValue({
       assets: [mediaAsset],
       importedCount: 1,
@@ -165,5 +178,54 @@ describe("ProjectWorkspace media library", () => {
     expect(screen.getByText("00:00:08")).toBeInTheDocument();
     expect(screen.getByText("镜头变化检测完成：2 处。")).toBeInTheDocument();
     expect(detectProjectMediaScenes).toHaveBeenCalledWith(project.id, mediaAsset.id);
+
+    extractProjectMediaThumbnails.mockResolvedValue({
+      ...mediaAsset,
+      probe: {
+        durationMs: 12_500,
+        width: 1920,
+        height: 1080,
+        frameRate: 29.97,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        sampleRate: 48_000,
+        channels: 2,
+        hasVideo: true,
+        hasAudio: true,
+        formatName: "mov",
+        probedAtMs: 1_800_000_000_500,
+      },
+      sceneAnalysis: {
+        threshold: 0.35,
+        sceneChanges: [
+          { timestampMs: 2_400, thumbnailFile: "frame-01.jpg" },
+          { timestampMs: 8_100, thumbnailFile: "frame-02.jpg" },
+        ],
+        analyzedAtMs: 1_800_000_001_000,
+      },
+    });
+    listProjectMediaSceneThumbnails.mockResolvedValue([
+      { timestampMs: 2_400, dataUrl: "data:image/jpeg;base64,AA==" },
+      { timestampMs: 8_100, dataUrl: "data:image/jpeg;base64,BB==" },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "生成关键帧缩略图" }));
+
+    expect(await screen.findByAltText("镜头变化画面 1")).toBeInTheDocument();
+    expect(screen.getByAltText("镜头变化画面 2")).toHaveAttribute(
+      "src",
+      "data:image/jpeg;base64,BB==",
+    );
+    expect(screen.getByRole("button", { name: "查看关键帧" })).toBeInTheDocument();
+    expect(screen.getByText("关键帧预览已生成：2 张。")).toBeInTheDocument();
+    expect(extractProjectMediaThumbnails).toHaveBeenCalledWith(project.id, mediaAsset.id);
+    expect(listProjectMediaSceneThumbnails).toHaveBeenCalledWith(project.id, mediaAsset.id);
+
+    listProjectMediaSceneThumbnails.mockResolvedValueOnce([
+      { timestampMs: 2_400, dataUrl: "data:image/jpeg;base64,AA==" },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "查看关键帧" }));
+
+    expect(await screen.findByText("关键帧文件不完整或已丢失，请重新生成。")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "生成关键帧缩略图" })).toBeInTheDocument();
   });
 });

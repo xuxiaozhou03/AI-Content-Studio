@@ -12,14 +12,18 @@ import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
 import {
   detectProjectMediaScenes,
+  extractProjectMediaThumbnails,
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
+  isMediaSceneThumbnailAvailable,
   listProjectMedia,
+  listProjectMediaSceneThumbnails,
   probeProjectMedia,
   type MediaAssetSummary,
   type MediaProbeSummary,
+  type MediaSceneThumbnailSummary,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 
@@ -104,12 +108,18 @@ export function ProjectWorkspace({
   const [mediaAssets, setMediaAssets] = useState<MediaAssetSummary[]>([]);
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
+  const [thumbnailLoadingIds, setThumbnailLoadingIds] = useState<string[]>([]);
+  const [thumbnailGeneratingIds, setThumbnailGeneratingIds] = useState<string[]>([]);
+  const [sceneThumbnailsByAsset, setSceneThumbnailsByAsset] = useState<
+    Record<string, MediaSceneThumbnailSummary[]>
+  >({});
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const mediaImportAvailable = isMediaImportAvailable();
   const mediaProbeAvailable = isMediaProbeAvailable();
   const mediaSceneAnalysisAvailable = isMediaSceneAnalysisAvailable();
+  const mediaSceneThumbnailAvailable = isMediaSceneThumbnailAvailable();
 
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
@@ -156,6 +166,11 @@ export function ProjectWorkspace({
       setMediaAssets((current) =>
         current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
       );
+      setSceneThumbnailsByAsset((current) => {
+        const next = { ...current };
+        delete next[mediaId];
+        return next;
+      });
       setMediaMessage(`已解析 ${updatedAsset.name} 的媒体信息。`);
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "解析媒体信息失败。");
@@ -176,6 +191,11 @@ export function ProjectWorkspace({
       setMediaAssets((current) =>
         current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
       );
+      setSceneThumbnailsByAsset((current) => {
+        const next = { ...current };
+        delete next[mediaId];
+        return next;
+      });
       setMediaMessage(
         `镜头变化检测完成：${updatedAsset.sceneAnalysis?.sceneChanges.length ?? 0} 处。`,
       );
@@ -183,6 +203,96 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "镜头变化检测失败。");
     } finally {
       setSceneAnalyzingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  async function loadSceneThumbnails(mediaId: string) {
+    setMediaError(null);
+    setThumbnailLoadingIds((current) =>
+      current.includes(mediaId) ? current : [...current, mediaId],
+    );
+
+    try {
+      const thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
+      const expectedCount =
+        mediaAssets
+          .find((asset) => asset.id === mediaId)
+          ?.sceneAnalysis?.sceneChanges.filter((scene) => scene.thumbnailFile).length ?? 0;
+      const isIncomplete = thumbnails.length < expectedCount;
+      setSceneThumbnailsByAsset((current) => ({
+        ...current,
+        [mediaId]: isIncomplete ? [] : thumbnails,
+      }));
+      if (isIncomplete) {
+        setMediaAssets((current) =>
+          current.map((asset) =>
+            asset.id !== mediaId || !asset.sceneAnalysis
+              ? asset
+              : {
+                  ...asset,
+                  sceneAnalysis: {
+                    ...asset.sceneAnalysis,
+                    sceneChanges: asset.sceneAnalysis.sceneChanges.map((scene) => ({
+                      ...scene,
+                      thumbnailFile: null,
+                    })),
+                  },
+                },
+          ),
+        );
+        setMediaMessage("关键帧文件不完整或已丢失，请重新生成。");
+      }
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "读取关键帧预览失败。");
+    } finally {
+      setThumbnailLoadingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  async function generateSceneThumbnails(mediaId: string) {
+    setMediaError(null);
+    setThumbnailGeneratingIds((current) =>
+      current.includes(mediaId) ? current : [...current, mediaId],
+    );
+
+    try {
+      const updatedAsset = await extractProjectMediaThumbnails(project.id, mediaId);
+      setMediaAssets((current) =>
+        current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
+      );
+      const thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
+      const expectedCount =
+        updatedAsset.sceneAnalysis?.sceneChanges.filter((scene) => scene.thumbnailFile).length ?? 0;
+      const isIncomplete = thumbnails.length < expectedCount;
+      setSceneThumbnailsByAsset((current) => ({
+        ...current,
+        [mediaId]: isIncomplete ? [] : thumbnails,
+      }));
+      if (isIncomplete) {
+        setMediaAssets((current) =>
+          current.map((asset) =>
+            asset.id !== mediaId || !asset.sceneAnalysis
+              ? asset
+              : {
+                  ...asset,
+                  sceneAnalysis: {
+                    ...asset.sceneAnalysis,
+                    sceneChanges: asset.sceneAnalysis.sceneChanges.map((scene) => ({
+                      ...scene,
+                      thumbnailFile: null,
+                    })),
+                  },
+                },
+          ),
+        );
+        setMediaMessage("关键帧文件不完整，已清除引用，请重新生成。");
+      } else {
+        setMediaMessage(`关键帧预览已生成：${thumbnails.length} 张。`);
+      }
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "生成关键帧预览失败。");
+    } finally {
+      setThumbnailGeneratingIds((current) => current.filter((id) => id !== mediaId));
     }
   }
 
@@ -394,13 +504,67 @@ export function ProjectWorkspace({
                         {asset.sceneAnalysis.sceneChanges.length === 0 ? (
                           <span>未检测到明显画面切换</span>
                         ) : (
-                          <div className="project-media-scene-times">
-                            {asset.sceneAnalysis.sceneChanges.map((scene, index) => (
-                              <span key={`${asset.id}-scene-${index}`}>
-                                {formatMediaDuration(scene.timestampMs)}
-                              </span>
-                            ))}
-                          </div>
+                          <>
+                            <div className="project-media-scene-times">
+                              {asset.sceneAnalysis.sceneChanges.map((scene, index) => (
+                                <span key={`${asset.id}-scene-${index}`}>
+                                  {formatMediaDuration(scene.timestampMs)}
+                                </span>
+                              ))}
+                            </div>
+                            <button
+                              className="project-media-probe-button"
+                              type="button"
+                              disabled={
+                                !mediaSceneThumbnailAvailable ||
+                                (asset.availability !== "available" &&
+                                  !asset.sceneAnalysis.sceneChanges.some(
+                                    (scene) => scene.thumbnailFile,
+                                  )) ||
+                                mediaProbingIds.includes(asset.id) ||
+                                sceneAnalyzingIds.includes(asset.id) ||
+                                thumbnailLoadingIds.includes(asset.id) ||
+                                thumbnailGeneratingIds.includes(asset.id)
+                              }
+                              onClick={() => {
+                                const hasThumbnails = asset.sceneAnalysis?.sceneChanges.some(
+                                  (scene) => scene.thumbnailFile,
+                                );
+                                if (hasThumbnails) {
+                                  void loadSceneThumbnails(asset.id);
+                                } else {
+                                  void generateSceneThumbnails(asset.id);
+                                }
+                              }}
+                            >
+                              {thumbnailLoadingIds.includes(asset.id)
+                                ? "加载中…"
+                                : thumbnailGeneratingIds.includes(asset.id)
+                                  ? "生成中…"
+                                  : asset.sceneAnalysis.sceneChanges.some(
+                                        (scene) => scene.thumbnailFile,
+                                      )
+                                    ? "查看关键帧"
+                                    : "生成关键帧缩略图"}
+                            </button>
+                            {(sceneThumbnailsByAsset[asset.id] ?? []).length > 0 && (
+                              <div className="project-media-thumbnail-grid">
+                                {(sceneThumbnailsByAsset[asset.id] ?? []).map(
+                                  (thumbnail, index) => (
+                                    <figure key={`${asset.id}-thumbnail-${thumbnail.timestampMs}`}>
+                                      <img
+                                        src={thumbnail.dataUrl}
+                                        alt={`镜头变化画面 ${index + 1}`}
+                                      />
+                                      <figcaption>
+                                        {formatMediaDuration(thumbnail.timestampMs)}
+                                      </figcaption>
+                                    </figure>
+                                  ),
+                                )}
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
                     )}
@@ -418,7 +582,10 @@ export function ProjectWorkspace({
                       disabled={
                         !mediaProbeAvailable ||
                         asset.availability !== "available" ||
-                        mediaProbingIds.includes(asset.id)
+                        mediaProbingIds.includes(asset.id) ||
+                        sceneAnalyzingIds.includes(asset.id) ||
+                        thumbnailLoadingIds.includes(asset.id) ||
+                        thumbnailGeneratingIds.includes(asset.id)
                       }
                       onClick={() => probeMedia(asset.id)}
                     >
@@ -436,7 +603,10 @@ export function ProjectWorkspace({
                           !mediaSceneAnalysisAvailable ||
                           asset.availability !== "available" ||
                           !asset.probe?.hasVideo ||
-                          sceneAnalyzingIds.includes(asset.id)
+                          sceneAnalyzingIds.includes(asset.id) ||
+                          mediaProbingIds.includes(asset.id) ||
+                          thumbnailLoadingIds.includes(asset.id) ||
+                          thumbnailGeneratingIds.includes(asset.id)
                         }
                         onClick={() => analyzeScenes(asset.id)}
                       >
@@ -453,8 +623,8 @@ export function ProjectWorkspace({
             </ul>
           )}
           <p className="project-media-library-note">
-            当前已支持本地素材登记与基础媒体信息解析；关键帧、镜头切分、ASR
-            和语义索引将在后续阶段接入。
+            当前已支持本地素材登记、媒体信息解析、镜头变化检测和关键帧缩略图；
+            ASR、语义索引与自动素材匹配将在后续阶段接入。
           </p>
         </section>
       )}

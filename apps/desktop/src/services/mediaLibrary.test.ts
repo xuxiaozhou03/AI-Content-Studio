@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   detectProjectMediaScenes,
+  extractProjectMediaThumbnails,
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
+  isMediaSceneThumbnailAvailable,
   listProjectMedia,
+  listProjectMediaSceneThumbnails,
   probeProjectMedia,
 } from "./mediaLibrary";
 
@@ -34,11 +37,18 @@ describe("local media library service", () => {
     );
     expect(isMediaProbeAvailable()).toBe(false);
     expect(isMediaSceneAnalysisAvailable()).toBe(false);
+    expect(isMediaSceneThumbnailAvailable()).toBe(false);
     await expect(probeProjectMedia("project-1", "media-1")).rejects.toThrow(
       "本地媒体信息解析仅在桌面应用中可用",
     );
     await expect(detectProjectMediaScenes("project-1", "media-1")).rejects.toThrow(
       "本地镜头变化分析仅在桌面应用中可用",
+    );
+    await expect(extractProjectMediaThumbnails("project-1", "media-1")).rejects.toThrow(
+      "本地关键帧提取仅在桌面应用中可用",
+    );
+    await expect(listProjectMediaSceneThumbnails("project-1", "media-1")).rejects.toThrow(
+      "本地关键帧预览仅在桌面应用中可用",
     );
     expect(invoke).not.toHaveBeenCalled();
   });
@@ -138,6 +148,45 @@ describe("local media library service", () => {
     expect(invoke).toHaveBeenCalledWith("media_detect_scenes", {
       projectId: "project-1",
       mediaId: "media-4",
+    });
+  });
+
+  it("extracts and retrieves local scene thumbnails through the Tauri host", async () => {
+    isTauri.mockReturnValue(true);
+    const asset = {
+      id: "media-5",
+      projectId: "project-1",
+      name: "interview.mov",
+      kind: "video" as const,
+      extension: "mov",
+      sizeBytes: 4_096,
+      importedAtMs: 1_800_000_000_000,
+      availability: "available" as const,
+      probe: null,
+      sceneAnalysis: {
+        threshold: 0.35,
+        sceneChanges: [
+          { timestampMs: 2_400, thumbnailFile: "frame-01.jpg" },
+          { timestampMs: 8_100, thumbnailFile: "frame-02.jpg" },
+        ],
+        analyzedAtMs: 1_800_000_001_000,
+      },
+    };
+    invoke.mockResolvedValueOnce(asset).mockResolvedValueOnce([
+      { timestampMs: 2_400, dataUrl: "data:image/jpeg;base64,AA==" },
+      { timestampMs: 8_100, dataUrl: "data:image/jpeg;base64,BB==" },
+    ]);
+
+    expect(isMediaSceneThumbnailAvailable()).toBe(true);
+    await expect(extractProjectMediaThumbnails("project-1", "media-5")).resolves.toEqual(asset);
+    await expect(listProjectMediaSceneThumbnails("project-1", "media-5")).resolves.toHaveLength(2);
+    expect(invoke).toHaveBeenNthCalledWith(1, "media_extract_scene_thumbnails", {
+      projectId: "project-1",
+      mediaId: "media-5",
+    });
+    expect(invoke).toHaveBeenNthCalledWith(2, "media_scene_thumbnails", {
+      projectId: "project-1",
+      mediaId: "media-5",
     });
   });
 

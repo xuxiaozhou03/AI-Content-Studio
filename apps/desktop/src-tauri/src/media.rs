@@ -52,6 +52,8 @@ pub struct MediaProbeSummary {
 #[serde(rename_all = "camelCase")]
 pub struct MediaSceneChange {
     timestamp_ms: u64,
+    #[serde(default)]
+    thumbnail_file: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -79,6 +81,13 @@ pub struct MediaAssetSummary {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaSceneThumbnailSummary {
+    timestamp_ms: u64,
+    data_url: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaImportResult {
     assets: Vec<MediaAssetSummary>,
     imported_count: usize,
@@ -86,7 +95,7 @@ pub struct MediaImportResult {
     cancelled: bool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct MediaLibrarySnapshot {
     schema_version: u64,
@@ -372,6 +381,7 @@ pub fn media_probe(
     snapshot.assets[index].probe = Some(probe);
     snapshot.assets[index].scene_analysis = None;
     save_media_library(&app, &snapshot)?;
+    let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
@@ -438,7 +448,10 @@ fn parse_scene_changes(log: &str) -> Vec<MediaSceneChange> {
     timestamps.dedup();
     timestamps
         .into_iter()
-        .map(|timestamp_ms| MediaSceneChange { timestamp_ms })
+        .map(|timestamp_ms| MediaSceneChange {
+            timestamp_ms,
+            thumbnail_file: None,
+        })
         .collect()
 }
 
@@ -520,7 +533,287 @@ pub fn media_detect_scenes(
             .min(u64::MAX as u128) as u64,
     });
     save_media_library(&app, &snapshot)?;
+    let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+const MAX_SCENE_THUMBNAILS: usize = 16;
+const MAX_THUMBNAIL_BYTES: usize = 128 * 1024;
+
+fn media_thumbnail_directory(app: &tauri::AppHandle, media_id: &str) -> Result<PathBuf, String> {
+    if media_id.is_empty()
+        || !media_id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-')
+    {
+        return Err("素材标识无效，无法定位关键帧目录。".into());
+    }
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("无法定位关键帧目录：{error}"))?
+        .join("media-thumbnails")
+        .join(media_id);
+    Ok(directory)
+}
+
+fn remove_media_thumbnails(app: &tauri::AppHandle, media_id: &str) -> Result<(), String> {
+    let directory = media_thumbnail_directory(app, media_id)?;
+    if directory.exists() {
+        fs::remove_dir_all(directory).map_err(|error| format!("无法清理旧关键帧：{error}"))?;
+    }
+    Ok(())
+}
+
+fn sample_scene_indices(total: usize) -> Vec<usize> {
+    if total <= MAX_SCENE_THUMBNAILS {
+        return (0..total).collect();
+    }
+    (0..MAX_SCENE_THUMBNAILS)
+        .map(|index| index * (total - 1) / (MAX_SCENE_THUMBNAILS - 1))
+        .collect()
+}
+
+fn extract_scene_thumbnail(
+    ffmpeg: &PathBuf,
+    source: &PathBuf,
+    timestamp_ms: u64,
+) -> Result<Vec<u8>, String> {
+    let seek_seconds = format!("{:.3}", timestamp_ms as f64 / 1000.0);
+    let output = Command::new(ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-loglevel", "error", "-ss"])
+        .arg(seek_seconds)
+        .arg("-i")
+        .arg(source)
+        .args([
+            "-map",
+            "0:v:0",
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=320:-2",
+            "-q:v",
+            "8",
+            "-an",
+            "-sn",
+            "-dn",
+            "-f",
+            "image2pipe",
+            "-vcodec",
+            "mjpeg",
+            "-fs",
+            "131073",
+            "pipe:1",
+        ])
+        .output()
+        .map_err(|error| format!("无法启动关键帧提取：{error}"))?;
+
+    if !output.status.success() {
+        return Err("无法从该时间点提取画面，请确认视频仍可读取。".into());
+    }
+    if output.stdout.len() < 4 || output.stdout.len() > MAX_THUMBNAIL_BYTES {
+        return Err("关键帧图片为空或超过 128 KB 安全限制。".into());
+    }
+    if !output.stdout.starts_with(&[0xff, 0xd8]) || !output.stdout.ends_with(&[0xff, 0xd9]) {
+        return Err("FFmpeg 返回的关键帧不是有效 JPEG 图片。".into());
+    }
+    Ok(output.stdout)
+}
+
+fn is_safe_thumbnail_file_name(file_name: &str) -> bool {
+    file_name
+        .strip_prefix("frame-")
+        .and_then(|value| value.strip_suffix(".jpg"))
+        .is_some_and(|digits| {
+            digits.len() == 2 && digits.chars().all(|value| value.is_ascii_digit())
+        })
+}
+
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut encoded = String::with_capacity(bytes.len().div_ceil(3) * 4);
+
+    for chunk in bytes.chunks(3) {
+        let first = chunk[0] as u32;
+        let second = chunk.get(1).copied().unwrap_or(0) as u32;
+        let third = chunk.get(2).copied().unwrap_or(0) as u32;
+        let value = (first << 16) | (second << 8) | third;
+
+        encoded.push(TABLE[((value >> 18) & 0x3f) as usize] as char);
+        encoded.push(TABLE[((value >> 12) & 0x3f) as usize] as char);
+        encoded.push(if chunk.len() > 1 {
+            TABLE[((value >> 6) & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+        encoded.push(if chunk.len() > 2 {
+            TABLE[(value & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+
+    encoded
+}
+
+#[tauri::command]
+pub fn media_extract_scene_thumbnails(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot
+        .assets
+        .iter()
+        .position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let source = snapshot.assets[index].path.clone();
+    if !source.is_file() {
+        return Err("源文件已不存在，请重新连接原始素材文件。".into());
+    }
+
+    let analysis = snapshot.assets[index]
+        .scene_analysis
+        .clone()
+        .ok_or_else(|| "请先完成视频镜头变化检测。".to_string())?;
+    if analysis.scene_changes.is_empty() {
+        return Err("没有可生成关键帧缩略图的镜头变化。".into());
+    }
+
+    let ffmpeg = find_ffmpeg()?;
+    let directory = media_thumbnail_directory(&app, &media_id)?;
+    let parent = directory
+        .parent()
+        .ok_or_else(|| "关键帧目录位置无效。".to_string())?;
+    fs::create_dir_all(parent).map_err(|error| format!("无法创建关键帧目录：{error}"))?;
+    let temporary = parent.join(format!(".tmp-{}-{}", media_id, Uuid::new_v4()));
+    fs::create_dir_all(&temporary).map_err(|error| format!("无法创建关键帧临时目录：{error}"))?;
+
+    let mut updated_analysis = analysis;
+    for scene in &mut updated_analysis.scene_changes {
+        scene.thumbnail_file = None;
+    }
+
+    let extraction = (|| -> Result<(), String> {
+        for (thumbnail_index, scene_index) in
+            sample_scene_indices(updated_analysis.scene_changes.len())
+                .into_iter()
+                .enumerate()
+        {
+            let timestamp_ms = updated_analysis.scene_changes[scene_index].timestamp_ms;
+            let bytes = extract_scene_thumbnail(&ffmpeg, &source, timestamp_ms)?;
+            let file_name = format!("frame-{:02}.jpg", thumbnail_index + 1);
+            let file_path = temporary.join(&file_name);
+            let mut file =
+                File::create(&file_path).map_err(|error| format!("无法创建关键帧图片：{error}"))?;
+            file.write_all(&bytes)
+                .map_err(|error| format!("写入关键帧图片失败：{error}"))?;
+            file.sync_all()
+                .map_err(|error| format!("同步关键帧图片失败：{error}"))?;
+            updated_analysis.scene_changes[scene_index].thumbnail_file = Some(file_name);
+        }
+        Ok(())
+    })();
+
+    if let Err(error) = extraction {
+        let _ = fs::remove_dir_all(&temporary);
+        return Err(error);
+    }
+
+    let backup = parent.join(format!(".backup-{}-{}", media_id, Uuid::new_v4()));
+    let had_previous = directory.exists();
+    if had_previous {
+        fs::rename(&directory, &backup)
+            .map_err(|error| format!("无法替换旧关键帧目录：{error}"))?;
+    }
+    if let Err(error) = fs::rename(&temporary, &directory) {
+        if had_previous {
+            let _ = fs::rename(&backup, &directory);
+        }
+        let _ = fs::remove_dir_all(&temporary);
+        return Err(format!("无法保存关键帧图片：{error}"));
+    }
+
+    snapshot.assets[index].scene_analysis = Some(updated_analysis);
+    if let Err(error) = save_media_library(&app, &snapshot) {
+        let _ = fs::remove_dir_all(&directory);
+        if had_previous {
+            let _ = fs::rename(&backup, &directory);
+        }
+        return Err(error);
+    }
+    if had_previous {
+        let _ = fs::remove_dir_all(&backup);
+    }
+
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+#[tauri::command]
+pub fn media_scene_thumbnails(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+) -> Result<Vec<MediaSceneThumbnailSummary>, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+
+    let snapshot = load_media_library(&app)?;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let analysis = asset
+        .scene_analysis
+        .as_ref()
+        .ok_or_else(|| "请先完成视频镜头变化检测。".to_string())?;
+    let directory = media_thumbnail_directory(&app, &asset.id)?;
+    let mut thumbnails = Vec::new();
+
+    for scene in &analysis.scene_changes {
+        let Some(file_name) = scene.thumbnail_file.as_deref() else {
+            continue;
+        };
+        if !is_safe_thumbnail_file_name(file_name) {
+            return Err("关键帧文件引用无效。".into());
+        }
+        let path = directory.join(file_name);
+        let bytes = match fs::read(path) {
+            Ok(bytes)
+                if bytes.len() <= MAX_THUMBNAIL_BYTES
+                    && bytes.starts_with(&[0xff, 0xd8])
+                    && bytes.ends_with(&[0xff, 0xd9]) =>
+            {
+                bytes
+            }
+            _ => continue,
+        };
+        thumbnails.push(MediaSceneThumbnailSummary {
+            timestamp_ms: scene.timestamp_ms,
+            data_url: format!("data:image/jpeg;base64,{}", encode_base64(&bytes)),
+        });
+    }
+
+    Ok(thumbnails)
 }
 
 #[cfg(target_os = "macos")]
@@ -678,4 +971,41 @@ pub fn media_import_files(
         skipped_count,
         cancelled,
     })
+}
+
+#[cfg(test)]
+mod thumbnail_tests {
+    use super::{encode_base64, is_safe_thumbnail_file_name, sample_scene_indices};
+
+    #[test]
+    fn samples_all_scene_indices_when_under_limit() {
+        assert_eq!(sample_scene_indices(3), vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn samples_evenly_across_long_scene_lists() {
+        let indices = sample_scene_indices(200);
+        assert_eq!(indices.len(), 16);
+        assert_eq!(indices.first(), Some(&0));
+        assert_eq!(indices.last(), Some(&199));
+        assert!(indices.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn accepts_only_generated_thumbnail_file_names() {
+        assert!(is_safe_thumbnail_file_name("frame-01.jpg"));
+        assert!(is_safe_thumbnail_file_name("frame-16.jpg"));
+        assert!(!is_safe_thumbnail_file_name("../frame-01.jpg"));
+        assert!(!is_safe_thumbnail_file_name("frame-1.jpg"));
+        assert!(!is_safe_thumbnail_file_name("frame-aa.jpg"));
+        assert!(!is_safe_thumbnail_file_name("frame-01.png"));
+    }
+
+    #[test]
+    fn encodes_binary_data_as_base64() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+    }
 }
