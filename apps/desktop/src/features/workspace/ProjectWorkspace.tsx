@@ -692,6 +692,9 @@ export function ProjectWorkspace({
                         {asset.transcription && asset.transcription.segments.length === 0 && (
                           <small>未检测到可用语音片段。</small>
                         )}
+                        {asset.transcription && (
+                          <small>自动转写结果，建议核对专有名词与时间码。</small>
+                        )}
                       </div>
                     )}
                     {asset.sceneAnalysis && (
