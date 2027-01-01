@@ -251,7 +251,7 @@ export function ProjectWorkspace({
             candidate.assetId,
             candidate.sourceStartMs,
             candidate.sourceEndMs,
-            Math.min(6, Math.max(2, Math.ceil((candidate.sourceEndMs - candidate.sourceStartMs) / 3_000))),
+            Math.min(12, Math.max(4, Math.ceil((candidate.sourceEndMs - candidate.sourceStartMs) / 1_500))),
           )
         : await listProjectMediaSceneThumbnails(project.id, candidate.assetId);
       setCandidateThumbnailsByKey((current) => ({ ...current, [previewKey]: thumbnails }));
