@@ -10,7 +10,7 @@ from .media_understanding import run_media_understanding
 
 VERSION = "0.1.0"
 CONTRACT_VERSION = "1.0.0"
-MAX_REQUEST_BYTES = 6 * 1024 * 1024
+MAX_REQUEST_BYTES = 5 * 1024 * 1024
 
 
 class RuntimeHandler(BaseHTTPRequestHandler):
