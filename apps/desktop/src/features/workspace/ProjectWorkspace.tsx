@@ -1551,8 +1551,8 @@ export function ProjectWorkspace({
                     <small>暂无已完成语义理解的可用素材候选。先对素材执行“理解镜头内容”。</small>
                   ) : (
                     candidates.slice(0, 3).map((candidate) => (
-                      <div className="project-media-match-candidate" key={candidate.assetId}>
-                        <strong>{candidate.assetName}</strong>
+                      <div className="project-media-match-candidate" key={`${candidate.assetId}:${candidate.shotId ?? "asset"}`}>
+                        <strong>{candidate.assetName}{candidate.shotId ? ` · Shot ${formatMediaDuration(candidate.sourceStartMs)}–${formatMediaDuration(candidate.sourceEndMs)}` : ""}</strong>
                         <span>检索参考 {candidate.score}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
                         <small>命中：{candidate.matchedSignals.join("、") || "暂无明确命中"}</small>
                         <small>{candidate.reasons.join("；")}</small>
