@@ -54,7 +54,7 @@ export interface EditSequencePlan {
   subtitles: PlannedSubtitleCue[];
   transitions: ShotTransition[];
   warnings: string[];
-  readyForRender: boolean;
+  compositionComplete: boolean;
 }
 
 function compositionDuration(composition: ShotComposition): number {
@@ -291,6 +291,6 @@ export function buildEditSequencePlan(
     subtitles,
     transitions,
     warnings: [...new Set(warnings)],
-    readyForRender: shots.length > 0 && !hasPendingVisual && !hasPendingAudio && !hasStructuralErrors,
+    compositionComplete: shots.length > 0 && !hasPendingVisual && !hasPendingAudio && !hasStructuralErrors,
   };
 }
