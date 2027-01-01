@@ -83,6 +83,7 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
         clip.source.sourceEndMs <= clip.source.sourceStartMs ||
         !isFinitePositive(clip.durationMs) ||
         !Number.isFinite(clip.gainDb) ||
+        clip.gainDb < -60 || clip.gainDb > 12 ||
         !Number.isFinite(clip.fadeInMs) ||
         !Number.isFinite(clip.fadeOutMs) ||
         clip.fadeInMs < 0 || clip.fadeOutMs < 0 ||
