@@ -153,6 +153,9 @@ export function ProjectWorkspace({
   const [sceneThumbnailsByAsset, setSceneThumbnailsByAsset] = useState<
     Record<string, MediaSceneThumbnailSummary[]>
   >({});
+  const [candidateThumbnailsByKey, setCandidateThumbnailsByKey] = useState<
+    Record<string, MediaSceneThumbnailSummary[]>
+  >({});
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -235,16 +238,27 @@ export function ProjectWorkspace({
       setRenderExecuting(false);
     }
   }
-  async function loadShotCandidatePreview(mediaId: string) {
-    if (sceneThumbnailsByAsset[mediaId] || thumbnailLoadingIds.includes(mediaId)) return;
-    setThumbnailLoadingIds((current) => [...current, mediaId]);
+  async function loadShotCandidatePreview(
+    candidate: Parameters<typeof applyShotMatchCandidate>[2],
+  ) {
+    const previewKey = `${candidate.assetId}:${candidate.shotId ?? "asset"}`;
+    if (candidateThumbnailsByKey[previewKey] || thumbnailLoadingIds.includes(previewKey)) return;
+    setThumbnailLoadingIds((current) => [...current, previewKey]);
     try {
-      const thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
-      setSceneThumbnailsByAsset((current) => ({ ...current, [mediaId]: thumbnails }));
+      const thumbnails = candidate.sourceStartMs !== undefined && candidate.sourceEndMs !== undefined
+        ? await sampleProjectMediaTemporalFrames(
+            project.id,
+            candidate.assetId,
+            candidate.sourceStartMs,
+            candidate.sourceEndMs,
+            Math.min(6, Math.max(2, Math.ceil((candidate.sourceEndMs - candidate.sourceStartMs) / 3_000))),
+          )
+        : await listProjectMediaSceneThumbnails(project.id, candidate.assetId);
+      setCandidateThumbnailsByKey((current) => ({ ...current, [previewKey]: thumbnails }));
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "读取候选关键帧失败。");
     } finally {
-      setThumbnailLoadingIds((current) => current.filter((id) => id !== mediaId));
+      setThumbnailLoadingIds((current) => current.filter((id) => id !== previewKey));
     }
   }
 
@@ -1570,13 +1584,12 @@ export function ProjectWorkspace({
                         <button
                           type="button"
                           className="project-media-match-preview"
-                          disabled={thumbnailLoadingIds.includes(candidate.assetId)}
-                          onClick={() => loadShotCandidatePreview(candidate.assetId)}
+                          disabled={thumbnailLoadingIds.includes(`${candidate.assetId}:${candidate.shotId ?? "asset"}`)}
+                          onClick={() => loadShotCandidatePreview(candidate)}
                         >
-                          {thumbnailLoadingIds.includes(candidate.assetId) ? "正在读取关键帧…" : "查看候选关键帧"}
+                          {thumbnailLoadingIds.includes(`${candidate.assetId}:${candidate.shotId ?? "asset"}`) ? "正在读取关键帧…" : "查看候选关键帧"}
                         </button>
-                        {(sceneThumbnailsByAsset[candidate.assetId] ?? [])
-                          .filter((thumbnail) => candidate.frameTimestampsMs.includes(thumbnail.timestampMs))
+                        {(candidateThumbnailsByKey[`${candidate.assetId}:${candidate.shotId ?? "asset"}`] ?? [])
                           .map((thumbnail) => (
                             <img
                               key={thumbnail.timestampMs}
