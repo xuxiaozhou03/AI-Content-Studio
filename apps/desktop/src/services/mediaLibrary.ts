@@ -116,6 +116,20 @@ export interface MediaShotUnderstandingSummary {
   humanReview?: MediaShotUnderstandingReview | null;
 }
 
+export interface MediaShotRecord {
+  shotId: string;
+  startMs: number;
+  endMs: number;
+  boundarySource: "scene-detection" | "manual";
+  provider: "openai" | "anthropic";
+  model: string;
+  promptVersion: string;
+  frameTimestampsMs: number[];
+  analysis: MediaUnderstandingAnalysis;
+  analyzedAtMs: number;
+  humanReview?: MediaShotUnderstandingReview | null;
+}
+
 export interface MediaAssetSummary {
   id: string;
   projectId: string;
@@ -131,6 +145,7 @@ export interface MediaAssetSummary {
   transcription?: MediaTranscriptionSummary | null;
   qualityAnalysis?: MediaQualityAnalysisSummary | null;
   shotUnderstanding?: MediaShotUnderstandingSummary | null;
+  shots: MediaShotRecord[];
 }
 
 export interface MediaImportResult {
@@ -206,6 +221,51 @@ export async function saveProjectMediaShotUnderstanding(
     model: result.model,
     frameTimestampsMs: result.frameTimestampsMs,
     analysis: result.analysis,
+  });
+}
+
+export async function saveProjectMediaShotRecord(
+  projectId: string,
+  mediaId: string,
+  shot: {
+    shotId: string;
+    startMs: number;
+    endMs: number;
+    boundarySource: "scene-detection" | "manual";
+    result: MediaUnderstandingResponse;
+  },
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("Shot 理解结果仅在桌面应用中可保存。");
+  }
+  return invoke<MediaAssetSummary>("media_save_shot_record", {
+    projectId,
+    mediaId,
+    shotId: shot.shotId,
+    startMs: shot.startMs,
+    endMs: shot.endMs,
+    boundarySource: shot.boundarySource,
+    provider: shot.result.provider,
+    model: shot.result.model,
+    frameTimestampsMs: shot.result.frameTimestampsMs,
+    analysis: shot.result.analysis,
+  });
+}
+
+export async function confirmProjectMediaShotRecord(
+  projectId: string,
+  mediaId: string,
+  shotId: string,
+  reviewedAnalysis: MediaUnderstandingAnalysis,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("Shot 人工确认仅在桌面应用中可保存。");
+  }
+  return invoke<MediaAssetSummary>("media_confirm_shot_record", {
+    projectId,
+    mediaId,
+    shotId,
+    reviewedAnalysis,
   });
 }
 
