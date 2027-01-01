@@ -2234,12 +2234,22 @@ pub(crate) fn import_downloaded_online_asset(
     if project_id.is_empty() || project_id.len() > 256 {
         return Err("项目标识无效。".into());
     }
-    if source.provider != "pexels"
+    let valid_provider_metadata = match source.provider.as_str() {
+        "pexels" => {
+            source.source_page_url.starts_with("https://www.pexels.com/video/")
+                && source.license_name == "Pexels License"
+                && source.license_url == "https://www.pexels.com/license/"
+        }
+        "pixabay" => {
+            source.source_page_url.starts_with("https://pixabay.com/videos/")
+                && source.license_name == "Pixabay Content License"
+                && source.license_url == "https://pixabay.com/service/license-summary/"
+        }
+        _ => false,
+    };
+    if !valid_provider_metadata
         || source.provider_asset_id.trim().is_empty()
         || source.provider_asset_id.len() > 64
-        || !source.source_page_url.starts_with("https://www.pexels.com/video/")
-        || source.license_name != "Pexels License"
-        || source.license_url != "https://www.pexels.com/license/"
         || source.search_query.trim().is_empty()
         || source.search_query.chars().count() > 180
         || source.creator_name.as_ref().is_some_and(|value| value.len() > 256)
@@ -2295,7 +2305,8 @@ pub(crate) fn import_downloaded_online_asset(
         .unwrap_or_default()
         .as_millis()
         .min(u64::MAX as u128) as u64;
-    let name = format!("Pexels-{}.mp4", source.provider_asset_id);
+    let provider_label = if source.provider == "pixabay" { "Pixabay" } else { "Pexels" };
+    let name = format!("{provider_label}-{}.mp4", source.provider_asset_id);
     let record = MediaAssetRecord {
         id: Uuid::new_v4().to_string(),
         project_id: project_id.to_string(),
