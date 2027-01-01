@@ -280,7 +280,7 @@ mod tests {
             "[Parsed_metadata_3] lavfi.signalstats.YAVG=128.0",
             "[Parsed_metadata_3] frame:2 pts:10 pts_time:10",
             "[Parsed_metadata_3] lavfi.signalstats.YAVG=238.0",
-        ].join("\\n");
+        ].join("\n");
         let warnings = parse_exposure_samples(&log);
         assert_eq!(warnings.len(), 2);
         assert_eq!(warnings[0].timestamp_ms, 0);
