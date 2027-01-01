@@ -838,13 +838,13 @@ fn parse_whisper_transcription(
         .pointer("/result/language")
         .and_then(serde_json::Value::as_str)
         .map(str::to_string);
-    let mut segments = Vec::new();
-
-    if let Some(transcription) = document
+    let transcription = document
         .get("transcription")
         .and_then(serde_json::Value::as_array)
-    {
-        for item in transcription.iter().take(MAX_TRANSCRIPTION_SEGMENTS) {
+        .ok_or_else(|| "Whisper JSON 缺少 transcription 数组。".to_string())?;
+    let mut segments = Vec::new();
+
+    for item in transcription.iter().take(MAX_TRANSCRIPTION_SEGMENTS) {
             let start_ms = item
                 .pointer("/timestamps/offsets/from")
                 .and_then(serde_json::Value::as_u64);
@@ -864,12 +864,11 @@ fn parse_whisper_transcription(
                 continue;
             }
 
-            segments.push(MediaTranscriptionSegment {
-                start_ms,
-                end_ms,
-                text: text.to_string(),
-            });
-        }
+        segments.push(MediaTranscriptionSegment {
+            start_ms,
+            end_ms,
+            text: text.to_string(),
+        });
     }
 
     Ok(MediaTranscriptionSummary {
