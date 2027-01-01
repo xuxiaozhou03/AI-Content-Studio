@@ -371,8 +371,8 @@ fn build_ffmpeg_filter_graph(
     }
     if !audio_labels.is_empty() {
         graph_parts.push(format!(
-            "{}amix=inputs={}:duration=longest:normalize=0,atrim=duration={:.3},asetpts=PTS-STARTPTS[aout]",
-            audio_labels.join(""), audio_labels.len(), total_duration_ms / 1000.0
+            "{}amix=inputs={}:duration=longest:normalize=0,apad=whole_dur={:.3},atrim=duration={:.3},asetpts=PTS-STARTPTS[aout]",
+            audio_labels.join(""), audio_labels.len(), total_duration_ms / 1000.0, total_duration_ms / 1000.0
         ));
     }
 
