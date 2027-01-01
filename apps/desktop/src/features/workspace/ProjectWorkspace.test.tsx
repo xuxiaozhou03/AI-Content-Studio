@@ -194,7 +194,8 @@ describe("ProjectWorkspace media library", () => {
       ],
     });
   });
-\n  it("keeps local file import disabled in browser preview mode", async () => {
+
+  it("keeps local file import disabled in browser preview mode", async () => {
     renderWorkspace();
 
     fireEvent.click(screen.getByRole("button", { name: "项目素材库" }));
