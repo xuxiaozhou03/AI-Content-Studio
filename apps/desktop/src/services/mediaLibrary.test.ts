@@ -166,7 +166,6 @@ describe("local media library service", () => {
     });
   });
 
-
   it("checks Whisper readiness and transcribes a project audio asset", async () => {
     isTauri.mockReturnValue(true);
     const status = {
