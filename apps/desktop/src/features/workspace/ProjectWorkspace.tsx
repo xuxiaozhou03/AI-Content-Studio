@@ -454,11 +454,11 @@ export function ProjectWorkspace({
       const result = await runAgent({
         provider,
         prompt: [
-          "你是严谨的剪辑修改提案 Agent。针对一个已经映射到最终成片时间线的旁白/字幕问题，只能提出单个最小文本修改。",
-          "只允许 field 为 script 或 subtitle。不得修改 Visual、Audio 素材、时长、源时间、镜头顺序或 Composition 结构；不得生成多个改动。",
-          "itemId 必须从输入 Shot 的 composition.script[].id 或 composition.subtitle[].id 中原样选择；仅当 composition.subtitle 为空且 legacySubtitle 非空时，才可将 subtitle 的 itemId 设为 legacy。expectedBefore 必须逐字复制该目标当前 text/legacySubtitle；proposedAfter 是建议的新文本。禁止修改时间码、ID、音频关联和其他片段。",
+          "你是严谨的剪辑修改提案 Agent。针对一个已经映射到最终成片时间线的问题，只能提出一项最小修改；可修改 Script 文本、Subtitle 文本，或替换一个 Visual 片段的源素材。",
+          "只允许 field 为 script、subtitle 或 visual-source。visual-source 只能替换目标 Visual Clip 的视频素材和源片段区间；不得改变 Clip 的时间线位置、时长、播放速度、裁切、其他 Visual、Audio、字幕或镜头顺序。不得生成多个改动。",
+          "Script/Subtitle 的 itemId 必须从输入结构中原样选择；仅当 composition.subtitle 为空且 legacySubtitle 非空时，subtitle 可用 legacy。expectedBefore 必须逐字复制目标原文。visual-source 的 itemId 必须是 composition.visual[].id，expectedBefore 必须是该 Clip 当前 source 对象的 JSON 字符串；sourceMediaId 必须来自 availableVideoAssets，sourceStartMs/sourceEndMs 必须落在该素材时长内，且源区间长度不得短于 Clip.durationMs * playbackRate。visual-source 输出还需 sourceMediaId、sourceStartMs、sourceEndMs，proposedAfter 写清替换后的素材名称。不得改动时间线参数。",
           "若没有明确且安全的 Script/Subtitle 目标，返回 {\"notApplicable\":true,\"reason\":\"...\"}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
-          "严格 JSON 输出：{field,itemId,expectedBefore,proposedAfter,rationale}，或 notApplicable 响应。不要 Markdown，不要直接修改项目。",
+          "严格 JSON 输出：{field,itemId,expectedBefore,proposedAfter,rationale}；visual-source 另含 sourceMediaId/sourceStartMs/sourceEndMs。无安全方案返回 {\\"notApplicable\\":true,\\"reason\\":\\"...\\"}。不要 Markdown，不要直接修改项目。",
         ].join("\n"),
         context: JSON.stringify({
           finding: {
@@ -472,10 +472,14 @@ export function ProjectWorkspace({
           targetShot: {
             id: snapshot.shot.id,
             title: snapshot.shot.title,
+            selectionLocked: snapshot.shot.selectionLocked === true,
             legacyScript: snapshot.shot.script,
             legacySubtitle: snapshot.shot.subtitle,
             composition,
           },
+          availableVideoAssets: mediaAssets
+            .filter((asset) => asset.kind === "video" && asset.availability === "available" && Number.isFinite(asset.probe?.durationMs))
+            .map((asset) => ({ id: asset.id, name: asset.name, durationMs: asset.probe?.durationMs ?? null })),
         }),
       });
       if (!("assistantMessage" in result)) {
@@ -487,6 +491,9 @@ export function ProjectWorkspace({
         shotId,
         snapshot.shot,
         durationMs,
+        mediaAssets
+          .filter((asset) => asset.kind === "video" && asset.availability === "available")
+          .map((asset) => ({ id: asset.id, name: asset.name, durationMs: asset.probe?.durationMs ?? null })),
       );
       if (!proposal) {
         let reason = "Agent 返回的修改目标、原文或结构未通过校验，未生成可应用提案。";
@@ -518,7 +525,13 @@ export function ProjectWorkspace({
       setReviewEditErrors((errors) => ({ ...errors, [key]: "当前 Shot 已不同于渲染快照，提案已失效。请重新渲染后再生成新提案。" }));
       return;
     }
-    const updated = applyReviewEditProposal(scriptDocument, proposal);
+    const updated = applyReviewEditProposal(
+      scriptDocument,
+      proposal,
+      mediaAssets
+        .filter((asset) => asset.kind === "video" && asset.availability === "available")
+        .map((asset) => ({ id: asset.id, name: asset.name, durationMs: asset.probe?.durationMs ?? null })),
+    );
     if (!updated) {
       setReviewEditErrors((errors) => ({ ...errors, [key]: "提案原文与当前 Composition 不一致，拒绝覆盖创作者修改。" }));
       return;
