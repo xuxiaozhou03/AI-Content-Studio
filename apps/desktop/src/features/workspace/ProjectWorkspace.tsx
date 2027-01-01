@@ -1947,7 +1947,7 @@ export function ProjectWorkspace({
                             "规格：" + preparedRenderJob?.outputWidth + "×" + preparedRenderJob?.outputHeight + "，" + preparedRenderJob?.outputFrameRate.toFixed(2) + " fps",
                             "时长：" + formatMediaDuration(preparedRenderJob?.durationMs ?? 0),
                             "请先定位反馈对应的 Shot、Visual、Audio 或 Subtitle，再提出最小必要修改；未经我确认不要直接改写其他段落。不要声称你已经观看本地视频。",
-                          ].join("\\n"),
+                          ].join("\n"),
                         })}
                       >
                         在底部对话中反馈成片
