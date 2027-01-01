@@ -2089,6 +2089,7 @@ export function ProjectWorkspace({
                             ...(renderAudioReview?.transcription ? [
                               "成片语音转写：" + renderAudioReview.transcription.segments.slice(0, 80).map((item) => formatMediaDuration(item.startMs) + " " + item.text).join("；"),
                             ] : []),
+                            ...(renderNarrationReview ? ["旁白与脚本核对报告：" + renderNarrationReview.slice(0, 4_000)] : []),
                             "请先定位反馈对应的 Shot、Visual、Audio 或 Subtitle，再提出最小必要修改；未经我确认不要直接改写其他段落。不要声称你已经连续观看或听完整本地视频；视觉审查基于稀疏抽样帧，音频审查仅含电平/静音分析与可选本地转写。",
                           ].join("\n"),
                         })}
