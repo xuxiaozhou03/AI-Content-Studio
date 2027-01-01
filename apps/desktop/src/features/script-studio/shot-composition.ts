@@ -3,7 +3,6 @@ import {
   type AudioClip,
   type AudioClipKind,
   type CropRect,
-  type LegacyShotCompositionV1,
   type ScriptLineKind,
   type ShotComposition,
   type ShotCompositionDimensions,
@@ -12,7 +11,6 @@ import {
   type SubtitleCue,
   type SubtitleKind,
   type VisualClip,
-  type VisualSource,
 } from "@studio/contracts";
 
 export { SHOT_COMPOSITION_SCHEMA_VERSION } from "@studio/contracts";
