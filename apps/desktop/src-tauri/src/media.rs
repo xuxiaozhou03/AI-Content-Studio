@@ -258,10 +258,27 @@ pub struct MediaShotUnderstandingSummary {
     analyzed_at_ms: u64,
     #[serde(default)]
     human_review: Option<MediaShotUnderstandingReview>,
+    #[serde(default)]
+    temporal_reviews: Vec<MediaTemporalReview>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaTemporalReview {
+    review_id: String,
+    segment_index: usize,
+    candidate_start_ms: u64,
+    candidate_end_ms: u64,
+    provider: String,
+    model: String,
+    prompt_version: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+    analyzed_at_ms: u64,
+}
+
 pub struct MediaShotRecord {
     shot_id: String,
     start_ms: u64,
@@ -1726,7 +1743,7 @@ pub fn media_save_shot_record(
     let record = MediaShotRecord {
         shot_id: shot_id.clone(), start_ms, end_ms, boundary_source, provider, model,
         prompt_version: "shot-understanding-v4".into(), frame_timestamps_ms, analysis,
-        analyzed_at_ms, human_review: None,
+        analyzed_at_ms, human_review: None, temporal_reviews: Vec::new(),
     };
     let shots = &mut snapshot.assets[index].shots;
     if let Some(existing) = shots.iter_mut().find(|shot| shot.shot_id == shot_id) {
@@ -1738,6 +1755,62 @@ pub fn media_save_shot_record(
         shots.push(record);
         shots.sort_by_key(|shot| (shot.start_ms, shot.end_ms));
     }
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+#[tauri::command]
+pub fn media_save_temporal_review(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    shot_id: String,
+    review: MediaTemporalReview,
+) -> Result<MediaAssetSummary, String> {
+    if project_id.trim().is_empty() || project_id.len() > 256
+        || media_id.trim().is_empty() || media_id.len() > 256
+        || shot_id.trim().is_empty() || shot_id.len() > 128
+        || review.review_id.trim().is_empty() || review.review_id.len() > 128
+        || (review.provider != "openai" && review.provider != "anthropic")
+        || review.model.trim().is_empty() || review.model.len() > 128
+        || review.prompt_version != "temporal-review-v1"
+        || review.candidate_start_ms >= review.candidate_end_ms
+        || review.frame_timestamps_ms.len() < 2 || review.frame_timestamps_ms.len() > 12
+        || !review.frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
+        || review.frame_timestamps_ms.iter().any(|t| *t < review.candidate_start_ms || *t >= review.candidate_end_ms)
+    {
+        return Err("动作片段复核记录的标识、范围或采样帧无效。".into());
+    }
+    if review.analysis.shot_summary.trim().is_empty() || review.analysis.shot_summary.len() > 1200
+        || !valid_temporal_segments(review.analysis.temporal_segments.as_deref(), &review.frame_timestamps_ms)
+        || !review.analysis.confidence.is_finite() || !(0.0..=1.0).contains(&review.analysis.confidence)
+    {
+        return Err("动作片段复核结果无效，或证据帧未引用本次输入。".into());
+    }
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot.assets.iter().position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let shot = snapshot.assets[index].shots.iter_mut().find(|shot| shot.shot_id == shot_id)
+        .ok_or_else(|| "指定 Shot 尚无模型理解结果。".to_string())?;
+    if review.candidate_start_ms < shot.start_ms || review.candidate_end_ms > shot.end_ms
+        || review.candidate_end_ms <= review.candidate_start_ms
+        || review.frame_timestamps_ms.iter().any(|t| *t < shot.start_ms || *t >= shot.end_ms)
+    {
+        return Err("动作复核范围必须完全位于所属 Shot 内。".into());
+    }
+    let original = shot.analysis.temporal_segments.as_ref().and_then(|items| items.get(review.segment_index))
+        .ok_or_else(|| "原始 Shot 中不存在对应的动作候选。".to_string())?;
+    if original.start_ms != review.candidate_start_ms || original.end_ms != review.candidate_end_ms {
+        return Err("动作候选索引与原始模型时间范围不匹配。".into());
+    }
+    if shot.temporal_reviews.len() >= 100 {
+        return Err("单个 Shot 的动作复核记录超过安全限制。".into());
+    }
+    let mut saved = review;
+    saved.analyzed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+        .as_millis().min(u64::MAX as u128) as u64;
+    shot.temporal_reviews.retain(|item| item.segment_index != saved.segment_index);
+    shot.temporal_reviews.push(saved);
     save_media_library(&app, &snapshot)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
