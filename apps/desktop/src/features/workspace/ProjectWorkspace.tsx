@@ -11,9 +11,11 @@ import {
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
 import {
+  analyzeProjectMediaAudio,
   detectProjectMediaScenes,
   extractProjectMediaThumbnails,
   importProjectMedia,
+  isMediaAudioAnalysisAvailable,
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
@@ -108,6 +110,7 @@ export function ProjectWorkspace({
   const [mediaAssets, setMediaAssets] = useState<MediaAssetSummary[]>([]);
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
+  const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
   const [thumbnailLoadingIds, setThumbnailLoadingIds] = useState<string[]>([]);
   const [thumbnailGeneratingIds, setThumbnailGeneratingIds] = useState<string[]>([]);
   const [sceneThumbnailsByAsset, setSceneThumbnailsByAsset] = useState<
@@ -116,6 +119,7 @@ export function ProjectWorkspace({
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+  const mediaAudioAnalysisAvailable = isMediaAudioAnalysisAvailable();
   const mediaImportAvailable = isMediaImportAvailable();
   const mediaProbeAvailable = isMediaProbeAvailable();
   const mediaSceneAnalysisAvailable = isMediaSceneAnalysisAvailable();
@@ -176,6 +180,28 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "解析媒体信息失败。");
     } finally {
       setMediaProbingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  async function analyzeAudio(mediaId: string) {
+    setMediaError(null);
+    setMediaMessage(null);
+    setAudioAnalyzingIds((current) =>
+      current.includes(mediaId) ? current : [...current, mediaId],
+    );
+
+    try {
+      const updatedAsset = await analyzeProjectMediaAudio(project.id, mediaId);
+      setMediaAssets((current) =>
+        current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
+      );
+      setMediaMessage(
+        `音频分析完成：检测到 ${updatedAsset.audioAnalysis?.silenceSegments.length ?? 0} 段静音。`,
+      );
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "音频分析失败。");
+    } finally {
+      setAudioAnalyzingIds((current) => current.filter((id) => id !== mediaId));
     }
   }
 
@@ -498,6 +524,63 @@ export function ProjectWorkspace({
                     <small>
                       {asset.probe ? describeMediaProbe(asset.probe) : "媒体信息尚未解析"}
                     </small>
+                    {asset.probe?.hasAudio && (
+                      <div className="project-media-audio-analysis">
+                        <div className="project-media-audio-summary">
+                          <strong>音频分析</strong>
+                          {asset.audioAnalysis ? (
+                            <span>
+                              静音 {asset.audioAnalysis.silenceSegments.length} 段 · 平均{" "}
+                              {asset.audioAnalysis.meanVolumeDb === null
+                                ? "—"
+                                : `${asset.audioAnalysis.meanVolumeDb.toFixed(1)} dB`}{" "}
+                              · 峰值{" "}
+                              {asset.audioAnalysis.maxVolumeDb === null
+                                ? "—"
+                                : `${asset.audioAnalysis.maxVolumeDb.toFixed(1)} dB`}
+                            </span>
+                          ) : (
+                            <span>尚未分析</span>
+                          )}
+                        </div>
+                        <button
+                          className="project-media-probe-button"
+                          type="button"
+                          disabled={
+                            !mediaAudioAnalysisAvailable ||
+                            asset.availability !== "available" ||
+                            mediaProbingIds.includes(asset.id) ||
+                            sceneAnalyzingIds.includes(asset.id) ||
+                            audioAnalyzingIds.includes(asset.id) ||
+                            thumbnailLoadingIds.includes(asset.id) ||
+                            thumbnailGeneratingIds.includes(asset.id)
+                          }
+                          onClick={() => analyzeAudio(asset.id)}
+                        >
+                          {audioAnalyzingIds.includes(asset.id)
+                            ? "分析中…"
+                            : asset.audioAnalysis
+                              ? "重新分析音频"
+                              : "分析音频"}
+                        </button>
+                        {asset.audioAnalysis && asset.audioAnalysis.silenceSegments.length > 0 && (
+                          <div className="project-media-audio-silence-times">
+                            {asset.audioAnalysis.silenceSegments.map((segment, index) => (
+                              <span key={`${asset.id}-silence-${index}`}>
+                                {formatMediaDuration(segment.startMs)}–
+                                {formatMediaDuration(segment.endMs)}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {asset.audioAnalysis && (
+                          <small>
+                            静音阈值 {asset.audioAnalysis.silenceThresholdDb} dB，最短时长{" "}
+                            {asset.audioAnalysis.minimumSilenceMs} ms
+                          </small>
+                        )}
+                      </div>
+                    )}
                     {asset.sceneAnalysis && (
                       <div className="project-media-scene-analysis">
                         <strong>镜头变化 · {asset.sceneAnalysis.sceneChanges.length} 处</strong>
@@ -523,6 +606,7 @@ export function ProjectWorkspace({
                                   )) ||
                                 mediaProbingIds.includes(asset.id) ||
                                 sceneAnalyzingIds.includes(asset.id) ||
+                                audioAnalyzingIds.includes(asset.id) ||
                                 thumbnailLoadingIds.includes(asset.id) ||
                                 thumbnailGeneratingIds.includes(asset.id)
                               }
@@ -584,6 +668,7 @@ export function ProjectWorkspace({
                         asset.availability !== "available" ||
                         mediaProbingIds.includes(asset.id) ||
                         sceneAnalyzingIds.includes(asset.id) ||
+                        audioAnalyzingIds.includes(asset.id) ||
                         thumbnailLoadingIds.includes(asset.id) ||
                         thumbnailGeneratingIds.includes(asset.id)
                       }
@@ -604,6 +689,7 @@ export function ProjectWorkspace({
                           asset.availability !== "available" ||
                           !asset.probe?.hasVideo ||
                           sceneAnalyzingIds.includes(asset.id) ||
+                          audioAnalyzingIds.includes(asset.id) ||
                           mediaProbingIds.includes(asset.id) ||
                           thumbnailLoadingIds.includes(asset.id) ||
                           thumbnailGeneratingIds.includes(asset.id)
