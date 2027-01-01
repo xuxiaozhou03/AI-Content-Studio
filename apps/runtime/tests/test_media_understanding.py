@@ -62,10 +62,14 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
                 return None
 
             def read(self) -> bytes:
-                return json.dumps({"choices": [{"message": {"content": json.dumps(analysis, ensure_ascii=False)}}]}).encode("utf-8")
+                payload = {"choices": [{"message": {"content": json.dumps(analysis, ensure_ascii=False)}}]}
+                return json.dumps(payload).encode("utf-8")
 
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
-            with patch("runtime.media_understanding.urllib.request.urlopen", return_value=Response()) as urlopen:
+            with patch(
+                "runtime.media_understanding.urllib.request.urlopen",
+                return_value=Response(),
+            ) as urlopen:
                 result = run_media_understanding(valid_payload())
 
         request = urlopen.call_args.args[0]
@@ -91,10 +95,14 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
                 return None
 
             def read(self) -> bytes:
-                return json.dumps({"choices": [{"message": {"content": json.dumps(analysis)}}]}).encode("utf-8")
+                payload = {"choices": [{"message": {"content": json.dumps(analysis)}}]}
+                return json.dumps(payload).encode("utf-8")
 
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
-            with patch("runtime.media_understanding.urllib.request.urlopen", return_value=Response()):
+            with patch(
+                "runtime.media_understanding.urllib.request.urlopen",
+                return_value=Response(),
+            ):
                 with self.assertRaises(AgentError) as raised:
                     run_media_understanding(payload)
         self.assertEqual(raised.exception.code, "invalid_analysis_role")
