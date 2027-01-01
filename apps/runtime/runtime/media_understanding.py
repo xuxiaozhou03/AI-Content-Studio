@@ -63,6 +63,18 @@ def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
 
 
 def _system_instruction(context: str) -> str:
+    if context.startswith("[TEMPORAL_SEGMENT_REVIEW]"):
+        context = context.removeprefix("[TEMPORAL_SEGMENT_REVIEW]").strip()
+        return (
+            "你正在执行视频动作片段的二阶段局部复核。只依据本次输入的 4–12 张按时间排序的密集采样帧，"
+            "独立判断原候选动作是否确实可见、动作阶段变化是否有证据、哪些帧支持判断。"
+            "不要把候选时间范围当作事实；若动作不成立或证据不足，temporalSegments 必须返回空数组。"
+            "若成立，只输出有直接画面证据支持的宽松时间范围，startMs/endMs 必须位于输入首末帧之间，"
+            "evidenceTimestampsMs 必须引用本次输入帧且位于区间内；禁止推断未采样帧中的动作细节或毫秒级边界。"
+            "shotSummary 简述复核结论，actions 只写可见动作，evidence 说明支持或不支持的画面证据，"
+            "confidence 表示本次复核把握。输出与标准镜头理解相同的 JSON 字段结构，"
+            "shotLanguage 不确定时使用 unknown，temporalSegments 最多 8 项。项目上下文：" + context
+        )
     return (
         "你是视频素材理解分析器。按最多 12 张关键帧的时间码顺序分析，只依据可见证据，"
         "区分事实与推断，不猜测人物身份、地点或画外事实。只返回 JSON 对象，字段为 "
