@@ -70,7 +70,6 @@ pub struct MediaAudioAnalysisSummary {
     analyzed_at_ms: u64,
 }
 
-
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaTranscriptionSegment {
@@ -743,7 +742,6 @@ pub fn media_analyze_audio(
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
-
 const MAX_TRANSCRIPTION_DURATION_MS: u64 = 2 * 60 * 60 * 1000;
 const MAX_TRANSCRIPTION_WAV_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_TRANSCRIPTION_JSON_BYTES: u64 = 20 * 1024 * 1024;
@@ -915,6 +913,8 @@ fn transcribe_audio_file(
                 "pcm_s16le",
                 "-f",
                 "wav",
+                "-fs",
+                "536870913",
             ])
             .arg(&wav_path)
             .output()
@@ -1542,7 +1542,6 @@ mod media_analysis_tests {
             None
         );
     }
-
 
     #[test]
     fn parses_whisper_json_into_timed_transcript_segments() {
