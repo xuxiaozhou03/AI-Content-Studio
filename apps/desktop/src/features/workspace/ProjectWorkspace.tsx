@@ -1447,6 +1447,13 @@ export function ProjectWorkspace({
                         <span>检索参考 {candidate.score}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
                         <small>命中：{candidate.matchedSignals.join("、") || "暂无明确命中"}</small>
                         <small>{candidate.reasons.join("；")}</small>
+                        {(candidate.temporalSegments?.length ?? 0) > 0 && (
+                          <small>
+                            可预览动作区间：{candidate.temporalSegments?.map((segment) =>
+                              `${(segment.startMs / 1000).toFixed(2)}s–${(segment.endMs / 1000).toFixed(2)}s ${segment.action}`,
+                            ).join("；")}
+                          </small>
+                        )}
                         {candidate.technicalWarnings.length > 0 && (
                           <small>技术检查：{candidate.technicalWarnings.join("；")}</small>
                         )}
