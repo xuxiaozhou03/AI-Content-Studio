@@ -85,12 +85,12 @@ export function buildShotMatchRequests(document: ScriptDocument): ShotMatchReque
     segment.shots.flatMap((shot) => {
       const visualClips = shot.composition?.visual ?? [];
       const beat = beats.get(segment.beatId);
-      const unresolvedDurations = visualClips
-        .filter((clip) => clip.source.kind === "unresolved")
-        .map((clip) => clip.durationMs);
-      const visualDurations = unresolvedDurations.length
-        ? unresolvedDurations
-        : visualClips.map((clip) => clip.durationMs);
+      const targetVisualClip =
+        visualClips.find((clip) => clip.source.kind === "unresolved") ??
+        visualClips.find((clip) => clip.source.kind === "media");
+      const desiredSourceDurationMs = targetVisualClip
+        ? Math.round(targetVisualClip.durationMs * targetVisualClip.playbackRate)
+        : Math.round(segment.durationSeconds * 1000);
       return [{
         shotId: shot.id,
         shotTitle: shot.title,
@@ -102,9 +102,7 @@ export function buildShotMatchRequests(document: ScriptDocument): ShotMatchReque
           beat?.emotion ?? "",
           beat?.shotRequest ?? "",
         ].filter(Boolean).join("。"),
-        desiredDurationMs: visualDurations.length
-          ? visualDurations.reduce((sum, duration) => sum + duration, 0)
-          : Math.round(segment.durationSeconds * 1000),
+        desiredDurationMs: desiredSourceDurationMs,
         currentMediaIds: visualClips.flatMap((clip) =>
           clip.source.kind === "media" ? [clip.source.mediaId] : [],
         ),
