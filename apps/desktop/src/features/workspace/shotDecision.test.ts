@@ -11,6 +11,12 @@ const request: ShotMatchRequest = {
   desiredDurationMs: 5_000,
   currentMediaIds: [],
   selectionLocked: false,
+  previousShotTitle: null,
+  nextShotTitle: null,
+  previousMediaIds: [],
+  nextMediaIds: [],
+  previousTransitionType: null,
+  nextTransitionType: null,
 };
 
 function candidate(overrides: Partial<ShotMatchCandidate> = {}): ShotMatchCandidate {
@@ -86,6 +92,24 @@ describe("Agent shot decision proposals", () => {
     ]);
     expect(proposal.status).toBe("insufficient-evidence");
     expect(proposal.sourceRangeMs).toBeNull();
+  });
+
+  it("surfaces adjacent-shot and transition continuity context", () => {
+    const proposal = createShotDecisionProposal(
+      {
+        ...request,
+        previousShotTitle: "建立环境",
+        nextShotTitle: "人物反应",
+        previousMediaIds: ["media-1"],
+        nextMediaIds: [],
+        previousTransitionType: "match-cut",
+        nextTransitionType: "cut",
+      },
+      [candidate()],
+    );
+    expect(proposal.continuityNotes.join(" ")).toContain("建立环境");
+    expect(proposal.continuityNotes.join(" ")).toContain("Match Cut");
+    expect(proposal.caveats.join(" ")).toContain("复用同一素材");
   });
 
   it("rejects invalid media duration instead of calculating a source range", () => {
