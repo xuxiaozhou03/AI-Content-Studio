@@ -140,8 +140,11 @@ pub struct MediaQualityAnalysisSummary {
     freeze_minimum_ms: u64,
     black_segments: Vec<MediaQualityInterval>,
     freeze_segments: Vec<MediaQualityInterval>,
+    #[serde(default)]
     underexposed_luma_threshold: f64,
+    #[serde(default)]
     overexposed_luma_threshold: f64,
+    #[serde(default)]
     exposure_warnings: Vec<MediaExposureWarning>,
     analyzed_at_ms: u64,
 }
