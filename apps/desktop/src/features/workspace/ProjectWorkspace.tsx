@@ -290,48 +290,82 @@ export function ProjectWorkspace({
       let searchTerms = [request.shotTitle, request.beatTitle]
         .map((value) => value.trim())
         .filter((value) => value.length > 0 && value.length <= 180);
-      try {
+      const expandQueries = async (prompt: string, context: string, limit: number) => {
         const providers = await getAgentProviders();
         const provider = providers.providers.find((item) => item.executable)?.id;
-        if (provider) {
-          const expansion = await runAgent({
-            provider,
-            prompt: "请为这个视频镜头生成 3–5 组适合搜索真实视频素材网站的具体检索词。优先英文短语，可补充中文；保留脚本中明确的主体、动作、场景和镜头方式，不得编造人物身份、地点或事件。只返回 JSON 字符串数组，不要解释。",
-            context: `镜头标题：${request.shotTitle}\n所属段落：${request.beatTitle}\n镜头意图：${request.intent.slice(0, 1600)}`,
-          });
-          if ("assistantMessage" in expansion) {
-            const normalized = expansion.assistantMessage
-              .trim()
-              .replace(/^\`\`\`(?:json)?\s*/i, "")
-              .replace(/\s*\`\`\`$/, "");
-            const parsed: unknown = JSON.parse(normalized);
-            if (Array.isArray(parsed)) {
-              searchTerms = parsed.filter(
-                (item): item is string => typeof item === "string" && item.trim().length > 0 && item.length <= 180,
-              ).slice(0, 5);
-            }
-          }
-        }
+        if (!provider) return [];
+        const expansion = await runAgent({ provider, prompt, context });
+        if (!("assistantMessage" in expansion)) return [];
+        const normalized = expansion.assistantMessage.trim()
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/, "");
+        const parsed: unknown = JSON.parse(normalized);
+        if (!Array.isArray(parsed)) return [];
+        return [...new Set(parsed.filter(
+          (item): item is string => typeof item === "string" && item.trim().length > 0 && item.trim().length <= 180,
+        ).map((item) => item.trim()))].slice(0, limit);
+      };
+      try {
+        const expanded = await expandQueries(
+          "请为这个视频镜头生成 3–5 组适合搜索真实视频素材网站的具体检索词。优先英文短语，可补充中文；保留脚本中明确的主体、动作、场景和镜头方式，不得编造人物身份、地点或事件。只返回 JSON 字符串数组，不要解释。",
+          `镜头标题：${request.shotTitle}\n所属段落：${request.beatTitle}\n镜头意图：${request.intent.slice(0, 1600)}`,
+          5,
+        );
+        if (expanded.length > 0) searchTerms = expanded;
       } catch {
         // Keep deterministic script-derived terms when the query-expansion model is unavailable.
       }
-      const result = await searchOnlineVideoAssets({
+      let result = await searchOnlineVideoAssets({
         query: baseQuery,
         searchTerms,
         orientation: "landscape",
         perPage: 6,
       });
+      let searchPasses = 1;
+      if (result.totalResults < 6) {
+        try {
+          const candidateEvidence = result.results.slice(0, 12).map((asset) => ({
+            provider: asset.provider,
+            title: asset.title,
+            durationSeconds: asset.durationSeconds,
+            width: asset.width,
+            height: asset.height,
+            searchQuery: asset.searchQuery,
+          }));
+          const refinedTerms = await expandQueries(
+            "你是视频素材检索 Agent。根据原始镜头意图和第一轮真实搜索结果，提出最多 2 组不同角度的补充检索词，以弥补结果不足。不要重复已有查询，不得编造搜索结果或改变镜头事实。优先具体主体+动作+场景，必要时改用同义表达或镜头视角。只返回 JSON 字符串数组，不要解释。",
+            `镜头意图：${request.intent.slice(0, 1600)}\n已搜索：${[baseQuery, ...searchTerms].join("；")}\n首轮结果：${JSON.stringify(candidateEvidence)}`,
+            2,
+          );
+          const novelTerms = refinedTerms.filter((term) => ![baseQuery, ...searchTerms].some((existing) => existing.toLocaleLowerCase() === term.toLocaleLowerCase()));
+          if (novelTerms.length > 0) {
+            const followUp = await searchOnlineVideoAssets({
+              query: baseQuery,
+              searchTerms: novelTerms,
+              orientation: "landscape",
+              perPage: 6,
+            });
+            const seen = new Set(result.results.map((asset) => `${asset.provider}:${asset.id}`));
+            result = {
+              ...result,
+              queries: [...result.queries, ...novelTerms],
+              results: [...result.results, ...followUp.results.filter((asset) => !seen.has(`${asset.provider}:${asset.id}`))],
+              totalResults: result.results.length + followUp.results.filter((asset) => !seen.has(`${asset.provider}:${asset.id}`)).length,
+            };
+            searchPasses = 2;
+          }
+        } catch {
+          // The first search results remain useful if refinement is unavailable.
+        }
+      }
       setOnlineSearchResultsByShot((current) => ({ ...current, [request.shotId]: result }));
-      setMediaMessage(
-        `已在 ${result.queries.length} 组搜索词中找到 ${result.totalResults} 个在线候选。候选尚未下载、分析或应用。`,
-      );
+      setMediaMessage(`Agent 完成 ${searchPasses} 轮检索，在 ${result.queries.length} 组搜索词中找到 ${result.totalResults} 个在线候选。候选尚未下载、分析或应用。`);
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "在线素材搜索失败。");
     } finally {
       setOnlineSearchingIds((current) => current.filter((id) => id !== request.shotId));
     }
   }
-
   async function downloadOnlineAssetForShot(asset: OnlineVideoAsset) {
     const downloadId = `${asset.provider}:${asset.id}`;
     if (!asset.downloadUrl || onlineDownloadingIds.includes(downloadId)) return;
