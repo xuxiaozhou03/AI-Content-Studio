@@ -254,16 +254,19 @@ export function applyShotMatchCandidate(
         if (targetIndex < 0) return shot;
         const target = composition.visual[targetIndex];
         const desiredDuration = Math.max(1, Math.round(target.durationMs * target.playbackRate));
+        const sourceSpanMs = Math.min(desiredDuration, candidate.sourceDurationMs);
+        if (!Number.isFinite(sourceSpanMs) || sourceSpanMs <= 0) return shot;
         const anchor = candidate.frameTimestampsMs[0] ?? 0;
+        const maximumStartMs = Math.max(0, candidate.sourceDurationMs - sourceSpanMs);
         const sourceStartMs = Math.max(
           0,
-          Math.min(candidate.sourceDurationMs - 1, Math.round(anchor - desiredDuration / 2)),
+          Math.min(maximumStartMs, Math.round(anchor - sourceSpanMs / 2)),
         );
-        const sourceEndMs = Math.min(candidate.sourceDurationMs, sourceStartMs + desiredDuration);
-        if (sourceEndMs <= sourceStartMs) return shot;
+        const sourceEndMs = sourceStartMs + sourceSpanMs;
         const visual = composition.visual.slice();
         visual[targetIndex] = {
           ...target,
+          durationMs: Math.max(1, Math.round(sourceSpanMs / target.playbackRate)),
           source: {
             kind: "media",
             mediaId: candidate.assetId,
