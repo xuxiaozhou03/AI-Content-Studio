@@ -114,6 +114,46 @@ describe("script-to-media shot retrieval", () => {
     expect(request.desiredDurationMs).toBe(5000);
   });
 
+  it("retrieves independent Shot records with bounded source ranges", () => {
+    const media = asset({
+      shotUnderstanding: null,
+      shots: [{
+        shotId: "shot-4000-8000",
+        startMs: 4_000,
+        endMs: 8_000,
+        boundarySource: "scene-detection",
+        provider: "openai",
+        model: "vision-model",
+        promptVersion: "shot-understanding-v3",
+        frameTimestampsMs: [5_000, 7_000],
+        analyzedAtMs: 1_800_000_000_000,
+        analysis: {
+          shotSummary: "一名行人在斑马线上穿过街道。",
+          subjects: ["行人", "斑马线"],
+          actions: ["穿过街道"],
+          visualDetails: ["城市街道"],
+          narrativeRoles: ["opening"],
+          confidence: 0.9,
+          evidence: ["采样帧中可见行人穿越斑马线。"],
+        },
+      }],
+    });
+    const request = buildShotMatchRequests(document)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [media])[0]!.candidates[0]!;
+    expect(candidate.shotId).toBe("shot-4000-8000");
+    expect(candidate.sourceStartMs).toBe(4_000);
+    expect(candidate.sourceEndMs).toBe(8_000);
+
+    const applied = applyShotMatchCandidate(document, request.shotId, candidate)!;
+    const visual = applied.segments[0]!.shots[0]!.composition!.visual[0]!;
+    expect(visual.source).toMatchObject({
+      kind: "media",
+      mediaId: media.id,
+      sourceStartMs: 4_000,
+      sourceEndMs: 8_000,
+    });
+  });
+
   it("keeps evidence-backed temporal ranges on retrieval candidates", () => {
     const media = asset();
     media.shotUnderstanding!.analysis.temporalSegments = [{
