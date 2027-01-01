@@ -188,6 +188,13 @@ pub struct MediaShotUnderstandingAnalysis {
     temporal_segments: Option<Vec<MediaTemporalSegment>>,
 }
 
+fn valid_frame_timestamps(frame_timestamps_ms: &[u64], duration_ms: u64) -> bool {
+    !frame_timestamps_ms.is_empty()
+        && frame_timestamps_ms.len() <= 6
+        && frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
+        && frame_timestamps_ms.iter().all(|timestamp| *timestamp < duration_ms)
+}
+
 fn valid_temporal_segments(
     segments: Option<&[MediaTemporalSegment]>,
     frame_timestamps_ms: &[u64],
@@ -1561,8 +1568,7 @@ pub fn media_save_shot_understanding(
     {
         return Err("镜头理解 Provider 或模型标识无效。".into());
     }
-    if frame_timestamps_ms.is_empty()
-        || frame_timestamps_ms.len() > 6
+    if frame_timestamps_ms.is_empty() || frame_timestamps_ms.len() > 6
         || !frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
     {
         return Err("镜头理解关键帧时间码无效。".into());
@@ -1605,17 +1611,13 @@ pub fn media_save_shot_understanding(
     if snapshot.assets[index].kind != "video" || !snapshot.assets[index].path.is_file() {
         return Err("镜头理解结果只能保存到可用的视频素材。".into());
     }
-    let scene_analysis = snapshot.assets[index]
-        .scene_analysis
+    let duration_ms = snapshot.assets[index]
+        .probe
         .as_ref()
-        .ok_or_else(|| "素材尚未完成镜头变化检测，无法校验理解结果来源。".to_string())?;
-    if !frame_timestamps_ms.iter().all(|timestamp| {
-        scene_analysis
-            .scene_changes
-            .iter()
-            .any(|scene| scene.timestamp_ms == *timestamp)
-    }) {
-        return Err("镜头理解时间码与当前关键帧分析不匹配，请重新分析。".into());
+        .and_then(|probe| probe.duration_ms)
+        .ok_or_else(|| "素材尚未完成时长探测，无法校验镜头理解时间码。".to_string())?;
+    if !valid_frame_timestamps(&frame_timestamps_ms, duration_ms) {
+        return Err("镜头理解时间码必须严格递增且位于素材时长范围内。".into());
     }
     snapshot.assets[index].shot_understanding = Some(MediaShotUnderstandingSummary {
         provider,
@@ -2039,6 +2041,15 @@ mod media_analysis_tests {
 
         assert_eq!(summary.language.as_deref(), Some("en"));
         assert!(summary.segments.is_empty());
+    }
+
+    #[test]
+    fn validates_temporal_frame_timestamps_against_media_duration() {
+        assert!(valid_frame_timestamps(&[1_000, 2_000, 3_000], 4_000));
+        assert!(!valid_frame_timestamps(&[], 4_000));
+        assert!(!valid_frame_timestamps(&[2_000, 1_000], 4_000));
+        assert!(!valid_frame_timestamps(&[1_000, 4_000], 4_000));
+        assert!(!valid_frame_timestamps(&[1_000, 2_000, 3_000, 4_000, 5_000, 6_000, 7_000], 8_000));
     }
 
     #[test]
