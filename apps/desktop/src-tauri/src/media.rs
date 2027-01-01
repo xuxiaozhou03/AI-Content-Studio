@@ -168,6 +168,7 @@ pub struct MediaShotUnderstandingAnalysis {
 pub struct MediaShotUnderstandingSummary {
     provider: String,
     model: String,
+    prompt_version: String,
     frame_timestamps_ms: Vec<u64>,
     analysis: MediaShotUnderstandingAnalysis,
     analyzed_at_ms: u64,
@@ -1449,9 +1450,22 @@ pub fn media_save_shot_understanding(
     if snapshot.assets[index].kind != "video" || !snapshot.assets[index].path.is_file() {
         return Err("镜头理解结果只能保存到可用的视频素材。".into());
     }
+    let scene_analysis = snapshot.assets[index]
+        .scene_analysis
+        .as_ref()
+        .ok_or_else(|| "素材尚未完成镜头变化检测，无法校验理解结果来源。".to_string())?;
+    if !frame_timestamps_ms.iter().all(|timestamp| {
+        scene_analysis
+            .scene_changes
+            .iter()
+            .any(|scene| scene.timestamp_ms == *timestamp)
+    }) {
+        return Err("镜头理解时间码与当前关键帧分析不匹配，请重新分析。".into());
+    }
     snapshot.assets[index].shot_understanding = Some(MediaShotUnderstandingSummary {
         provider,
         model,
+        prompt_version: "shot-understanding-v1".into(),
         frame_timestamps_ms,
         analysis,
         analyzed_at_ms: SystemTime::now()
