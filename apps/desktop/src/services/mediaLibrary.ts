@@ -290,13 +290,13 @@ export interface PreparedRenderJob {
 
 export async function prepareProjectRenderJob(
   projectId: string,
-  mediaIds: string[],
+  renderPlan: unknown,
   outputFileName: string,
 ): Promise<PreparedRenderJob> {
   if (!isTauri()) {
     throw new Error("渲染任务准备仅在桌面应用中可用。");
   }
   return invoke<PreparedRenderJob>("render_prepare_job", {
-    request: { projectId, mediaIds, outputFileName },
+    request: { projectId, renderPlan, outputFileName },
   });
 }

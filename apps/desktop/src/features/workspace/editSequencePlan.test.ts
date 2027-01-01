@@ -19,12 +19,14 @@ function shot(id: string, durationMs: number, resolved = false): ScriptShot {
       sourceStartMs: 1_000,
       sourceEndMs: 1_000 + durationMs,
     };
-    composition.audio[0]!.source = {
-      kind: "media",
-      mediaId: `audio-${id}`,
-      sourceStartMs: 0,
-      sourceEndMs: durationMs,
-    };
+    composition.audio.forEach((clip, index) => {
+      clip.source = {
+        kind: "media",
+        mediaId: `audio-${id}-${index}`,
+        sourceStartMs: 0,
+        sourceEndMs: durationMs,
+      };
+    });
   }
   return {
     id,

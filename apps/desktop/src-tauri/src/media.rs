@@ -1645,6 +1645,7 @@ pub(crate) struct RenderInputAsset {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) path: PathBuf,
+    pub(crate) kind: String,
     pub(crate) duration_ms: Option<u64>,
 }
 
@@ -1652,6 +1653,7 @@ pub(crate) fn resolve_render_inputs(
     app: &tauri::AppHandle,
     project_id: &str,
     media_ids: &[String],
+    expected_kind: &str,
 ) -> Result<Vec<RenderInputAsset>, String> {
     let snapshot = load_media_library(app)?;
     let mut inputs = Vec::with_capacity(media_ids.len());
@@ -1661,8 +1663,15 @@ pub(crate) fn resolve_render_inputs(
             .iter()
             .find(|asset| asset.project_id.as_str() == project_id && asset.id.as_str() == media_id.as_str())
             .ok_or_else(|| format!("素材 {media_id} 不属于当前项目或已被移除。"))?;
-        if record.kind != "video" {
-            return Err(format!("素材「{}」不是视频，当前渲染切片只接受视频源。", record.name));
+        let kind_matches = match expected_kind {
+            "video" => record.kind == "video",
+            "audio" => record.kind == "audio"
+                || (record.kind == "video"
+                    && record.probe.as_ref().map(|probe| probe.has_audio).unwrap_or(false)),
+            _ => false,
+        };
+        if !kind_matches {
+            return Err(format!("素材「{}」不包含所需的 {expected_kind} 流。", record.name));
         }
         let canonical_path = record
             .path
@@ -1675,6 +1684,7 @@ pub(crate) fn resolve_render_inputs(
             id: record.id.clone(),
             name: record.name.clone(),
             path: canonical_path,
+            kind: expected_kind.to_string(),
             duration_ms: record.probe.as_ref().and_then(|probe| probe.duration_ms),
         });
     }

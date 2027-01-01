@@ -20,6 +20,7 @@ pub struct PrepareRenderJobRequest {
     project_id: String,
     media_ids: Vec<String>,
     output_file_name: String,
+    render_plan: serde_json::Value,
 }
 
 #[derive(Serialize)]
@@ -28,6 +29,7 @@ pub struct PreparedRenderInput {
     media_id: String,
     name: String,
     duration_ms: Option<u64>,
+    kind: String,
 }
 
 #[derive(Serialize)]
@@ -57,6 +59,171 @@ struct RenderJobManifest {
     output_path: PathBuf,
     input_paths: Vec<PathBuf>,
     media_ids: Vec<String>,
+    video_input_paths: Vec<PathBuf>,
+    audio_input_paths: Vec<PathBuf>,
+    render_plan: serde_json::Value,
+}
+
+
+fn json_number(value: &serde_json::Value, key: &str) -> Result<f64, String> {
+    let number = value.get(key).and_then(serde_json::Value::as_f64)
+        .ok_or_else(|| format!("Render Plan 缺少有效数值字段 {key}。"))?;
+    if !number.is_finite() {
+        return Err(format!("Render Plan 字段 {key} 不是有限数值。"));
+    }
+    Ok(number)
+}
+
+fn json_string<'a>(value: &'a serde_json::Value, key: &str) -> Result<&'a str, String> {
+    value.get(key).and_then(serde_json::Value::as_str)
+        .filter(|text| !text.trim().is_empty())
+        .ok_or_else(|| format!("Render Plan 缺少有效字符串字段 {key}。"))
+}
+
+fn json_array<'a>(value: &'a serde_json::Value, key: &str) -> Result<&'a Vec<serde_json::Value>, String> {
+    value.get(key).and_then(serde_json::Value::as_array)
+        .ok_or_else(|| format!("Render Plan 缺少数组字段 {key}。"))
+}
+
+struct ValidatedRenderPlan {
+    media_ids: Vec<String>,
+    video_media_ids: Vec<String>,
+    audio_media_ids: Vec<String>,
+    duration_ms: u64,
+}
+
+fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan, String> {
+    if plan.get("schemaVersion").and_then(serde_json::Value::as_u64) != Some(1)
+        || plan.get("compositionSchemaVersion").and_then(serde_json::Value::as_u64) != Some(2)
+    {
+        return Err("不支持的 Render Plan 或 Shot Composition 版本。".into());
+    }
+    let duration = json_number(plan, "durationMs")?;
+    if duration <= 0.0 || duration > u64::MAX as f64 {
+        return Err("Render Plan 总时长无效。".into());
+    }
+    let duration_ms = duration.round() as u64;
+    let shots = json_array(plan, "shots")?;
+    if shots.is_empty() {
+        return Err("Render Plan 没有镜头。".into());
+    }
+    let mut shot_ids = Vec::new();
+    let mut previous_end = 0.0;
+    for shot in shots {
+        let id = json_string(shot, "shotId")?.to_string();
+        let start = json_number(shot, "timelineStartMs")?;
+        let length = json_number(shot, "durationMs")?;
+        if start < 0.0 || length <= 0.0 || (start - previous_end).abs() > 2.0 {
+            return Err(format!("镜头 {id} 的全局时间线不连续或无效。"));
+        }
+        previous_end = start + length;
+        shot_ids.push(id);
+    }
+    if (previous_end - duration).abs() > 2.0 {
+        return Err("Render Plan 总时长与镜头时间线不一致。".into());
+    }
+
+    let mut video_ids = Vec::new();
+    let mut audio_ids = Vec::new();
+    let mut all_ids = std::collections::BTreeSet::new();
+    let video = json_array(plan, "video")?;
+    if video.is_empty() {
+        return Err("Render Plan 至少需要一个视频片段。".into());
+    }
+    for clip in video {
+        let id = json_string(clip, "id")?;
+        let media_id = json_string(clip, "mediaId")?.to_string();
+        let start = json_number(clip, "sourceStartMs")?;
+        let end = json_number(clip, "sourceEndMs")?;
+        let timeline = json_number(clip, "timelineStartMs")?;
+        let length = json_number(clip, "durationMs")?;
+        let rate = json_number(clip, "playbackRate")?;
+        if start < 0.0 || end <= start || timeline < 0.0 || length <= 0.0 || rate <= 0.0
+            || timeline + length > duration + 2.0
+            || ((end - start) - length * rate).abs() > 2.0
+        {
+            return Err(format!("视频片段 {id} 的源时间、时间线或变速参数无效。"));
+        }
+        let crop = clip.get("crop").ok_or_else(|| format!("视频片段 {id} 缺少裁切参数。"))?;
+        let x = json_number(crop, "x")?;
+        let y = json_number(crop, "y")?;
+        let width = json_number(crop, "width")?;
+        let height = json_number(crop, "height")?;
+        if x < 0.0 || y < 0.0 || width <= 0.0 || height <= 0.0
+            || x + width > 1.0 || y + height > 1.0
+        {
+            return Err(format!("视频片段 {id} 的裁切范围超出归一化画布。"));
+        }
+        video_ids.push(media_id.clone());
+        all_ids.insert(media_id);
+    }
+
+    for clip in json_array(plan, "audio")? {
+        let id = json_string(clip, "id")?;
+        let media_id = json_string(clip, "mediaId")?.to_string();
+        let start = json_number(clip, "sourceStartMs")?;
+        let end = json_number(clip, "sourceEndMs")?;
+        let timeline = json_number(clip, "timelineStartMs")?;
+        let length = json_number(clip, "durationMs")?;
+        let gain = json_number(clip, "gainDb")?;
+        let fade_in = json_number(clip, "fadeInMs")?;
+        let fade_out = json_number(clip, "fadeOutMs")?;
+        if start < 0.0 || end <= start || timeline < 0.0 || length <= 0.0
+            || timeline + length > duration + 2.0
+            || ((end - start) - length).abs() > 2.0
+            || fade_in < 0.0 || fade_out < 0.0 || fade_in + fade_out > length
+            || !gain.is_finite()
+        {
+            return Err(format!("音频片段 {id} 的源时间、时间线或混音参数无效。"));
+        }
+        audio_ids.push(media_id.clone());
+        all_ids.insert(media_id);
+    }
+
+    for cue in json_array(plan, "subtitles")? {
+        let id = json_string(cue, "id")?;
+        let _ = json_string(cue, "text")?;
+        let start = json_number(cue, "startMs")?;
+        let end = json_number(cue, "endMs")?;
+        if start < 0.0 || end <= start || end > duration + 2.0 {
+            return Err(format!("字幕 {id} 的时间范围无效。"));
+        }
+    }
+
+    for transition in json_array(plan, "transitions")? {
+        let id = json_string(transition, "id")?;
+        let from = json_string(transition, "fromShotId")?;
+        let to = json_string(transition, "toShotId")?;
+        let from_index = shot_ids.iter().position(|shot| shot == from);
+        let to_index = shot_ids.iter().position(|shot| shot == to);
+        if !matches!((from_index, to_index), (Some(a), Some(b)) if b == a + 1) {
+            return Err(format!("转场 {id} 必须引用时间线上相邻的镜头。"));
+        }
+        let transition_ms = json_number(transition, "durationMs")?;
+        if transition_ms < 0.0 {
+            return Err(format!("转场 {id} 的时长无效。"));
+        }
+    }
+
+    let declared = json_array(plan, "mediaIds")?;
+    let mut declared_ids = std::collections::BTreeSet::new();
+    for item in declared {
+        let id = item.as_str().filter(|text| !text.trim().is_empty())
+            .ok_or_else(|| "Render Plan mediaIds 包含无效素材标识。".to_string())?;
+        if !declared_ids.insert(id.to_string()) {
+            return Err(format!("Render Plan 包含重复素材标识 {id}。"));
+        }
+    }
+    if declared_ids != all_ids {
+        return Err("Render Plan mediaIds 与视频/音频轨道引用不一致。".into());
+    }
+
+    Ok(ValidatedRenderPlan {
+        media_ids: declared_ids.into_iter().collect(),
+        video_media_ids: video_ids,
+        audio_media_ids: audio_ids,
+        duration_ms,
+    })
 }
 
 fn validate_output_file_name(value: &str) -> Result<(), String> {
@@ -90,7 +257,8 @@ fn validate_request(request: &PrepareRenderJobRequest) -> Result<(), String> {
             return Err("渲染输入包含空素材标识、过长标识或重复素材。".into());
         }
     }
-    validate_output_file_name(&request.output_file_name)
+    validate_output_file_name(&request.output_file_name)?;
+    validate_render_plan(&request.render_plan).map(|_| ())
 }
 
 fn ffmpeg_version(ffmpeg_path: &PathBuf) -> Result<String, String> {
@@ -144,7 +312,9 @@ pub fn render_prepare_job(
 ) -> Result<PreparedRenderJob, String> {
     validate_request(&request)?;
     let project_id = request.project_id.trim().to_string();
-    let inputs = media::resolve_render_inputs(&app, &project_id, &request.media_ids)?;
+    let validated_plan = validate_render_plan(&request.render_plan)?;
+    let video_inputs = media::resolve_render_inputs(&app, &project_id, &validated_plan.video_media_ids, "video")?;
+    let audio_inputs = media::resolve_render_inputs(&app, &project_id, &validated_plan.audio_media_ids, "audio")?;
     let ffmpeg_path = media::find_ffmpeg()?;
     let version = ffmpeg_version(&ffmpeg_path)?;
 
@@ -179,8 +349,10 @@ pub fn render_prepare_job(
         ffmpeg_path,
         ffmpeg_version: version.clone(),
         output_path: output_path.clone(),
-        input_paths: inputs.iter().map(|input| input.path.clone()).collect(),
-        media_ids: inputs.iter().map(|input| input.id.clone()).collect(),
+        media_ids: validated_plan.media_ids.clone(),
+        video_input_paths: video_inputs.iter().map(|input| input.path.clone()).collect(),
+        audio_input_paths: audio_inputs.iter().map(|input| input.path.clone()).collect(),
+        render_plan: request.render_plan.clone(),
     };
     write_manifest(&jobs_dir.join(format!("{job_id}.json")), &manifest)?;
 
@@ -192,18 +364,16 @@ pub fn render_prepare_job(
         created_at_ms,
         ffmpeg_version: version,
         output_path: output_path.to_string_lossy().into_owned(),
-        inputs: inputs
-            .into_iter()
-            .map(|input| PreparedRenderInput {
-                media_id: input.id,
-                name: input.name,
-                duration_ms: input.duration_ms,
-            })
-            .collect(),
+        inputs: video_inputs.into_iter().chain(audio_inputs).map(|input| PreparedRenderInput {
+            media_id: input.id,
+            name: input.name,
+            duration_ms: input.duration_ms,
+            kind: input.kind,
+        }).collect(),
         limitations: vec![
             "当前仅完成任务准备和输入快照，不会启动 FFmpeg 或生成视频。".into(),
-            "尚未将版本化 Shot Composition 编译为裁切、变速、转场、混音和字幕滤镜图。".into(),
-            "执行前仍需重新验证源文件存在性及其内容未发生变化。".into(),
+            "Render Plan 已完成结构校验，但 FFmpeg 滤镜图和实际执行尚未实现。".into(),
+            "执行前仍需重新验证源文件内容指纹、流信息及输出配置。".into(),
         ],
     })
 }
