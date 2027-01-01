@@ -236,6 +236,7 @@ def run_media_understanding(payload: Any) -> dict[str, Any]:
             or end_ms <= start_ms
             or not isinstance(segment["action"], str) or not segment["action"].strip()
             or len(segment["action"]) > 200
+            or not isinstance(segment["actionPhase"], str)
             or segment["actionPhase"] not in ACTION_PHASES
             or not isinstance(segment_confidence, (int, float))
             or isinstance(segment_confidence, bool)
