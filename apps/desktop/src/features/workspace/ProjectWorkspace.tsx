@@ -2023,7 +2023,15 @@ export function ProjectWorkspace({
                               "可见细节与修改线索：" + renderReview.analysis.visualDetails.join("；"),
                               "审查模型：" + renderReview.provider + " / " + renderReview.model,
                             ] : ["尚未运行自动视觉审查。"]),
-                            "请先定位反馈对应的 Shot、Visual、Audio 或 Subtitle，再提出最小必要修改；未经我确认不要直接改写其他段落。不要声称你已经观看本地视频；自动审查仅基于稀疏抽样帧。",
+                            ...(renderAudioReview?.audioAnalysis ? [
+                              "成片音频平均响度：" + renderAudioReview.audioAnalysis.meanVolumeDb + " dB",
+                              "成片音频峰值：" + renderAudioReview.audioAnalysis.maxVolumeDb + " dB",
+                              "成片静音区间：" + renderAudioReview.audioAnalysis.silenceSegments.map((item) => formatMediaDuration(item.startMs) + "–" + formatMediaDuration(item.endMs)).join("；"),
+                            ] : []),
+                            ...(renderAudioReview?.transcription ? [
+                              "成片语音转写：" + renderAudioReview.transcription.segments.slice(0, 80).map((item) => formatMediaDuration(item.startMs) + " " + item.text).join("；"),
+                            ] : []),
+                            "请先定位反馈对应的 Shot、Visual、Audio 或 Subtitle，再提出最小必要修改；未经我确认不要直接改写其他段落。不要声称你已经连续观看或听完整本地视频；视觉审查基于稀疏抽样帧，音频审查仅含电平/静音分析与可选本地转写。",
                           ].join("\n"),
                         })}
                       >
