@@ -115,7 +115,9 @@ export function ProjectWorkspace({
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
   const [transcribingIds, setTranscribingIds] = useState<string[]>([]);
-  const [transcriptionStatus, setTranscriptionStatus] = useState<MediaTranscriptionStatus | null>(null);
+  const [transcriptionStatus, setTranscriptionStatus] = useState<MediaTranscriptionStatus | null>(
+    null,
+  );
   const [thumbnailLoadingIds, setThumbnailLoadingIds] = useState<string[]>([]);
   const [thumbnailGeneratingIds, setThumbnailGeneratingIds] = useState<string[]>([]);
   const [sceneThumbnailsByAsset, setSceneThumbnailsByAsset] = useState<
