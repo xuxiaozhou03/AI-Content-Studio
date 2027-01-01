@@ -693,7 +693,8 @@ export function ProjectWorkspace({
                           </small>
                           <small>
                             {asset.shotUnderstanding.provider} · {asset.shotUnderstanding.model} ·
-                            {asset.shotUnderstanding.frameTimestampsMs.length} 张关键帧
+                            {asset.shotUnderstanding.frameTimestampsMs.length} 张关键帧 ·
+                            {new Date(asset.shotUnderstanding.analyzedAtMs).toLocaleString()}
                           </small>
                         </div>
                         {asset.shotUnderstanding.analysis.subjects.length > 0 && (
