@@ -91,6 +91,20 @@ function inspectComposition(shot: ScriptShot, composition: ShotComposition): str
     ) {
       warnings.push("Visual 时间或播放速度无效");
     }
+    if (
+      !Number.isFinite(clip.crop.x) ||
+      !Number.isFinite(clip.crop.y) ||
+      !Number.isFinite(clip.crop.width) ||
+      !Number.isFinite(clip.crop.height) ||
+      clip.crop.x < 0 ||
+      clip.crop.y < 0 ||
+      clip.crop.width <= 0 ||
+      clip.crop.height <= 0 ||
+      clip.crop.x + clip.crop.width > 1 ||
+      clip.crop.y + clip.crop.height > 1
+    ) {
+      warnings.push("Visual 裁切范围无效");
+    }
   }
   for (const clip of composition.audio) {
     if (clip.source.kind === "pending-generation") {
@@ -98,14 +112,36 @@ function inspectComposition(shot: ScriptShot, composition: ShotComposition): str
     } else if (clip.source.kind === "unresolved") {
       warnings.push(`Audio 待匹配：${clip.source.searchIntent}`);
     } else if (
+      !Number.isFinite(clip.source.sourceStartMs) ||
+      !Number.isFinite(clip.source.sourceEndMs) ||
       clip.source.sourceStartMs < 0 ||
       clip.source.sourceEndMs <= clip.source.sourceStartMs
     ) {
       warnings.push("Audio 源时间范围无效");
     }
+    if (
+      !Number.isFinite(clip.timelineStartMs) ||
+      !Number.isFinite(clip.durationMs) ||
+      clip.timelineStartMs < 0 ||
+      clip.durationMs <= 0
+    ) {
+      warnings.push("Audio 时间范围无效");
+    }
   }
   for (const cue of composition.subtitle) {
-    if (cue.startMs < 0 || cue.endMs <= cue.startMs) warnings.push("Subtitle 时间范围无效");
+    if (
+      !Number.isFinite(cue.startMs) ||
+      !Number.isFinite(cue.endMs) ||
+      cue.startMs < 0 ||
+      cue.endMs <= cue.startMs
+    ) warnings.push("Subtitle 时间范围无效");
+  }
+  for (const line of composition.script) {
+    if (
+      (line.startMs !== undefined && (!Number.isFinite(line.startMs) || line.startMs < 0)) ||
+      (line.endMs !== undefined && (!Number.isFinite(line.endMs) || line.endMs < 0)) ||
+      (line.startMs !== undefined && line.endMs !== undefined && line.endMs <= line.startMs)
+    ) warnings.push("Script 时间范围无效");
   }
   if (!shot.script.trim() && composition.script.length === 0) {
     warnings.push("没有 Script 旁白或对白内容");
@@ -233,10 +269,14 @@ export function buildEditSequencePlan(
     }
   }
 
-  const hasPendingVisual = visual.some((clip) => clip.source.kind === "unresolved");
+  const hasPendingVisual = shots.some((shot) => shot.sourceStatus !== "resolved");
   const hasPendingAudio = audio.some((clip) => clip.source.kind !== "media");
   const hasStructuralErrors = warnings.some((warning) =>
-    warning.includes("无效") || warning.includes("缺少结构化 Composition") || warning.includes("不存在的镜头"),
+    warning.includes("无效") ||
+    warning.includes("缺少 Visual") ||
+    warning.includes("没有有效时间长度") ||
+    warning.includes("缺少结构化 Composition") ||
+    warning.includes("不存在的镜头"),
   );
 
   return {
