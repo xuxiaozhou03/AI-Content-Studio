@@ -145,6 +145,7 @@ export function ProjectWorkspace({
     thumbnailLoadingIds.length > 0 ||
     thumbnailGeneratingIds.length > 0;
   const mediaAudioAnalysisAvailable = isMediaAudioAnalysisAvailable();
+  const mediaQualityAnalysisAvailable = isMediaQualityAnalysisAvailable();
   const mediaImportAvailable = isMediaImportAvailable();
   const mediaProbeAvailable = isMediaProbeAvailable();
   const mediaSceneAnalysisAvailable = isMediaSceneAnalysisAvailable();
@@ -632,7 +633,9 @@ export function ProjectWorkspace({
                           <small>
                             黑帧区间：{asset.qualityAnalysis.blackSegments
                               .slice(0, 6)
-                              .map((segment) => `${formatMediaDuration(segment.startMs)}–${formatMediaDuration(segment.endMs)}`)
+                              .map((segment) =>
+                                `${formatMediaDuration(segment.startMs)}–${formatMediaDuration(segment.endMs)}`,
+                              )
                               .join("、")}
                           </small>
                         )}
@@ -866,7 +869,7 @@ export function ProjectWorkspace({
                         className="project-media-probe-button"
                         type="button"
                         disabled={
-                          !isMediaQualityAnalysisAvailable() ||
+                          !mediaQualityAnalysisAvailable ||
                           asset.availability !== "available" ||
                           !asset.probe?.hasVideo ||
                           mediaOperationInProgress
