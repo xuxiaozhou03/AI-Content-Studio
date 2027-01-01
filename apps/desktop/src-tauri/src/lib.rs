@@ -374,6 +374,7 @@ fn runtime_search_online_video_assets(
 #[serde(rename_all = "camelCase")]
 struct OnlineAssetDownloadRequest {
     project_id: String,
+    provider: String,
     provider_asset_id: String,
     download_url: String,
     source_page_url: String,
@@ -394,18 +395,29 @@ fn runtime_download_and_import_online_video(
     if request.project_id.trim().is_empty() || request.project_id.len() > 256 {
         return Err("项目标识无效。".into());
     }
-    if request.provider_asset_id.trim().is_empty()
+    let valid_provider_metadata = match request.provider.as_str() {
+        "pexels" => {
+            request.source_page_url.starts_with("https://www.pexels.com/video/")
+                && request.license_name == "Pexels License"
+                && request.license_url == "https://www.pexels.com/license/"
+                && request.creator_url.as_ref().is_none_or(|value| value.starts_with("https://www.pexels.com/"))
+        }
+        "pixabay" => {
+            request.source_page_url.starts_with("https://pixabay.com/videos/")
+                && request.license_name == "Pixabay Content License"
+                && request.license_url == "https://pixabay.com/service/license-summary/"
+                && request.creator_url.as_ref().is_none_or(|value| value.starts_with("https://pixabay.com/users/"))
+        }
+        _ => false,
+    };
+    if !valid_provider_metadata
+        || request.provider_asset_id.trim().is_empty()
         || request.provider_asset_id.len() > 64
         || request.search_query.trim().is_empty()
         || request.search_query.chars().count() > 180
-        || !request.source_page_url.starts_with("https://www.pexels.com/video/")
         || request.source_page_url.len() > 2048
         || request.creator_name.as_ref().is_some_and(|value| value.len() > 256)
-        || request.creator_url.as_ref().is_some_and(|value| {
-            !value.starts_with("https://www.pexels.com/") || value.len() > 2048
-        })
-        || request.license_name != "Pexels License"
-        || request.license_url != "https://www.pexels.com/license/"
+        || request.creator_url.as_ref().is_some_and(|value| value.len() > 2048)
     {
         return Err("在线素材来源或许可信息无效。".into());
     }
@@ -418,6 +430,7 @@ fn runtime_download_and_import_online_video(
     let destination = directory.join(format!("{}.mp4", Uuid::new_v4()));
     let (port, token) = runtime_connection(&process)?;
     let payload = serde_json::json!({
+        "provider": request.provider,
         "downloadUrl": request.download_url,
         "destinationPath": destination.to_string_lossy(),
     });
@@ -437,7 +450,7 @@ fn runtime_download_and_import_online_video(
     }
 
     let source = media::MediaAssetSource {
-        provider: "pexels".into(),
+        provider: request.provider,
         provider_asset_id: request.provider_asset_id,
         source_page_url: request.source_page_url,
         creator_name: request.creator_name,
