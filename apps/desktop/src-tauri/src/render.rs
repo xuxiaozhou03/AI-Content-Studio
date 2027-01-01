@@ -608,6 +608,7 @@ fn validate_render_output(
     plan: &serde_json::Value,
     expected_width: u32,
     expected_height: u32,
+    expected_frame_rate: f64,
     expected_duration_ms: u64,
 ) -> Result<(), String> {
     if !probe.has_video {
@@ -620,11 +621,10 @@ fn validate_render_output(
         ));
     }
     let actual_duration = probe.duration_ms.ok_or_else(|| "ffprobe 未能读取成片时长。".to_string())?;
-    let frame_rate = plan["video"].as_array()
-        .and_then(|clips| clips.first())
-        .and_then(|_| Some(30.0_f64))
-        .unwrap_or(30.0);
-    let tolerance_ms = (1000.0 / frame_rate).ceil().max(100.0) as u64;
+    if !expected_frame_rate.is_finite() || expected_frame_rate < 1.0 || expected_frame_rate > 120.0 {
+        return Err("渲染任务的目标帧率无效。".into());
+    }
+    let tolerance_ms = (1000.0 / expected_frame_rate).ceil().max(100.0) as u64;
     if actual_duration.abs_diff(expected_duration_ms) > tolerance_ms {
         return Err(format!(
             "成片时长不符合预期：期望 {} ms，实际 {} ms（容差 {} ms）。",
@@ -783,6 +783,7 @@ pub async fn render_execute_job(
                 &manifest.render_plan,
                 manifest.output_width,
                 manifest.output_height,
+                manifest.output_frame_rate,
                 validated_plan.duration_ms,
             )
         }) {
@@ -863,7 +864,7 @@ mod tests {
             has_audio: true,
             format_name: Some("mov,mp4,m4a,3gp,3g2,mj2".into()),
         };
-        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 4_000).is_ok());
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_ok());
     }
 
     #[test]
