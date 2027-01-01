@@ -1128,6 +1128,7 @@ pub fn media_import_files(
             imported_at_ms,
             probe: None,
             scene_analysis: None,
+            audio_analysis: None,
         });
         imported_count += 1;
     }
