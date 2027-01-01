@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::{
     env,
+    io::Read,
     fs::{self, File},
     io::Write,
     path::PathBuf,
@@ -317,15 +318,15 @@ pub struct MediaShotRecord {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAssetSource {
-    provider: String,
-    provider_asset_id: String,
-    source_page_url: String,
-    creator_name: Option<String>,
-    creator_url: Option<String>,
-    license_name: String,
-    license_url: String,
-    search_query: String,
-    downloaded_at_ms: u64,
+    pub(crate) provider: String,
+    pub(crate) provider_asset_id: String,
+    pub(crate) source_page_url: String,
+    pub(crate) creator_name: Option<String>,
+    pub(crate) creator_url: Option<String>,
+    pub(crate) license_name: String,
+    pub(crate) license_url: String,
+    pub(crate) search_query: String,
+    pub(crate) downloaded_at_ms: u64,
 }
 
 #[derive(Serialize, Clone)]
@@ -2266,9 +2267,12 @@ pub(crate) fn import_downloaded_online_asset(
     if metadata.len() < 12 || metadata.len() > 350 * 1024 * 1024 {
         return Err("下载文件大小不符合在线素材安全限制。".into());
     }
-    let header = fs::read(&canonical_file)
+    let mut header = [0_u8; 64];
+    let mut file = File::open(&canonical_file)
         .map_err(|error| format!("无法验证下载文件：{error}"))?;
-    if header.len() < 12 || !header[..64.min(header.len())].windows(4).any(|part| part == b"ftyp") {
+    let header_len = file.read(&mut header)
+        .map_err(|error| format!("无法验证下载文件：{error}"))?;
+    if header_len < 12 || !header[..header_len].windows(4).any(|part| part == b"ftyp") {
         return Err("下载文件不是有效的 MP4 视频。".into());
     }
 
