@@ -82,6 +82,24 @@ describe("creator-confirmed render review edits", () => {
     expect(updatedShot.composition?.audio).toEqual(shot.composition?.audio);
   });
 
+  it("supports legacy subtitle text only when no structured subtitle cues exist", () => {
+    const shot = {
+      ...document.segments[0]!.shots[0]!,
+      subtitle: "旧版字幕",
+      composition: { ...document.segments[0]!.shots[0]!.composition!, subtitle: [] },
+    };
+    const proposal = parseReviewEditProposal(JSON.stringify({
+      field: "subtitle", itemId: "legacy", expectedBefore: "旧版字幕",
+      proposedAfter: "更新后的字幕", rationale: "修正识别差异",
+    }), "finding-legacy", "shot-1", shot, 5_000)!;
+    const updated = applyReviewEditProposal({
+      ...document,
+      segments: [{ ...document.segments[0]!, shots: [shot] }],
+    }, proposal)!;
+    expect(updated.segments[0]?.shots[0]?.subtitle).toBe("更新后的字幕");
+    expect(updated.segments[0]?.shots[0]?.composition?.subtitle).toEqual([]);
+  });
+
   it("rejects script changes that would leave confirmed voiceover media out of sync", () => {
     const shot = document.segments[0]!.shots[0]!;
     const withRecordedVoice = {
