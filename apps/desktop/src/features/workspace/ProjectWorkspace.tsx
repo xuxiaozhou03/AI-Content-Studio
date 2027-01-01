@@ -145,7 +145,17 @@ function describeReviewProposalBefore(
   proposal: ReviewEditProposal,
   assets: MediaAssetSummary[],
 ): string {
-  if (proposal.field === "audio-mix") return proposal.expectedBefore;
+  if (proposal.field === "audio-mix") {
+    try {
+      const mix = JSON.parse(proposal.expectedBefore) as { gainDb?: number; fadeInMs?: number; fadeOutMs?: number };
+      if (Number.isFinite(mix.gainDb) && Number.isFinite(mix.fadeInMs) && Number.isFinite(mix.fadeOutMs)) {
+        return String(mix.gainDb) + " dB · 淡入 " + mix.fadeInMs + " ms · 淡出 " + mix.fadeOutMs + " ms";
+      }
+    } catch {
+      // Fall back to the exact snapshot for diagnostics.
+    }
+    return proposal.expectedBefore;
+  }
   if (proposal.field !== "visual-source") return proposal.expectedBefore;
   try {
     const source = JSON.parse(proposal.expectedBefore) as { kind?: string; mediaId?: string; searchIntent?: string };
@@ -475,7 +485,7 @@ export function ProjectWorkspace({
           "你是严谨的剪辑修改提案 Agent。针对一个已经映射到最终成片时间线的问题，只能提出一项最小修改；可修改 Script 文本、Subtitle 文本、替换一个 Visual 片段的源素材，或调整一个非语音 Audio 层的混音参数。",
           "只允许 field 为 script、subtitle、visual-source 或 audio-mix。audio-mix 只能调整 kind 为 music、ambience、sound-effect 的 Audio Clip 的 gainDb、fadeInMs、fadeOutMs，不得改变 source、时间线位置、时长、Audio 类型或其他轨道。gainDb 必须在 -60 到 12 dB，fadeInMs/fadeOutMs 必须是 0 到该 Clip.durationMs 的整数。expectedBefore 必须是目标 Clip 当前 {gainDb,fadeInMs,fadeOutMs} 对象按该键顺序 JSON.stringify 的完整字符串。audio-mix 输出 audioGainDb、audioFadeInMs、audioFadeOutMs。不得调整 voiceover/dialogue，避免改动人声录音。visual-source 只能替换目标 Visual Clip 的视频素材和源片段区间；不得改变 Clip 的时间线位置、时长、播放速度、裁切、其他 Visual、Audio、字幕或镜头顺序。不得生成多个改动。",
           "Script/Subtitle 的 itemId 必须从输入结构中原样选择；仅当 composition.subtitle 为空且 legacySubtitle 非空时，subtitle 可用 legacy。expectedBefore 必须逐字复制目标原文。visual-source 的 itemId 必须是 composition.visual[].id，expectedBefore 必须是该 Clip 当前 source 对象的 JSON 字符串；sourceMediaId 必须来自 availableVideoAssets，sourceStartMs/sourceEndMs 必须落在该素材时长内，且源区间长度不得短于 Clip.durationMs * playbackRate。visual-source 输出还需 sourceMediaId、sourceStartMs、sourceEndMs，proposedAfter 写清替换后的素材名称。不得改动时间线参数。",
-          "若没有明确且安全的 Script/Subtitle 目标，返回 {\"notApplicable\":true,\"reason\":\"...\"}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
+          "若没有明确且安全的允许类型目标（Script、Subtitle、Visual 或 Audio），返回 {\"notApplicable\":true,\"reason\":\"...\"}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
           "严格 JSON 输出字段：field、itemId、expectedBefore、proposedAfter、rationale；visual-source 另含 sourceMediaId、sourceStartMs、sourceEndMs；audio-mix 另含 audioGainDb、audioFadeInMs、audioFadeOutMs。无安全方案时返回包含 notApplicable=true 与 reason 的 JSON 对象。不要 Markdown，不要直接修改项目。",
         ].join("\n"),
         context: JSON.stringify({
