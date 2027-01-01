@@ -98,6 +98,7 @@ export interface MediaTranscriptionStatus {
 export interface MediaShotUnderstandingSummary {
   provider: "openai" | "anthropic";
   model: string;
+  promptVersion: string;
   frameTimestampsMs: number[];
   analysis: MediaUnderstandingAnalysis;
   analyzedAtMs: number;
