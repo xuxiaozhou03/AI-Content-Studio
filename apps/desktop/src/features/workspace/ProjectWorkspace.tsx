@@ -151,6 +151,7 @@ export function ProjectWorkspace({
   >({});
   const [onlineSearchingIds, setOnlineSearchingIds] = useState<string[]>([]);
   const [onlineDownloadingIds, setOnlineDownloadingIds] = useState<string[]>([]);
+  const [onlineAssetAssessments, setOnlineAssetAssessments] = useState<Record<string, { score: number; verdict: string; reasons: string[]; gaps: string[] }>>({});
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
@@ -366,33 +367,63 @@ export function ProjectWorkspace({
       setOnlineSearchingIds((current) => current.filter((id) => id !== request.shotId));
     }
   }
-  async function downloadOnlineAssetForShot(asset: OnlineVideoAsset) {
+  async function downloadOnlineAssetForShot(
+    asset: OnlineVideoAsset,
+    request: (typeof shotMatchResults)[number]["request"],
+  ) {
     const downloadId = `${asset.provider}:${asset.id}`;
+    const assessmentKey = `${request.shotId}:${downloadId}`;
     if (!asset.downloadUrl || onlineDownloadingIds.includes(downloadId)) return;
     setOnlineDownloadingIds((current) => [...current, downloadId]);
     setMediaError(null);
     try {
       const imported = await downloadAndImportOnlineVideo(project.id, asset);
-      setMediaAssets((current) => [
-        imported,
-        ...current.filter((item) => item.id !== imported.id),
-      ]);
-      setMediaMessage(
-        `已下载并加入素材库：${imported.name}。来源、作者和许可信息已随素材保存。`,
-      );
+      setMediaAssets((current) => [imported, ...current.filter((item) => item.id !== imported.id)]);
+      setMediaMessage(`已下载并加入素材库：${imported.name}。来源、作者和许可信息已随素材保存。`);
       try {
         const probed = await probeProjectMedia(project.id, imported.id);
         setMediaAssets((current) => current.map((item) => item.id === probed.id ? probed : item));
         const segmented = await detectProjectMediaScenes(project.id, imported.id);
         setMediaAssets((current) => current.map((item) => item.id === segmented.id ? segmented : item));
-        setMediaMessage(
-          `素材已入库并完成媒体探测与镜头切分：${segmented.name}。正在继续进行多模态镜头理解…`,
-        );
+        setMediaMessage(`素材已入库并完成媒体探测与镜头切分：${segmented.name}。正在继续进行多模态镜头理解…`);
         await understandMedia(imported.id);
+        const analyzedAssets = await listProjectMedia(project.id);
+        const analyzed = analyzedAssets.find((item) => item.id === imported.id);
+        if (analyzed) setMediaAssets((current) => current.map((item) => item.id === analyzed.id ? analyzed : item));
+        const visualEvidence = analyzed?.shots?.length
+          ? analyzed.shots.map((shot) => ({ startMs: shot.startMs, endMs: shot.endMs, analysis: shot.humanReview?.reviewedAnalysis ?? shot.analysis }))
+          : analyzed?.shotUnderstanding?.analysis
+            ? [{ startMs: 0, endMs: analyzed.probe?.durationMs ?? null, analysis: analyzed.shotUnderstanding.humanReview?.reviewedAnalysis ?? analyzed.shotUnderstanding.analysis }]
+            : [];
+        if (visualEvidence.length > 0) {
+          try {
+            const providers = await getAgentProviders();
+            const provider = providers.providers.find((item) => item.executable)?.id;
+            if (provider) {
+              const assessment = await runAgent({
+                provider,
+                prompt: "你是严谨的视频素材剪辑评估 Agent。比较脚本镜头意图与已由多模态模型从真实视频帧提取的视觉证据。只根据提供的证据判断，不得推测未观察到的动作或场景。输出 JSON 对象：score(0-100整数)、verdict(强匹配/部分匹配/弱匹配/证据不足)、reasons(最多3条简短证据)、gaps(最多3条缺失或风险)。如果只是主题相似但动作不符，必须降低分数。不要把技术质量、标题关键词或许可状态当作视觉匹配证据。只返回 JSON，不要 Markdown。",
+                context: `镜头标题：${request.shotTitle}\n段落：${request.beatTitle}\n脚本意图：${request.intent.slice(0, 1600)}\n素材来源：${asset.provider}\n已分析视觉证据：${JSON.stringify(visualEvidence).slice(0, 12000)}`,
+              });
+              if ("assistantMessage" in assessment) {
+                const normalized = assessment.assistantMessage.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+                const parsed: unknown = JSON.parse(normalized);
+                if (parsed && typeof parsed === "object") {
+                  const value = parsed as Record<string, unknown>;
+                  const score = typeof value.score === "number" && Number.isFinite(value.score) ? Math.max(0, Math.min(100, Math.round(value.score))) : null;
+                  const verdict = typeof value.verdict === "string" ? value.verdict.slice(0, 40) : "证据不足";
+                  const reasons = Array.isArray(value.reasons) ? value.reasons.filter((item): item is string => typeof item === "string").slice(0, 3) : [];
+                  const gaps = Array.isArray(value.gaps) ? value.gaps.filter((item): item is string => typeof item === "string").slice(0, 3) : [];
+                  if (score !== null) setOnlineAssetAssessments((current) => ({ ...current, [assessmentKey]: { score, verdict, reasons, gaps } }));
+                }
+              }
+            }
+          } catch {
+            setMediaMessage(`素材已完成镜头理解：${imported.name}。意图匹配评估暂不可用，可稍后重试。`);
+          }
+        }
       } catch (analysisError) {
-        setMediaMessage(
-          `素材已安全下载并入库，但自动探测/镜头切分未完成：${analysisError instanceof Error ? analysisError.message : "未知错误"}。可在素材区重试分析。`,
-        );
+        setMediaMessage(`素材已安全下载并入库，但自动探测/镜头切分未完成：${analysisError instanceof Error ? analysisError.message : "未知错误"}。可在素材区重试分析。`);
       }
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "在线素材下载或入库失败。");
@@ -400,7 +431,6 @@ export function ProjectWorkspace({
       setOnlineDownloadingIds((current) => current.filter((id) => id !== downloadId));
     }
   }
-
   function applyMediaCandidate(
     shotId: string,
     candidate: Parameters<typeof applyShotMatchCandidate>[2],
@@ -1955,12 +1985,20 @@ export function ProjectWorkspace({
                               <small>{asset.creatorName ? <>作者：<a href={asset.creatorUrl ?? asset.pageUrl} target="_blank" rel="noreferrer">{asset.creatorName}</a></> : "作者未标注"}</small>
                               <small>搜索命中：{asset.searchQuery}</small>
                               <a href={asset.pageUrl} target="_blank" rel="noreferrer">查看原始素材与授权信息</a>
+                              {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`] && (
+                                <div className="project-media-online-assessment">
+                                  <strong>视觉理解后的意图匹配 · {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`].score}/100 · {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`].verdict}</strong>
+                                  {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`].reasons.map((reason, index) => <small key={`reason-${index}`}>证据：{reason}</small>)}
+                                  {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`].gaps.map((gap, index) => <small key={`gap-${index}`}>缺口：{gap}</small>)}
+                                  <small>这是基于抽样帧理解结果的辅助判断，不是自动剪辑决定；请预览后再应用。</small>
+                                </div>
+                              )}
                               {asset.downloadUrl && (
                                 <button
                                   type="button"
                                   className="project-media-probe-button"
                                   disabled={onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`)}
-                                  onClick={() => void downloadOnlineAssetForShot(asset)}
+                                  onClick={() => void downloadOnlineAssetForShot(asset, request)}
                                 >
                                   {onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`) ? "正在下载并入库…" : "下载、入库并理解镜头"}
                                 </button>
