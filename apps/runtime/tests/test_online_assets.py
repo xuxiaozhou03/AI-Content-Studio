@@ -172,6 +172,25 @@ class OnlineAssetSearchTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "provider_not_configured")
         open_url.assert_not_called()
 
+    def test_rejects_non_string_orientation_without_runtime_type_error(self) -> None:
+        for orientation in ([], {}, 1):
+            with self.subTest(orientation=orientation):
+                with self.assertRaises(AgentError) as raised:
+                    search_online_video_assets({"query": "rainy city", "orientation": orientation})
+                self.assertEqual(raised.exception.code, "invalid_orientation")
+
+    def test_rejects_non_string_download_provider_without_runtime_type_error(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            for provider in ([], {}, 1):
+                with self.subTest(provider=provider):
+                    with self.assertRaises(AgentError) as raised:
+                        download_online_video_asset({
+                            "provider": provider,
+                            "downloadUrl": "https://videos.pexels.com/video-files/123/123.mp4",
+                            "destinationPath": os.path.join(directory, "stock.mp4"),
+                        })
+                    self.assertEqual(raised.exception.code, "unsupported_provider")
+
     def test_rejects_invalid_orientation_and_excessive_search_terms(self) -> None:
         with self.assertRaises(AgentError):
             search_online_video_assets({"query": "rainy city", "orientation": "vertical"})
