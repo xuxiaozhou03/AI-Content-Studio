@@ -55,7 +55,6 @@ describe("Shot composition", () => {
     expect(getShotCompositionIssues(composition)).toHaveLength(1);
   });
 
-
   it("supports multiple timed Visual clips and independent Subtitle cues in one Shot", () => {
     const composition = createShotCompositionPlan({
       shotId: "shot-multi",
@@ -92,7 +91,6 @@ describe("Shot composition", () => {
       expect.arrayContaining(["画面素材待匹配：人物停下手中动作的中近景"]),
     );
   });
-
 
   it("resolves legacy Shot text fields into the structured four-dimension model", () => {
     const composition = resolveShotComposition(
