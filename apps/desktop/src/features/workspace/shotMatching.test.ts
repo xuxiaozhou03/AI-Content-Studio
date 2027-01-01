@@ -124,7 +124,7 @@ describe("script-to-media shot retrieval", () => {
     };
     const request = buildShotMatchRequests(resolved)[0]!;
     expect(request.currentMediaIds).toEqual(["media-existing"]);
-    expect(matchShotRequestsToMedia([request], [asset({ id: "media-existing" }), asset({ id: "alternative" })])[0].candidates.map((item) => item.assetId)).toEqual(["alternative"]);
+    expect(matchShotRequestsToMedia([request], [asset({ id: "media-existing" }), asset({ id: "alternative" })])[0]!.candidates.map((item) => item.assetId)).toEqual(["alternative"]);
   });
 
   it("ranks semantically relevant analyzed footage and explains the match", () => {
@@ -222,7 +222,7 @@ describe("script-to-media shot retrieval", () => {
     expect(locked?.segments[0]!.shots[0]!.selectionLocked).toBe(true);
     const request = buildShotMatchRequests(locked!)[0]!;
     expect(request.selectionLocked).toBe(true);
-    expect(matchShotRequestsToMedia([request], [asset()])[0].candidates).toEqual([]);
+    expect(matchShotRequestsToMedia([request], [asset()])[0]!.candidates).toEqual([]);
     const unlocked = setShotSelectionLocked(locked!, "shot-1", false);
     expect(unlocked?.segments[0]!.shots[0]!.selectionLocked).toBe(false);
   });
