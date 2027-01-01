@@ -2704,7 +2704,7 @@ export function ProjectWorkspace({
                     candidates.slice(0, 3).map((candidate) => (
                       <div className="project-media-match-candidate" key={`${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`}>
                         <strong>{candidate.assetName}{candidate.confirmedActionSegment ? ` · 已确认动作：${candidate.confirmedActionSegment.action}` : candidate.shotId ? ` · Shot ${formatMediaDuration(candidate.sourceStartMs)}–${formatMediaDuration(candidate.sourceEndMs)}` : ""}</strong>
-                        <span>检索参考 {candidate.score}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
+                        <span>综合匹配 {candidate.score}/100 · 时长适配 {candidate.durationFitScore}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
                         <div className="project-media-editorial-assessment">
                           <strong>剪辑准备度参考 {candidate.editorialAssessment.readinessScore}/100</strong>
                           <small>
