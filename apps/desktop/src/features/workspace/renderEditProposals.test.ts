@@ -100,6 +100,47 @@ describe("creator-confirmed render review edits", () => {
     expect(updated.segments[0]?.shots[0]?.composition?.subtitle).toEqual([]);
   });
 
+  it("proposes an existing video source replacement without changing clip geometry", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const source = shot.composition!.visual[0]!.source;
+    const assets = [{ id: "media-2", name: "城市夜景.mp4", durationMs: 12_000 }];
+    const proposal = parseReviewEditProposal(JSON.stringify({
+      field: "visual-source",
+      itemId: "visual-1",
+      expectedBefore: JSON.stringify(source),
+      proposedAfter: "城市夜景.mp4（00:00–00:05）",
+      rationale: "更贴合该镜头的夜间城市叙事",
+      sourceMediaId: "media-2",
+      sourceStartMs: 0,
+      sourceEndMs: 5_000,
+    }), "finding-visual", "shot-1", shot, 5_000, assets)!;
+    const updated = applyReviewEditProposal(document, proposal, assets)!;
+    const updatedShot = updated.segments[0]!.shots[0]!;
+    expect(updatedShot.composition!.visual[0]!.source).toMatchObject({
+      kind: "media", mediaId: "media-2", sourceStartMs: 0, sourceEndMs: 5_000,
+    });
+    expect(updatedShot.composition!.visual[0]!.timelineStartMs).toBe(0);
+    expect(updatedShot.composition!.visual[0]!.durationMs).toBe(5_000);
+    expect(updatedShot.composition!.visual[0]!.crop).toEqual(shot.composition!.visual[0]!.crop);
+    expect(updatedShot.composition!.audio).toEqual(shot.composition!.audio);
+  });
+
+  it("rejects visual replacement when the asset is unavailable, too short, or the shot is locked", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const source = shot.composition!.visual[0]!.source;
+    const raw = JSON.stringify({
+      field: "visual-source", itemId: "visual-1", expectedBefore: JSON.stringify(source),
+      proposedAfter: "新素材", rationale: "理由", sourceMediaId: "media-2",
+      sourceStartMs: 0, sourceEndMs: 5_000,
+    });
+    const validAsset = [{ id: "media-2", name: "新素材.mp4", durationMs: 5_000 }];
+    expect(parseReviewEditProposal(raw, "finding-visual", "shot-1", shot, 5_000, [])).toBeNull();
+    expect(parseReviewEditProposal(raw, "finding-visual", "shot-1", shot, 5_000, [
+      { id: "media-2", name: "新素材.mp4", durationMs: 4_000 },
+    ])).toBeNull();
+    expect(parseReviewEditProposal(raw, "finding-visual", "shot-1", { ...shot, selectionLocked: true }, 5_000, validAsset)).toBeNull();
+  });
+
   it("rejects script changes that would leave confirmed voiceover media out of sync", () => {
     const shot = document.segments[0]!.shots[0]!;
     const withRecordedVoice = {
