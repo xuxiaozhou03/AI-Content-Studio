@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import type { ScriptDocument, ScriptShot } from "../script-studio/model";
+import { createShotCompositionPlan } from "../script-studio/shot-composition";
+import { buildEditSequencePlan } from "./editSequencePlan";
+
+function shot(id: string, durationMs: number, resolved = false): ScriptShot {
+  const composition = createShotCompositionPlan({
+    shotId: id,
+    script: `旁白 ${id}`,
+    visualSearchIntent: `寻找 ${id} 画面`,
+    audioDescription: "环境声",
+    subtitleText: `字幕 ${id}`,
+    durationMs,
+  });
+  if (resolved) {
+    composition.visual[0]!.source = {
+      kind: "media",
+      mediaId: `media-${id}`,
+      sourceStartMs: 1_000,
+      sourceEndMs: 1_000 + durationMs,
+    };
+    composition.audio[0]!.source = {
+      kind: "media",
+      mediaId: `audio-${id}`,
+      sourceStartMs: 0,
+      sourceEndMs: durationMs,
+    };
+  }
+  return {
+    id,
+    title: `镜头 ${id}`,
+    shotRequest: "",
+    script: `旁白 ${id}`,
+    visual: "",
+    audio: "",
+    subtitle: "",
+    assetRequest: "",
+    composition,
+  };
+}
+
+function documentWith(shots: ScriptShot[]): ScriptDocument {
+  return {
+    brief: {
+      title: "测试",
+      topic: "剪辑",
+      viewpoint: "镜头服务叙事",
+      audience: "观众",
+      platform: "短视频",
+      durationSeconds: 20,
+    },
+    thesis: { mainThesis: "镜头服务叙事", arguments: [] },
+    beats: [],
+    direction: {
+      visualStyle: "真实",
+      narrativeStructure: "递进",
+      soundStyle: "自然",
+      productionRules: "保持来源",
+    },
+    segments: [{
+      id: "segment-1",
+      beatId: "beat-1",
+      title: "段落",
+      narration: "",
+      durationSeconds: 20,
+      shotRequest: "",
+      shots,
+    }],
+    transitions: [{
+      id: "transition-1",
+      fromShotId: shots[0]!.id,
+      toShotId: shots[1]!.id,
+      visualType: "cut",
+      durationSeconds: 0,
+      audioType: "continuous",
+      note: "动作延续",
+    }],
+  };
+}
+
+describe("multi-track edit sequence plan", () => {
+  it("flattens ordered Shots into one absolute timeline and preserves all four dimensions", () => {
+    const document = documentWith([shot("one", 3_000, true), shot("two", 2_000, true)]);
+    const plan = buildEditSequencePlan(document);
+
+    expect(plan.durationMs).toBe(5_000);
+    expect(plan.shots.map((item) => item.timelineStartMs)).toEqual([0, 3_000]);
+    expect(plan.visual.map((clip) => clip.timelineStartMs)).toEqual([0, 3_000]);
+    expect(plan.audio.map((clip) => clip.timelineStartMs)).toEqual([0, 3_000]);
+    expect(plan.subtitles.map((cue) => cue.startMs)).toEqual([0, 3_000]);
+    expect(plan.transitions).toEqual(document.transitions);
+    expect(plan.readyForRender).toBe(true);
+  });
+
+  it("marks unresolved visual and audio sources as pending instead of pretending render-ready", () => {
+    const plan = buildEditSequencePlan(documentWith([shot("one", 3_000)]));
+    expect(plan.shots[0]!.sourceStatus).toBe("pending");
+    expect(plan.readyForRender).toBe(false);
+    expect(plan.warnings.join(" ")).toContain("Visual 待匹配");
+    expect(plan.warnings.join(" ")).toContain("Audio 配音待生成");
+  });
+
+  it("blocks invalid timeline and transition references", () => {
+    const document = documentWith([shot("one", 3_000, true), shot("two", 2_000, true)]);
+    document.transitions![0]!.toShotId = "missing-shot";
+    document.segments[0]!.shots[0]!.composition!.visual[0]!.durationMs = -1;
+    const plan = buildEditSequencePlan(document);
+    expect(plan.readyForRender).toBe(false);
+    expect(plan.warnings.join(" ")).toContain("Visual 时间或播放速度无效");
+    expect(plan.warnings.join(" ")).toContain("不存在的镜头");
+  });
+
+  it("does not mutate the source ScriptDocument", () => {
+    const document = documentWith([shot("one", 3_000, true)]);
+    const original = structuredClone(document);
+    buildEditSequencePlan(document);
+    expect(document).toEqual(original);
+  });
+});
