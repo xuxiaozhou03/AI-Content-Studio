@@ -182,7 +182,12 @@ pub fn media_analyze_quality(
         let _ = fs::remove_file(&temporary);
         format!("保存分析结果失败：{error}")
     })?;
-    Ok(asset.clone())
+    let mut response = asset.clone();
+    if let Some(object) = response.as_object_mut() {
+        object.remove("path");
+        object.insert("availability".into(), serde_json::Value::String("available".into()));
+    }
+    Ok(response)
 }
 
 #[cfg(test)]
