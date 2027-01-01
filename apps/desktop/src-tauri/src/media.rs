@@ -707,7 +707,12 @@ pub fn media_analyze_audio(
     }
 
     let ffmpeg = find_ffmpeg()?;
-    let analysis = analyze_audio_file(&ffmpeg, &source, probe.duration_ms)?;
+    let audio_duration_ms = if snapshot.assets[index].kind == "audio" {
+        probe.duration_ms
+    } else {
+        None
+    };
+    let analysis = analyze_audio_file(&ffmpeg, &source, audio_duration_ms)?;
     snapshot.assets[index].audio_analysis = Some(analysis);
     save_media_library(&app, &snapshot)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
