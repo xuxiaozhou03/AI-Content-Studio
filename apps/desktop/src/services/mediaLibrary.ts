@@ -53,6 +53,12 @@ export interface MediaQualityInterval {
   endMs: number;
 }
 
+export interface MediaExposureWarning {
+  timestampMs: number;
+  lumaAverage: number;
+  issue: "underexposed" | "overexposed";
+}
+
 export interface MediaQualityAnalysisSummary {
   analyzer: string;
   analyzerVersion: string;
@@ -62,6 +68,9 @@ export interface MediaQualityAnalysisSummary {
   freezeMinimumMs: number;
   blackSegments: MediaQualityInterval[];
   freezeSegments: MediaQualityInterval[];
+  underexposedLumaThreshold: number;
+  overexposedLumaThreshold: number;
+  exposureWarnings: MediaExposureWarning[];
   analyzedAtMs: number;
 }
 
