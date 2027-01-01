@@ -56,6 +56,9 @@ def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
             "mediaType": match.group(1),
             "imageData": match.group(2),
         })
+    timestamps = [frame["timestampMs"] for frame in validated]
+    if timestamps != sorted(set(timestamps)):
+        raise AgentError("invalid_frame_timestamp", "关键帧时间码必须严格递增且不能重复。")
     return provider, context.strip(), validated
 
 
@@ -66,7 +69,7 @@ def _system_instruction(context: str) -> str:
         "shotSummary(字符串)、subjects(字符串数组)、actions(字符串数组)、"
         "visualDetails(字符串数组)、narrativeRoles(字符串数组，只能使用 "
         "opening/evidence/emotion/transition/ending/atmosphere/unknown)、"
-        "confidence(0到1数字)、evidence(字符串数组)、shotLanguage(对象，包含 shotScale、cameraMovement、actionPhase、motionDirection 四个字段)。shotScale 只能是 extreme-wide/wide/medium/close-up/extreme-close-up/unknown；cameraMovement 只能是 static/push-in/pull-out/pan/tilt/tracking/handheld/zoom/unknown；actionPhase 只能是 start/developing/peak/complete/static/unknown；motionDirection 只能是 left-to-right/right-to-left/toward-camera/away-camera/vertical/circular/mixed/unknown。只根据多帧可见证据判断运镜和动作阶段；单帧或证据不足时对应字段必须为 unknown。"
+        "confidence(0到1数字)、evidence(字符串数组)、shotLanguage(对象，包含 shotScale、cameraMovement、actionPhase、motionDirection 四个字段)、temporalSegments(数组，最多8项，每项包含 startMs、endMs、action、actionPhase、confidence、evidenceTimestampsMs、whyUseful)。shotScale 只能是 extreme-wide/wide/medium/close-up/extreme-close-up/unknown；cameraMovement 只能是 static/push-in/pull-out/pan/tilt/tracking/handheld/zoom/unknown；actionPhase 只能是 start/developing/peak/complete/static/unknown。temporalSegments 仅在至少两张不同时间码关键帧支持时给出；每段必须位于首末关键帧时间码之间，evidenceTimestampsMs 必须引用输入的关键帧时间码且落在该段内；证据不足、只有单帧时返回空数组。时间范围是基于稀疏关键帧的模型估计，不是逐帧检测或光流追踪，不要伪造毫秒级精度。"
         + (" 项目上下文：" + context if context else "")
     )
 
@@ -184,6 +187,7 @@ def run_media_understanding(payload: Any) -> dict[str, Any]:
         "confidence",
         "evidence",
         "shotLanguage",
+        "temporalSegments",
     )
     if not isinstance(analysis, dict) or any(key not in analysis for key in required):
         raise AgentError("incomplete_analysis", "镜头理解结果缺少必要字段。", 502)
@@ -211,6 +215,42 @@ def run_media_understanding(payload: Any) -> dict[str, Any]:
         or language.get("motionDirection") not in MOTION_DIRECTIONS
     ):
         raise AgentError("invalid_shot_language", "镜头语言字段缺失或包含未知枚举值。", 502)
+    temporal_segments = analysis["temporalSegments"]
+    frame_timestamps = [frame["timestampMs"] for frame in frames]
+    if not isinstance(temporal_segments, list) or len(temporal_segments) > 8:
+        raise AgentError("invalid_temporal_segments", "动作片段列表无效或超过数量限制。")
+    for segment in temporal_segments:
+        if not isinstance(segment, dict) or set(segment) != {
+            "startMs", "endMs", "action", "actionPhase", "confidence",
+            "evidenceTimestampsMs", "whyUseful",
+        }:
+            raise AgentError("invalid_temporal_segment", "动作片段字段结构无效。")
+        start_ms, end_ms = segment["startMs"], segment["endMs"]
+        evidence_times = segment["evidenceTimestampsMs"]
+        segment_confidence = segment["confidence"]
+        if (
+            not isinstance(start_ms, int) or isinstance(start_ms, bool)
+            or not isinstance(end_ms, int) or isinstance(end_ms, bool)
+            or len(frame_timestamps) < 2
+            or start_ms < frame_timestamps[0] or end_ms > frame_timestamps[-1]
+            or end_ms <= start_ms
+            or not isinstance(segment["action"], str) or not segment["action"].strip()
+            or len(segment["action"]) > 200
+            or segment["actionPhase"] not in ACTION_PHASES
+            or not isinstance(segment_confidence, (int, float))
+            or isinstance(segment_confidence, bool)
+            or not 0 <= segment_confidence <= 1
+            or not isinstance(evidence_times, list) or not 1 <= len(evidence_times) <= MAX_FRAMES
+            or any(
+                not isinstance(timestamp, int) or isinstance(timestamp, bool)
+                or timestamp not in frame_timestamps or not start_ms <= timestamp <= end_ms
+                for timestamp in evidence_times
+            )
+            or len(set(evidence_times)) != len(evidence_times)
+            or not isinstance(segment["whyUseful"], str)
+            or not segment["whyUseful"].strip() or len(segment["whyUseful"]) > 240
+        ):
+            raise AgentError("invalid_temporal_segment", "动作片段时间范围、证据帧或字段值无效。")
     confidence = analysis["confidence"]
     if (
         not isinstance(confidence, (int, float))
