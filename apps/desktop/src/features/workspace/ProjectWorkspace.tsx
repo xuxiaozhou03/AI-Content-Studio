@@ -520,13 +520,13 @@ export function ProjectWorkspace({
       const providers = await getAgentProviders();
       const provider = providers.providers.find((item) => item.executable)?.id;
       if (!provider) throw new Error("尚未配置可用的模型 Provider。请先配置 API Key 并重启桌面应用。");
-      const frameCount = Math.min(6, Math.max(2, Math.ceil(range.durationMs / 3_000)));
+      const frameCount = Math.min(12, Math.max(4, Math.ceil(range.durationMs / 1_500)));
       const frames = await sampleProjectMediaTemporalFrames(
         project.id, mediaId, range.startMs, range.endMs, frameCount,
       );
       const result = await understandMediaFrames({
         provider,
-        context: `项目：${project.title}。当前只分析源视频中的 Shot ${range.index}，范围为 ${range.startMs}ms 至 ${range.endMs}ms。请只描述该区间内有画面证据支持的主体、动作、景别、运镜和叙事用途。不要推断区间外的内容；证据不足时明确标记 unknown。时间动作片段必须位于本次输入帧的最早与最晚时间戳之间。`,
+        context: `项目：${project.title}。当前只分析源视频中的 Shot ${range.index}，范围为 ${range.startMs}ms 至 ${range.endMs}ms。请按时间顺序比较本次 4–12 张采样帧，描述该区间内有画面证据支持的主体、动作变化、动作阶段、景别、运镜和叙事用途。区分不同采样时刻直接可见的变化与无法确认的连续过程；不要推断区间外的内容，不得编造精确动作边界；证据不足时明确标记 unknown。时间动作片段必须位于本次输入帧的最早与最晚时间戳之间，并引用真实输入帧作为证据。`,
         frames: frames.map((frame) => ({ timestampMs: frame.timestampMs, dataUrl: frame.dataUrl })),
       });
       if ("error" in result) throw new Error(result.error.message);
