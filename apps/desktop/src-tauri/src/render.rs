@@ -220,7 +220,7 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
             || timeline + length > duration + 2.0
             || ((end - start) - length).abs() > 2.0
             || fade_in < 0.0 || fade_out < 0.0 || fade_in + fade_out > length
-            || !gain.is_finite()
+            || !gain.is_finite() || !(-60.0..=12.0).contains(&gain)
         {
             return Err(format!("音频片段 {id} 的源时间、时间线或混音参数无效。"));
         }
