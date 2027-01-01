@@ -262,6 +262,21 @@ pub struct MediaShotUnderstandingSummary {
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaConfirmedActionSegment {
+    segment_id: String,
+    source_review_id: String,
+    segment_index: usize,
+    start_ms: u64,
+    end_ms: u64,
+    action: String,
+    action_phase: String,
+    confidence: f64,
+    evidence_timestamps_ms: Vec<u64>,
+    confirmed_at_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaTemporalReview {
     review_id: String,
     segment_index: usize,
@@ -293,6 +308,8 @@ pub struct MediaShotRecord {
     human_review: Option<MediaShotUnderstandingReview>,
     #[serde(default)]
     temporal_reviews: Vec<MediaTemporalReview>,
+    #[serde(default)]
+    confirmed_action_segments: Vec<MediaConfirmedActionSegment>,
 }
 
 #[derive(Serialize, Clone)]
@@ -1744,7 +1761,7 @@ pub fn media_save_shot_record(
     let record = MediaShotRecord {
         shot_id: shot_id.clone(), start_ms, end_ms, boundary_source, provider, model,
         prompt_version: "shot-understanding-v4".into(), frame_timestamps_ms, analysis,
-        analyzed_at_ms, human_review: None, temporal_reviews: Vec::new(),
+        analyzed_at_ms, human_review: None, temporal_reviews: Vec::new(), confirmed_action_segments: Vec::new(),
     };
     let shots = &mut snapshot.assets[index].shots;
     if let Some(existing) = shots.iter_mut().find(|shot| shot.shot_id == shot_id) {
@@ -1829,6 +1846,72 @@ pub fn media_save_temporal_review(
     shot.temporal_reviews.push(saved);
     save_media_library(&app, &snapshot)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+#[tauri::command]
+pub fn media_confirm_temporal_review(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    shot_id: String,
+    review_id: String,
+    verified_segment_index: usize,
+) -> Result<MediaAssetSummary, String> {
+    if project_id.trim().is_empty() || project_id.len() > 256
+        || media_id.trim().is_empty() || media_id.len() > 256
+        || shot_id.trim().is_empty() || shot_id.len() > 128
+        || review_id.trim().is_empty() || review_id.len() > 128
+    {
+        return Err("动作片段确认标识无效。".into());
+    }
+    let mut snapshot = load_media_library(&app)?;
+    let asset_index = snapshot.assets.iter().position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let shot = snapshot.assets[asset_index].shots.iter_mut().find(|shot| shot.shot_id == shot_id)
+        .ok_or_else(|| "指定 Shot 不存在。".to_string())?;
+    let review = shot.temporal_reviews.iter().find(|review| review.review_id == review_id)
+        .ok_or_else(|| "指定动作复核记录不存在。".to_string())?;
+    let verified = review.analysis.temporal_segments.as_ref()
+        .and_then(|segments| segments.get(verified_segment_index))
+        .ok_or_else(|| "复核结果没有可确认的动作片段。".to_string())?;
+    if verified.start_ms < review.candidate_start_ms || verified.end_ms > review.candidate_end_ms
+        || verified.start_ms < shot.start_ms || verified.end_ms > shot.end_ms
+        || verified.end_ms <= verified.start_ms
+        || verified.evidence_timestamps_ms.len() < 2
+        || verified.evidence_timestamps_ms.iter().any(|timestamp| {
+            !review.frame_timestamps_ms.contains(timestamp)
+                || *timestamp < verified.start_ms || *timestamp > verified.end_ms
+        })
+        || verified.action.trim().is_empty() || verified.action.len() > 200
+        || !verified.confidence.is_finite() || !(0.0..=1.0).contains(&verified.confidence)
+    {
+        return Err("复核动作片段的范围或证据不足，不能人工确认。".into());
+    }
+    let confirmed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+        .as_millis().min(u64::MAX as u128) as u64;
+    let record = MediaConfirmedActionSegment {
+        segment_id: format!("{}-{}", review_id, verified_segment_index),
+        source_review_id: review_id.to_string(),
+        segment_index: verified_segment_index,
+        start_ms: verified.start_ms,
+        end_ms: verified.end_ms,
+        action: verified.action.clone(),
+        action_phase: verified.action_phase.clone(),
+        confidence: verified.confidence,
+        evidence_timestamps_ms: verified.evidence_timestamps_ms.clone(),
+        confirmed_at_ms,
+    };
+    if let Some(existing) = shot.confirmed_action_segments.iter_mut().find(|item| item.segment_id == record.segment_id) {
+        *existing = record;
+    } else {
+        if shot.confirmed_action_segments.len() >= 500 {
+            return Err("单个 Shot 的已确认动作片段超过安全限制。".into());
+        }
+        shot.confirmed_action_segments.push(record);
+        shot.confirmed_action_segments.sort_by_key(|item| (item.start_ms, item.end_ms));
+    }
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[asset_index]))
 }
 
 #[tauri::command]
