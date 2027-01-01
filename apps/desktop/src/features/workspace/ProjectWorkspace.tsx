@@ -479,7 +479,37 @@ export function ProjectWorkspace({
           },
           availableVideoAssets: mediaAssets
             .filter((asset) => asset.kind === "video" && asset.availability === "available" && Number.isFinite(asset.probe?.durationMs))
-            .map((asset) => ({ id: asset.id, name: asset.name, durationMs: asset.probe?.durationMs ?? null })),
+            .slice(0, 40)
+            .map((asset) => ({
+              id: asset.id,
+              name: asset.name,
+              durationMs: asset.probe?.durationMs ?? null,
+              source: asset.source ? {
+                provider: asset.source.provider,
+                creatorName: asset.source.creatorName,
+                licenseName: asset.source.licenseName,
+              } : null,
+              shots: (asset.shots ?? []).slice(0, 8).map((item) => {
+                const analysis = item.humanReview?.reviewedAnalysis ?? item.analysis;
+                return {
+                  startMs: item.startMs,
+                  endMs: item.endMs,
+                  humanReviewed: Boolean(item.humanReview),
+                  shotSummary: analysis.shotSummary,
+                  subjects: analysis.subjects.slice(0, 4),
+                  actions: analysis.actions.slice(0, 4),
+                  visualDetails: analysis.visualDetails.slice(0, 4),
+                  evidence: analysis.evidence.slice(0, 3),
+                };
+              }),
+              assetUnderstanding: asset.shotUnderstanding ? {
+                humanReviewed: Boolean(asset.shotUnderstanding.humanReview),
+                shotSummary: (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).shotSummary,
+                subjects: (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).subjects.slice(0, 4),
+                actions: (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).actions.slice(0, 4),
+                visualDetails: (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).visualDetails.slice(0, 4),
+              } : null,
+            })),
         }),
       });
       if (!("assistantMessage" in result)) {
@@ -2385,14 +2415,17 @@ export function ProjectWorkspace({
                                                         <div className="project-media-review-proposal" key={shotId}>
                                                           <div className="project-media-review-proposal-heading">
                                                             <strong>针对 {preparedRenderScript.find((item) => item.shotId === shotId)?.shot ?? shotId}</strong>
-                                                            <small>仅支持 Script / Subtitle 最小文本修改</small>
+                                                            <small>仅提出一项最小 Script / Subtitle / Visual 修改</small>
                                                           </div>
                                                           {proposal ? (
                                                             <>
                                                               <div className="project-media-review-proposal-diff">
-                                                                <div><small>修改前</small><p>{proposal.expectedBefore}</p></div>
-                                                                <div><small>建议修改后</small><p>{proposal.proposedAfter}</p></div>
+                                                                <div><small>{proposal.field === "visual-source" ? "当前画面源" : "修改前"}</small><p>{proposal.expectedBefore}</p></div>
+                                                                <div><small>{proposal.field === "visual-source" ? "建议替换" : "建议修改后"}</small><p>{proposal.proposedAfter}</p></div>
                                                               </div>
+                                                              {proposal.field === "visual-source" && (
+                                                                <small>目标素材：{proposal.sourceMediaName} · 源区间 {formatMediaDuration(proposal.sourceStartMs ?? 0)} – {formatMediaDuration(proposal.sourceEndMs ?? 0)}。只替换源素材，不改变时间线位置、镜头时长、裁切或播放速度。</small>
+                                                              )}
                                                               <small>理由：{proposal.rationale}</small>
                                                               <div className="project-media-review-proposal-actions">
                                                                 <button type="button" onClick={() => confirmReviewEditProposal(key)}>确认并保存版本</button>
