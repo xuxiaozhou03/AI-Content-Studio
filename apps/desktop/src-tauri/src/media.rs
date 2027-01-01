@@ -268,9 +268,7 @@ fn find_ffprobe() -> Result<PathBuf, String> {
         for directory in env::split_paths(&path) {
             let candidate = directory.join("ffprobe");
             if candidate.is_file() {
-                return candidate
-                    .canonicalize()
-                    .map_err(|error| format!("无法解析 whisper-cli 路径：{error}"));
+                return Ok(candidate);
             }
         }
     }
