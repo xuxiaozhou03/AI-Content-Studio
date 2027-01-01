@@ -343,14 +343,14 @@ fn runtime_search_online_video_assets(
     process: State<'_, RuntimeProcess>,
     request: OnlineAssetSearchRequest,
 ) -> Result<serde_json::Value, String> {
-    if request.query.trim().is_empty() || request.query.len() > 180 {
+    if request.query.trim().is_empty() || request.query.chars().count() > 180 {
         return Err("镜头素材搜索意图必须在 1–180 个字符之间。".into());
     }
     if request.search_terms.len() > 5
         || request
             .search_terms
             .iter()
-            .any(|term| term.trim().is_empty() || term.len() > 180)
+            .any(|term| term.trim().is_empty() || term.chars().count() > 180)
     {
         return Err("搜索词最多 5 组，每组不能超过 180 个字符。".into());
     }
