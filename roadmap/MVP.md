@@ -262,9 +262,9 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 #### P4-02 多轨剪辑序列计划（第一版）
 
 - **目标**：把单个 Shot 的 Composition 汇总成按时间顺序排列的完整制作时间线，作为后续渲染引擎输入适配层的基础。
-- **交付物**：只读的 `EditSequencePlan`，保留 Script、Visual、Audio、Subtitle 四条轨道和 Transition 元数据；为每个 Shot 计算全局时间偏移、时长、素材绑定状态和待处理问题。
+- **交付物**：只读的 `EditSequencePlan`，保留 Script、Visual、Audio、Subtitle 四条轨道和 Transition 元数据；为每个 Shot 计算全局时间偏移、时长、素材绑定状态和待处理问题，判断 Composition 是否完整。
 - **验证**：覆盖多 Shot 时间偏移、四轨时间映射、未解析素材阻断、无效时间范围、Transition 引用/相邻关系与源文档不可变性。
-- **当前进度**：新增 `buildEditSequencePlan` 和工作区整段剪辑结构检查，显示总时长、轨道片段数、Shot 顺序、素材绑定状态和阻断问题。计划不修改源 ScriptDocument，不擅自解释转场重叠语义，也不将“结构完整”冒充“渲染已完成”。
+- **当前进度**：新增 `buildEditSequencePlan` 和工作区整段剪辑结构检查，显示总时长、轨道片段数、Shot 顺序、素材绑定状态和阻断问题；将 Composition 完整性与实际渲染就绪状态明确区分。计划不修改源 ScriptDocument，不擅自解释转场重叠语义，也不将“结构完整”冒充“渲染已完成”。
 - **边界**：当前是前端结构化时间线投影，尚未接入 Rust/FFmpeg 渲染执行器；待 PR #33 的版本化 Shot Composition 合同整合后，再固定跨端序列计划 schema 与渲染器适配协议。
 
 #### P4-02 AudioPlan 视听声音切片
