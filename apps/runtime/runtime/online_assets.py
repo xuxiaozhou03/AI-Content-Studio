@@ -227,9 +227,9 @@ def search_online_video_assets(payload: Any) -> dict[str, Any]:
     seen: set[str] = set()
     for query in queries:
         provider_results = []
-        if "pexels" in configured_providers:
+        if "pexels" in configured_providers and os.environ.get("PEXELS_API_KEY"):
             provider_results.extend(_search_pexels(query, orientation, per_page))
-        if "pixabay" in configured_providers:
+        if "pixabay" in configured_providers and os.environ.get("PIXABAY_API_KEY"):
             provider_results.extend(_search_pixabay(query, orientation, per_page))
         for item in provider_results:
             key = f"{item['provider']}:{item['id']}"
