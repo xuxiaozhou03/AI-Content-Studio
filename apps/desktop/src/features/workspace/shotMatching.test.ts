@@ -143,6 +143,10 @@ describe("script-to-media shot retrieval", () => {
     expect(candidate.shotId).toBe("shot-4000-8000");
     expect(candidate.sourceStartMs).toBe(4_000);
     expect(candidate.sourceEndMs).toBe(8_000);
+    expect(candidate.editorialAssessment.readinessScore).toBeGreaterThan(0);
+    expect(candidate.editorialAssessment.actionEvidence).toBeGreaterThan(0);
+    expect(candidate.editorialAssessment.visualSpecificity).toBeGreaterThan(0);
+    expect(candidate.editorialAssessment.reasons.join("；")).toContain("尚未人工确认");
 
     const applied = applyShotMatchCandidate(document, request.shotId, candidate)!;
     const visual = applied.segments[0]!.shots[0]!.composition!.visual[0]!;
@@ -152,6 +156,18 @@ describe("script-to-media shot retrieval", () => {
       sourceStartMs: 4_000,
       sourceEndMs: 8_000,
     });
+  });
+
+  it("keeps editorial readiness separate from semantic retrieval score", () => {
+    const media = asset();
+    const request = buildShotMatchRequests(document)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [media])[0]!.candidates[0]!;
+    expect(candidate.score).toBeGreaterThanOrEqual(0);
+    expect(candidate.score).toBeLessThanOrEqual(100);
+    expect(candidate.editorialAssessment.readinessScore).toBeGreaterThanOrEqual(0);
+    expect(candidate.editorialAssessment.readinessScore).toBeLessThanOrEqual(100);
+    expect(candidate.editorialAssessment).toHaveProperty("technicalIntegrity");
+    expect(candidate.editorialAssessment.reasons.join("；")).not.toContain("精彩");
   });
 
   it("keeps evidence-backed temporal ranges on retrieval candidates", () => {
