@@ -19,6 +19,7 @@ import type {
   OnlineVideoAsset,
   OnlineVideoAssetSearchResponse,
 } from "@studio/contracts";
+import { resolveShotComposition } from "../script-studio/model";
 import type { ScriptDocument } from "../script-studio/model";
 import {
   getAgentProviders,
@@ -68,6 +69,7 @@ import { createShotDecisionProposal } from "./shotDecision";
 import { buildEditSequencePlan } from "./editSequencePlan";
 import { compileRenderPlan } from "./renderPlan";
 import { parseNarrationReviewReport, type NarrationReviewReport } from "./renderReview";
+import { applyReviewEditProposal, parseReviewEditProposal, type ReviewEditProposal } from "./renderEditProposals";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -185,6 +187,10 @@ export function ProjectWorkspace({
   const [renderPreparing, setRenderPreparing] = useState(false);
   const [preparedRenderJob, setPreparedRenderJob] = useState<PreparedRenderJob | null>(null);
   const [preparedRenderPlan, setPreparedRenderPlan] = useState<RenderPlan | null>(null);
+  const [preparedRenderDocument, setPreparedRenderDocument] = useState<ScriptDocument | null>(null);
+  const [reviewEditProposals, setReviewEditProposals] = useState<Record<string, ReviewEditProposal>>({});
+  const [reviewEditLoadingKeys, setReviewEditLoadingKeys] = useState<string[]>([]);
+  const [reviewEditErrors, setReviewEditErrors] = useState<Record<string, string>>({});
   const [preparedRenderScript, setPreparedRenderScript] = useState<Array<{
     segment: string; shotId: string; shot: string; narration: string; audioDirection: string; subtitle: string;
   }>>([]);
@@ -265,7 +271,10 @@ export function ProjectWorkspace({
       const job = await prepareProjectRenderJob(project.id, renderPlanCompilation.plan, outputFileName);
       setPreparedRenderJob(job);
       setPreparedRenderPlan(renderPlanCompilation.plan);
+      setPreparedRenderDocument(scriptDocument);
       setPreparedRenderScript(scriptAudioSnapshot);
+      setReviewEditProposals({});
+      setReviewEditErrors({});
       setRenderExecution(null);
       setRenderPreviewError(null);
       setRenderReview(null);
@@ -409,6 +418,119 @@ export function ProjectWorkspace({
     } finally {
       setRenderNarrationReviewRunning(false);
     }
+  }
+
+  function findShotInDocument(document: ScriptDocument, shotId: string) {
+    for (const segment of document.segments) {
+      const shot = segment.shots.find((item) => item.id === shotId);
+      if (shot) return { segment, shot };
+    }
+    return null;
+  }
+
+  function reviewProposalKey(findingId: string, shotId: string) {
+    return findingId + ":" + shotId;
+  }
+
+  async function generateReviewEditProposal(
+    finding: NonNullable<NarrationReviewReport>["findings"][number],
+    shotId: string,
+  ) {
+    const key = reviewProposalKey(finding.id, shotId);
+    if (!scriptDocument || !preparedRenderDocument || reviewEditLoadingKeys.includes(key)) return;
+    setReviewEditLoadingKeys((current) => [...current, key]);
+    setReviewEditErrors((current) => ({ ...current, [key]: "" }));
+    try {
+      const snapshot = findShotInDocument(preparedRenderDocument, shotId);
+      const current = findShotInDocument(scriptDocument, shotId);
+      if (!snapshot || !current || JSON.stringify(snapshot.shot) !== JSON.stringify(current.shot)) {
+        throw new Error("该 Shot 在渲染后已被修改。请先重新渲染，再基于新成片生成提案，避免把旧问题应用到新脚本。");
+      }
+      const durationMs = Math.max(1, Math.round(snapshot.segment.durationSeconds * 1_000));
+      const composition = resolveShotComposition(snapshot.shot, durationMs);
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) throw new Error("没有可用的文本 Agent，请先配置模型 Provider。");
+      const result = await runAgent({
+        provider,
+        prompt: [
+          "你是严谨的剪辑修改提案 Agent。针对一个已经映射到最终成片时间线的旁白/字幕问题，只能提出单个最小文本修改。",
+          "只允许 field 为 script 或 subtitle。不得修改 Visual、Audio 素材、时长、源时间、镜头顺序或 Composition 结构；不得生成多个改动。",
+          "itemId 必须从输入 Shot 的 composition.script[].id 或 composition.subtitle[].id 中原样选择。expectedBefore 必须逐字复制该目标当前 text；proposedAfter 是建议的新文本。禁止修改时间码、ID、音频关联和其他片段。",
+          "若没有明确且安全的 Script/Subtitle 目标，返回 {"notApplicable":true,"reason":"..."}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
+          "严格 JSON 输出：{field,itemId,expectedBefore,proposedAfter,rationale}，或 notApplicable 响应。不要 Markdown，不要直接修改项目。",
+        ].join("\n"),
+        context: JSON.stringify({
+          finding: {
+            timecode: [finding.startMs, finding.endMs],
+            severity: finding.severity,
+            issue: finding.issue,
+            transcriptEvidence: finding.transcriptEvidence,
+            scriptReference: finding.scriptReference,
+            suggestedDirection: finding.suggestion,
+          },
+          targetShot: {
+            id: snapshot.shot.id,
+            title: snapshot.shot.title,
+            legacyScript: snapshot.shot.script,
+            legacySubtitle: snapshot.shot.subtitle,
+            composition,
+          },
+        }),
+      });
+      if (!("assistantMessage" in result)) {
+        throw new Error(result.error?.message ?? "生成修改提案失败。");
+      }
+      const proposal = parseReviewEditProposal(
+        result.assistantMessage,
+        finding.id,
+        shotId,
+        snapshot.shot,
+        durationMs,
+      );
+      if (!proposal) {
+        let reason = "Agent 返回的修改目标、原文或结构未通过校验，未生成可应用提案。";
+        try {
+          const parsed = JSON.parse(result.assistantMessage);
+          if (parsed && parsed.notApplicable === true && typeof parsed.reason === "string") reason = parsed.reason.slice(0, 300);
+        } catch {
+          // Keep the conservative validation message for malformed model output.
+        }
+        throw new Error(reason);
+      }
+      setReviewEditProposals((current) => ({ ...current, [key]: proposal }));
+    } catch (error) {
+      setReviewEditErrors((current) => ({
+        ...current,
+        [key]: error instanceof Error ? error.message : "生成修改提案失败。",
+      }));
+    } finally {
+      setReviewEditLoadingKeys((current) => current.filter((item) => item !== key));
+    }
+  }
+
+  function confirmReviewEditProposal(key: string) {
+    const proposal = reviewEditProposals[key];
+    if (!proposal || !scriptDocument || !preparedRenderDocument) return;
+    const snapshot = findShotInDocument(preparedRenderDocument, proposal.shotId);
+    const current = findShotInDocument(scriptDocument, proposal.shotId);
+    if (!snapshot || !current || JSON.stringify(snapshot.shot) !== JSON.stringify(current.shot)) {
+      setReviewEditErrors((errors) => ({ ...errors, [key]: "当前 Shot 已不同于渲染快照，提案已失效。请重新渲染后再生成新提案。" }));
+      return;
+    }
+    const updated = applyReviewEditProposal(scriptDocument, proposal);
+    if (!updated) {
+      setReviewEditErrors((errors) => ({ ...errors, [key]: "提案原文与当前 Composition 不一致，拒绝覆盖创作者修改。" }));
+      return;
+    }
+    onScriptDocumentChange(updated, "确认成片审查修改提案");
+    setReviewEditProposals((currentProposals) => {
+      const next = { ...currentProposals };
+      delete next[key];
+      return next;
+    });
+    setReviewEditErrors((errors) => ({ ...errors, [key]: "" }));
+    setMediaMessage("已确认并保存最小文本修改提案。原版本保留在项目版本历史中；请重新准备并渲染，复核修改效果。");
   }
 
   async function loadShotCandidatePreview(
