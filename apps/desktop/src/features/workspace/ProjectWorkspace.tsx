@@ -28,6 +28,7 @@ import {
   type MediaProbeSummary,
   type MediaSceneThumbnailSummary,
   type MediaTranscriptionStatus,
+  type MediaTranscriptionSummary,
   transcribeProjectMediaAudio,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
@@ -62,6 +63,11 @@ const stages: {
   { id: "preview", label: "合成预览", detail: "生成完整视频", icon: Eye },
   { id: "delivery", label: "交付", detail: "确认并导出", icon: Download },
 ];
+
+function describeMediaTranscription(transcription: MediaTranscriptionSummary): string {
+  const language = transcription.language ?? "语言未识别";
+  return `${transcription.segments.length} 段 · ${language} · ${transcription.model}`;
+}
 
 function formatMediaDuration(durationMs: number | null | undefined): string {
   if (durationMs === null || durationMs === undefined) return "时长未知";
@@ -640,7 +646,7 @@ export function ProjectWorkspace({
                           <strong>语音转写</strong>
                           <span>
                             {asset.transcription
-                              ? `${asset.transcription.segments.length} 段 · ${asset.transcription.language ?? "语言未识别"} · ${asset.transcription.model}`
+                              ? describeMediaTranscription(asset.transcription)
                               : transcriptionStatus?.available
                                 ? `模型已就绪 · ${transcriptionStatus.model ?? "Whisper"}`
                                 : transcriptionStatus?.message ?? "正在检查本地转写环境…"}
