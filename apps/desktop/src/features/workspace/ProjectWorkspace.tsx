@@ -1889,9 +1889,20 @@ export function ProjectWorkspace({
                       <div className="project-media-online-results">
                         <div className="project-media-online-source">
                           <strong>
-                            在线候选 · Pexels · {onlineSearchResultsByShot[request.shotId].totalResults} 个结果
+                            在线候选 · {onlineSearchResultsByShot[request.shotId].providerName} · {onlineSearchResultsByShot[request.shotId].totalResults} 个结果
                           </strong>
-                          <a href="https://www.pexels.com/" target="_blank" rel="noreferrer">Pexels 素材来源</a>
+                          <span>
+                            {onlineSearchResultsByShot[request.shotId].providers.map((provider) => (
+                              <a
+                                key={provider}
+                                href={provider === "pexels" ? "https://www.pexels.com/" : "https://pixabay.com/"}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {provider === "pexels" ? "Pexels" : "Pixabay"}
+                              </a>
+                            ))}
+                          </span>
                         </div>
                         {onlineSearchResultsByShot[request.shotId].queries.map((query) => (
                           <small key={query}>搜索词：{query}</small>
