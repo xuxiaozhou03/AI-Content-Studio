@@ -335,7 +335,7 @@ export function createMockCreativeSuggestion(
         )
         .join("\n");
       targetShot.audio = composition.audio
-        .filter((clip) => clip.kind !== "voiceover")
+        .filter((clip) => clip.kind !== "voiceover" && clip.kind !== "dialogue")
         .map((clip) =>
           clip.source.kind === "media" ? clip.source.mediaId : clip.source.searchIntent,
         )
