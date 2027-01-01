@@ -214,8 +214,16 @@ export function ProjectWorkspace({
 
     try {
       const thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
-      setSceneThumbnailsByAsset((current) => ({ ...current, [mediaId]: thumbnails }));
-      if (thumbnails.length === 0) {
+      const expectedCount =
+        mediaAssets
+          .find((asset) => asset.id === mediaId)
+          ?.sceneAnalysis?.sceneChanges.filter((scene) => scene.thumbnailFile).length ?? 0;
+      const isIncomplete = thumbnails.length < expectedCount;
+      setSceneThumbnailsByAsset((current) => ({
+        ...current,
+        [mediaId]: isIncomplete ? [] : thumbnails,
+      }));
+      if (isIncomplete) {
         setMediaAssets((current) =>
           current.map((asset) =>
             asset.id !== mediaId || !asset.sceneAnalysis
@@ -232,7 +240,7 @@ export function ProjectWorkspace({
                 },
           ),
         );
-        setMediaMessage("关键帧文件不存在，请重新生成。");
+        setMediaMessage("关键帧文件不完整或已丢失，请重新生成。");
       }
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "读取关键帧预览失败。");
@@ -253,8 +261,14 @@ export function ProjectWorkspace({
         current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
       );
       const thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
-      setSceneThumbnailsByAsset((current) => ({ ...current, [mediaId]: thumbnails }));
-      if (thumbnails.length === 0) {
+      const expectedCount =
+        updatedAsset.sceneAnalysis?.sceneChanges.filter((scene) => scene.thumbnailFile).length ?? 0;
+      const isIncomplete = thumbnails.length < expectedCount;
+      setSceneThumbnailsByAsset((current) => ({
+        ...current,
+        [mediaId]: isIncomplete ? [] : thumbnails,
+      }));
+      if (isIncomplete) {
         setMediaAssets((current) =>
           current.map((asset) =>
             asset.id !== mediaId || !asset.sceneAnalysis
@@ -271,7 +285,7 @@ export function ProjectWorkspace({
                 },
           ),
         );
-        setMediaMessage("没有生成可用的关键帧，请重试。");
+        setMediaMessage("关键帧文件不完整，已清除引用，请重新生成。");
       } else {
         setMediaMessage(`关键帧预览已生成：${thumbnails.length} 张。`);
       }
