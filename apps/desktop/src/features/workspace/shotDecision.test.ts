@@ -25,6 +25,7 @@ function candidate(overrides: Partial<ShotMatchCandidate> = {}): ShotMatchCandid
     assetName: "street.mov",
     sourceDurationMs: 12_000,
     score: 78,
+    durationFitScore: 100,
     matchedSignals: ["行人", "穿过街道"],
     missingSignals: ["斑马线"],
     reasons: ["语义命中：行人、穿过街道"],
