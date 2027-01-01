@@ -5339,3 +5339,26 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+.project-media-online-provenance {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-left: 2px solid #8b70ae;
+  background: rgba(139, 112, 174, 0.08);
+}
+.project-media-online-provenance > strong {
+  font-size: 11px;
+}
+.project-media-online-provenance > span,
+.project-media-online-provenance > small {
+  color: #aaa0b4;
+  font-size: 10px;
+}
+.project-media-online-provenance a {
+  color: #c4a9ed;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
