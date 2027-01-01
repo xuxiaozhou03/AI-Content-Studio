@@ -86,6 +86,37 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
         self.assertEqual(result["frameTimestampsMs"], [1250])
         self.assertFalse(result["applied"])
 
+    def test_rejects_invalid_shot_language_enum(self) -> None:
+        payload = valid_payload()
+        analysis = {
+            "shotSummary": "test", "subjects": [], "actions": [], "visualDetails": [],
+            "narrativeRoles": ["unknown"], "confidence": 0.5, "evidence": [],
+            "shotLanguage": {
+                "shotScale": "cinematic", "cameraMovement": "unknown",
+                "actionPhase": "unknown", "motionDirection": "unknown",
+            },
+        }
+
+        class Response:
+            def __enter__(self) -> Response:
+                return self
+
+            def __exit__(self, *_args: object) -> None:
+                return None
+
+            def read(self) -> bytes:
+                body = {"choices": [{"message": {"content": json.dumps(analysis)}}]}
+                return json.dumps(body).encode("utf-8")
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
+            with patch(
+                "runtime.media_understanding.urllib.request.urlopen",
+                return_value=Response(),
+            ):
+                with self.assertRaises(AgentError) as raised:
+                    run_media_understanding(payload)
+        self.assertEqual(raised.exception.code, "invalid_shot_language")
+
     def test_rejects_invalid_narrative_role(self) -> None:
         payload = valid_payload()
         analysis = {
