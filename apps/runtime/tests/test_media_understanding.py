@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from runtime.agent import AgentError
-from runtime.media_understanding import run_media_understanding
+from runtime.media_understanding import _validate, run_media_understanding
 
 
 def valid_payload() -> dict[str, object]:
@@ -40,6 +40,17 @@ class MediaUnderstandingValidationTests(unittest.TestCase):
         with self.assertRaises(AgentError) as raised:
             run_media_understanding(payload)
         self.assertEqual(raised.exception.code, "invalid_frames")
+
+    def test_accepts_twelve_ordered_frames(self) -> None:
+        payload = valid_payload()
+        frame = payload["frames"][0]
+        payload["frames"] = [
+            {"timestampMs": index * 500, "dataUrl": frame["dataUrl"]}
+            for index in range(1, 13)
+        ]
+        provider, _context, frames = _validate(payload)
+        self.assertEqual(provider, "openai")
+        self.assertEqual(len(frames), 12)
 
 
 class MediaUnderstandingExecutionTests(unittest.TestCase):
