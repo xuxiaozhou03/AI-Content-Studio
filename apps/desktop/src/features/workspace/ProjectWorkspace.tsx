@@ -317,7 +317,7 @@ export function ProjectWorkspace({
       const providers = await getAgentProviders();
       const provider = providers.providers.find((item) => item.executable)?.id;
       if (!provider) {
-        throw new Error("尚未配置可用的模型 Provider。请先在底部 AI 对话中配置模型服务。");
+        throw new Error("尚未配置可用的模型 Provider。请先配置 API Key 并重启桌面应用。");
       }
       const frameStep = Math.max(1, Math.ceil(thumbnails.length / 6));
       const selectedFrames = thumbnails
@@ -375,6 +375,11 @@ export function ProjectWorkspace({
 
     try {
       const updatedAsset = await detectProjectMediaScenes(project.id, mediaId);
+      setMediaUnderstandingByAsset((current) => {
+        const next = { ...current };
+        delete next[mediaId];
+        return next;
+      });
       setMediaAssets((current) =>
         current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
       );
@@ -691,7 +696,7 @@ export function ProjectWorkspace({
                           <strong>镜头语义理解</strong>
                           <span>{mediaUnderstandingByAsset[asset.id].shotSummary}</span>
                           <small>
-                            置信度 {Math.round(mediaUnderstandingByAsset[asset.id].confidence * 100)}% ·
+                            模型自评置信度（仅供参考） {Math.round(mediaUnderstandingByAsset[asset.id].confidence * 100)}% ·
                             叙事用途 {mediaUnderstandingByAsset[asset.id].narrativeRoles.join("、") || "待判断"}
                           </small>
                         </div>
