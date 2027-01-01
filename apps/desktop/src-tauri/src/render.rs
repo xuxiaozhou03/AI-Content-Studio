@@ -624,6 +624,14 @@ fn validate_render_output(
     if !expected_frame_rate.is_finite() || expected_frame_rate < 1.0 || expected_frame_rate > 120.0 {
         return Err("渲染任务的目标帧率无效。".into());
     }
+    let actual_frame_rate = probe.frame_rate.ok_or_else(|| "ffprobe 未能读取成片帧率。".to_string())?;
+    let frame_rate_tolerance = (expected_frame_rate * 0.005).max(0.1);
+    if (actual_frame_rate - expected_frame_rate).abs() > frame_rate_tolerance {
+        return Err(format!(
+            "成片帧率不符合预期：期望 {:.3} fps，实际 {:.3} fps。",
+            expected_frame_rate, actual_frame_rate
+        ));
+    }
     let tolerance_ms = (1000.0 / expected_frame_rate).ceil().max(100.0) as u64;
     if actual_duration.abs_diff(expected_duration_ms) > tolerance_ms {
         return Err(format!(
@@ -786,7 +794,7 @@ pub async fn render_execute_job(
                 manifest.output_frame_rate,
                 validated_plan.duration_ms,
             )
-        }) {
+        }).and_then(|()| media::verify_render_output_decodable(&manifest.output_path)) {
             Ok(()) => None,
             Err(error) => {
                 let _ = fs::remove_file(&manifest.output_path);
