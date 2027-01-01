@@ -634,3 +634,11 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **实现 Scope**：EditSequencePlan 新增 continuityReviews，汇总各 Shot 决策中的景别/运镜/方向/转场提示；同时检查相邻 Shot 实际 Visual 是否复用了同一素材的重叠源区间。重复使用可能是有意回放、呼应或 Match Cut，因此只显示审片提醒，不阻断渲染、不自动改剪辑。
 - **验证**：新增相邻 Shot 重叠源区间提示测试，并断言其不影响 compositionComplete；尚未执行。
 - **状态**：实现已提交，待阶段性验证。
+
+
+#### P4-02L 叙事段落时长预算复核
+
+- **目标 Objective**：把每个 Narrative Segment 的目标时长与实际 Composition Shot 总时长对照，提前发现段落节奏偏离。
+- **实现 Scope**：EditSequencePlan 新增 segmentTimingReviews，偏差超过 500ms 时显示目标、实际和差值；只作为创作审片信息，不自动拉伸镜头、不改脚本顺序、不阻断可渲染 Composition。无有效目标时长不推断。
+- **验证**：新增时长不足与 500ms 容差测试；尚未执行。
+- **状态**：实现已提交，待阶段性验证。
