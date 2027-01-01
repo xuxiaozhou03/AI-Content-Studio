@@ -96,7 +96,6 @@ describe("mock creative suggestion builder", () => {
     expect(current.segments[1]!.shots[0]!.visual).not.toContain("消息提示");
   });
 
-
   it("upgrades legacy Shot fields to a structured composition without mutating the source", () => {
     const current = createDocument();
     const legacyShot = current.segments[0]!.shots[0]!;
