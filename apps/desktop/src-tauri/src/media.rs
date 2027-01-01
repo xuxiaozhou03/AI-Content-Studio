@@ -1447,6 +1447,13 @@ pub fn media_save_shot_understanding(
         items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
     };
     let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_shot_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
+
     if analysis.shot_summary.trim().is_empty()
         || analysis.shot_summary.len() > 1_200
         || !valid_list(&analysis.subjects)
@@ -1455,6 +1462,7 @@ pub fn media_save_shot_understanding(
         || !valid_list(&analysis.evidence)
         || analysis.narrative_roles.len() > 7
         || !analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || analysis.shot_language.as_ref().map_or(false, |language| !valid_shot_language(language))
         || !analysis.confidence.is_finite()
         || !(0.0..=1.0).contains(&analysis.confidence)
     {
@@ -1485,7 +1493,7 @@ pub fn media_save_shot_understanding(
     snapshot.assets[index].shot_understanding = Some(MediaShotUnderstandingSummary {
         provider,
         model,
-        prompt_version: "shot-understanding-v1".into(),
+        prompt_version: "shot-understanding-v2".into(),
         frame_timestamps_ms,
         analysis,
         analyzed_at_ms: SystemTime::now()
@@ -1523,6 +1531,7 @@ pub fn media_confirm_shot_understanding(
         || !valid_list(&reviewed_analysis.evidence)
         || reviewed_analysis.narrative_roles.len() > 7
         || !reviewed_analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || reviewed_analysis.shot_language.as_ref().map_or(false, |language| !valid_shot_language(language))
         || !reviewed_analysis.confidence.is_finite()
         || !(0.0..=1.0).contains(&reviewed_analysis.confidence)
     {
