@@ -936,6 +936,14 @@ export function ProjectWorkspace({
                               asset.shotUnderstanding.analysis;
                             return (
                               <>
+                                {draft.shotLanguage && (
+                                  <small>
+                                    镜头语言参考：{draft.shotLanguage.shotScale} ·
+                                    {draft.shotLanguage.cameraMovement} ·
+                                    {draft.shotLanguage.actionPhase} ·
+                                    {draft.shotLanguage.motionDirection}
+                                  </small>
+                                )}
                                 <label>
                                   镜头摘要
                                   <textarea
