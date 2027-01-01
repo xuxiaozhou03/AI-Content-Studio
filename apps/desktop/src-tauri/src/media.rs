@@ -674,6 +674,7 @@ pub fn media_detect_scenes(
             .unwrap_or_default()
             .as_millis()
             .min(u64::MAX as u128) as u64,
+        human_review: None,
     });
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
