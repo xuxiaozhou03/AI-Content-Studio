@@ -153,7 +153,7 @@ export interface MediaAssetSummary {
 }
 
 export interface MediaAssetSource {
-  provider: "pexels";
+  provider: "pexels" | "pixabay";
   providerAssetId: string;
   sourcePageUrl: string;
   creatorName?: string | null;
@@ -422,6 +422,7 @@ export async function downloadAndImportOnlineVideo(
   projectId: string,
   asset: {
     id: string;
+    provider: "pexels" | "pixabay";
     downloadUrl: string | null;
     pageUrl: string;
     creatorName: string | null;
@@ -440,6 +441,7 @@ export async function downloadAndImportOnlineVideo(
   return invoke<MediaAssetSummary>("runtime_download_and_import_online_video", {
     request: {
       projectId,
+      provider: asset.provider,
       providerAssetId: asset.id,
       downloadUrl: asset.downloadUrl,
       sourcePageUrl: asset.pageUrl,
