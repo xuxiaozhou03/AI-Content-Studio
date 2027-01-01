@@ -35,6 +35,7 @@ import {
   listProjectMedia,
   listProjectMediaSceneThumbnails,
   sampleProjectMediaTemporalFrames,
+  saveProjectMediaTemporalReview,
   probeProjectMedia,
   type MediaAssetSummary,
   type MediaProbeSummary,
@@ -576,6 +577,62 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "动作片段二次采样失败。");
     } finally {
       setThumbnailLoadingIds((current) => current.filter((id) => id !== previewKey));
+    }
+  }
+
+  async function reviewTemporalSegment(
+    mediaId: string,
+    shotId: string,
+    shotStartMs: number,
+    shotEndMs: number,
+    segment: { startMs: number; endMs: number; action: string; actionPhase: string },
+    segmentIndex: number,
+  ) {
+    const startMs = Math.max(shotStartMs, segment.startMs);
+    const endMs = Math.min(shotEndMs, segment.endMs);
+    const operationId = `${mediaId}:${shotId}:review-${segmentIndex}`;
+    if (endMs <= startMs) {
+      setMediaError("动作候选范围无效，无法进行局部复核。");
+      return;
+    }
+    setMediaError(null);
+    setMediaMessage(null);
+    setThumbnailLoadingIds((current) => current.includes(operationId) ? current : [...current, operationId]);
+    try {
+      const frameCount = Math.min(12, Math.max(4, Math.ceil((endMs - startMs) / 500)));
+      const frames = await sampleProjectMediaTemporalFrames(project.id, mediaId, startMs, endMs, frameCount);
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) throw new Error("尚未配置可用的模型 Provider。");
+      const result = await understandMediaFrames({
+        provider,
+        context: `[TEMPORAL_SEGMENT_REVIEW] 项目：${project.title}。Shot ${shotId} 中的原始候选动作：${segment.action}；原始阶段：${segment.actionPhase}；候选范围 ${startMs}ms 至 ${endMs}ms。请独立复核动作是否确实可见，尤其关注动作开始、发展、峰值和完成的可见证据。候选范围只是待验证假设，不得直接照抄；若不成立或证据不足，返回空 temporalSegments。仅引用本次密集采样帧作为证据。`,
+        frames: frames.map((frame) => ({ timestampMs: frame.timestampMs, dataUrl: frame.dataUrl })),
+      });
+      if ("error" in result) throw new Error(result.error.message);
+      const updatedAsset = await saveProjectMediaTemporalReview(project.id, mediaId, shotId, {
+        reviewId: `review-${Date.now()}-${segmentIndex}`,
+        segmentIndex,
+        candidateStartMs: startMs,
+        candidateEndMs: endMs,
+        provider: result.provider,
+        model: result.model,
+        promptVersion: "temporal-review-v1",
+        frameTimestampsMs: result.frameTimestampsMs,
+        analysis: result.analysis,
+      });
+      setMediaAssets((current) => current.map((item) => item.id === mediaId ? updatedAsset : item));
+      setCandidateThumbnailsByKey((current) => ({
+        ...current,
+        [`${mediaId}:${shotId}:segment-${segmentIndex}`]: frames,
+      }));
+      setMediaMessage(result.analysis.temporalSegments?.length
+        ? "局部复核完成并已保存：模型认为该动作有进一步证据支持，仍需人工预览确认。"
+        : "局部复核完成并已保存：当前密集采样帧不足以支持原动作候选，未生成确认片段。");
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "动作片段局部复核失败。");
+    } finally {
+      setThumbnailLoadingIds((current) => current.filter((id) => id !== operationId));
     }
   }
 
@@ -1418,6 +1475,33 @@ export function ProjectWorkspace({
                                               >
                                                 {isLoading ? "采样中…" : frames.length > 0 ? "重新采样" : "密集复核此动作段"}
                                               </button>
+                                              <button
+                                                className="project-media-probe-button"
+                                                type="button"
+                                                disabled={mediaOperationInProgress}
+                                                onClick={() => void reviewTemporalSegment(
+                                                  asset.id, shotId, storedShot.startMs, storedShot.endMs,
+                                                  segment, segmentIndex,
+                                                )}
+                                              >
+                                                {thumbnailLoadingIds.includes(`${asset.id}:${shotId}:review-${segmentIndex}`)
+                                                  ? "模型复核中…" : storedShot.temporalReviews?.some((review) => review.segmentIndex === segmentIndex)
+                                                    ? "重新模型复核" : "模型复核并保存"}
+                                              </button>
+                                              {storedShot.temporalReviews?.filter((review) => review.segmentIndex === segmentIndex).map((review) => (
+                                                <div className="project-media-temporal-review-result" key={review.reviewId}>
+                                                  <strong>二阶段复核 · {review.analysis.temporalSegments?.length ? "有证据支持" : "证据不足"}</strong>
+                                                  <small>{review.analysis.shotSummary}</small>
+                                                  <small>复核置信度 {(review.analysis.confidence * 100).toFixed(0)}% · {review.frameTimestampsMs.length} 帧 · {review.model}</small>
+                                                  {review.analysis.temporalSegments?.map((verified, verifiedIndex) => (
+                                                    <small key={verifiedIndex}>
+                                                      复核范围 {formatMediaDuration(verified.startMs)}–{formatMediaDuration(verified.endMs)} ·
+                                                      {verified.action} · {verified.actionPhase} ·
+                                                      证据 {verified.evidenceTimestampsMs.map(formatMediaDuration).join("、")}
+                                                    </small>
+                                                  ))}
+                                                </div>
+                                              ))}
                                               {frames.length > 0 && (
                                                 <div className="project-media-action-frame-grid">
                                                   {frames.map((frame) => (
