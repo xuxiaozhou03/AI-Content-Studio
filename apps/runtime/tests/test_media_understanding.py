@@ -52,6 +52,12 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
             "narrativeRoles": ["atmosphere"],
             "confidence": 0.82,
             "evidence": ["画面中可见行人和道路。"],
+            "shotLanguage": {
+                "shotScale": "wide",
+                "cameraMovement": "unknown",
+                "actionPhase": "developing",
+                "motionDirection": "left-to-right",
+            },
         }
 
         class Response:
@@ -85,6 +91,10 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
         analysis = {
             "shotSummary": "test", "subjects": [], "actions": [], "visualDetails": [],
             "narrativeRoles": ["viral"], "confidence": 0.5, "evidence": [],
+            "shotLanguage": {
+                "shotScale": "unknown", "cameraMovement": "unknown",
+                "actionPhase": "unknown", "motionDirection": "unknown",
+            },
         }
 
         class Response:
