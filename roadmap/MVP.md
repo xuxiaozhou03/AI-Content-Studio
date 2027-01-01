@@ -553,3 +553,11 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **范围 Scope**：为 RenderJobManifest 声明 Serde Serialize/Deserialize 与 camelCase 字段映射；清理 RenderFileSnapshot 重复 derive，避免重复生成 trait 实现。
 - **验证 Verification**：Rust 单元测试/编译、Tauri 桌面构建；实际创建 prepared job、执行 FFmpeg、重启后读取 completed manifest 并抽帧/分析音频。
 - **状态**：修复已提交；尚未运行 Rust 编译、测试或实际 FFmpeg 任务。此修复解决源码层面的 manifest 序列化/反序列化契约缺失，不代表真实成片链路已验收。
+
+
+#### P4-02B Render Plan 音频增益边界校验
+
+- **目标 Objective**：防止异常 Composition/Render Plan 将无界增益值传入 FFmpeg volume filter。
+- **范围 Scope**：前端 Render Plan 编译器与 Rust Render Plan 校验器统一限制 Audio Clip gainDb 为 -60 至 +12 dB；不在范围内的计划阻断渲染，不静默截断。
+- **验证 Verification**：Vitest 与 Rust 单测分别覆盖 -61 dB、+13 dB 拒绝；正常值保持可编译。测试已编写，尚未执行。
+- **状态**：实现与测试已提交；尚未执行编译、测试或真实渲染。
