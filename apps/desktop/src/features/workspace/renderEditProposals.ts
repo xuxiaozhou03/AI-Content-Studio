@@ -13,6 +13,7 @@ export interface ReviewEditProposal {
   proposedAfter: string;
   rationale: string;
   sourceMediaId?: string;
+  sourceMediaName?: string;
   sourceStartMs?: number;
   sourceEndMs?: number;
 }
@@ -61,6 +62,7 @@ export function parseReviewEditProposal(
     const asset = availableVideoAssets.find((candidate) => candidate.id === sourceMediaId);
     if (
       !targetClip ||
+      shot.selectionLocked ||
       !asset ||
       !Number.isFinite(asset.durationMs) ||
       !Number.isFinite(sourceStartMs) ||
@@ -68,6 +70,7 @@ export function parseReviewEditProposal(
       (sourceStartMs as number) < 0 ||
       (sourceEndMs as number) <= (sourceStartMs as number) ||
       (sourceEndMs as number) > (asset.durationMs as number) ||
+      (sourceEndMs as number) - (sourceStartMs as number) + 1 < targetClip.durationMs * targetClip.playbackRate ||
       expectedBefore !== JSON.stringify(targetClip.source) ||
       (targetClip.source.kind === "media" && targetClip.source.mediaId === sourceMediaId)
     ) return null;
@@ -75,6 +78,7 @@ export function parseReviewEditProposal(
       id: `review-edit-${findingId}-${shotId}-${itemId}`,
       findingId, shotId, field, itemId, expectedBefore, proposedAfter, rationale,
       sourceMediaId,
+      sourceMediaName: asset.name,
       sourceStartMs: sourceStartMs as number,
       sourceEndMs: sourceEndMs as number,
     };
@@ -124,7 +128,7 @@ export function applyReviewEditProposal(
           ? { ...clip, source: { kind: "media" as const, mediaId: proposal.sourceMediaId!, mediaKind: "video" as const, sourceStartMs: proposal.sourceStartMs, sourceEndMs: proposal.sourceEndMs } }
           : clip);
         applied = true;
-        return { ...shot, visual: visual.map((clip) => clip.source.kind === "unresolved" ? clip.source.searchIntent : clip.source.kind === "media" ? clip.source.mediaId : "").join("\\n"), composition: { ...composition, visual } };
+        return { ...shot, visual: proposal.sourceMediaName ?? shot.visual, assetRequest: proposal.sourceMediaName ?? shot.assetRequest, composition: { ...composition, visual } };
       }
 
       if (proposal.field === "script") {
