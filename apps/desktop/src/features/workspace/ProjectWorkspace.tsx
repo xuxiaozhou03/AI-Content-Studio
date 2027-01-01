@@ -704,7 +704,7 @@ export function ProjectWorkspace({
       let result = await searchOnlineVideoAssets({
         query: baseQuery,
         searchTerms,
-        orientation: "landscape",
+        orientation,
         perPage: 6,
       });
       let searchPasses = 1;
@@ -728,7 +728,7 @@ export function ProjectWorkspace({
             const followUp = await searchOnlineVideoAssets({
               query: baseQuery,
               searchTerms: novelTerms,
-              orientation: "landscape",
+              orientation,
               perPage: 6,
             });
             const seen = new Set(result.results.map((asset) => `${asset.provider}:${asset.id}`));
