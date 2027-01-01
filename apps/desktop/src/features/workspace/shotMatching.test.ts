@@ -141,6 +141,44 @@ describe("script-to-media shot retrieval", () => {
     expect(matchShotRequestsToMedia([request], [asset({ id: "media-existing" }), asset({ id: "alternative" })])[0]!.candidates.map((item) => item.assetId)).toEqual(["alternative"]);
   });
 
+  it("derives adjacent Shot and Transition context in sequence order", () => {
+    const withNeighbor = structuredClone(document);
+    const firstShot = withNeighbor.segments[0]!.shots[0]!;
+    firstShot.composition!.visual[0]!.source = {
+      kind: "media",
+      mediaId: "media-previous",
+      sourceStartMs: 0,
+      sourceEndMs: 5_000,
+    };
+    const nextShot = structuredClone(firstShot);
+    nextShot.id = "shot-2";
+    nextShot.title = "行人细节";
+    nextShot.composition!.visual[0]!.source = {
+      kind: "unresolved",
+      searchIntent: "行人脚步特写",
+    };
+    withNeighbor.segments.push({
+      ...withNeighbor.segments[0]!,
+      id: "segment-2",
+      title: "细节",
+      shots: [nextShot],
+    });
+    withNeighbor.transitions = [{
+      id: "transition-1",
+      fromShotId: firstShot.id,
+      toShotId: nextShot.id,
+      visualType: "match-cut",
+      durationSeconds: 0.3,
+      audioType: "continuous",
+      note: "动作方向保持一致",
+    }];
+
+    const request = buildShotMatchRequests(withNeighbor)[1]!;
+    expect(request.previousShotTitle).toBe("街道行人");
+    expect(request.previousMediaIds).toEqual(["media-previous"]);
+    expect(request.previousTransitionType).toBe("match-cut");
+  });
+
   it("ranks semantically relevant analyzed footage and explains the match", () => {
     const results = matchShotRequestsToMedia(buildShotMatchRequests(document), [
       asset(),
