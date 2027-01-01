@@ -298,6 +298,9 @@ export interface PreparedRenderJob {
   ffmpegVersion: string;
   outputPath: string;
   durationMs: number;
+  outputWidth: number;
+  outputHeight: number;
+  outputFrameRate: number;
   inputs: PreparedRenderInput[];
   limitations: string[];
 }

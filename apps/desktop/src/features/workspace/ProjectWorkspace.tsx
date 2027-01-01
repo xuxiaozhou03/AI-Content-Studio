@@ -1175,7 +1175,7 @@ export function ProjectWorkspace({
                   {preparedRenderJob && (
                     <small>
                       最近任务：{preparedRenderJob.jobId} · {formatMediaDuration(preparedRenderJob.durationMs)} ·
-                      {preparedRenderJob.ffmpegVersion} · 状态 {preparedRenderJob.status}（尚未执行渲染）
+                      {preparedRenderJob.outputWidth}×{preparedRenderJob.outputHeight} · {preparedRenderJob.outputFrameRate.toFixed(2)} fps · {preparedRenderJob.ffmpegVersion} · 状态 {preparedRenderJob.status}（尚未执行渲染）
                     </small>
                   )}
                 </div>

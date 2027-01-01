@@ -104,6 +104,18 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
     });
   }
 
+  for (const transition of sequence.transitions) {
+    if (!["cut", "match-cut"].includes(transition.visualType) || transition.durationSeconds !== 0) {
+      issues.push(`当前首版渲染仅支持硬切/Match Cut，转场 ${transition.id} 需要后续转场引擎。`);
+    }
+    if (transition.audioType === "crossfade") {
+      issues.push(`当前首版渲染尚不支持音频 Crossfade：${transition.id}。`);
+    }
+  }
+  if (subtitles.length > 0) {
+    issues.push("当前首版 FFmpeg Worker 尚未支持 Subtitle 烧录。");
+  }
+
   const uniqueIssues = [...new Set(issues)];
   if (uniqueIssues.length > 0 || !sequence.compositionComplete) {
     return { ok: false, issues: uniqueIssues.length ? uniqueIssues : ["Composition 尚未完整。"] };

@@ -1647,6 +1647,9 @@ pub(crate) struct RenderInputAsset {
     pub(crate) path: PathBuf,
     pub(crate) kind: String,
     pub(crate) duration_ms: Option<u64>,
+    pub(crate) width: Option<u32>,
+    pub(crate) height: Option<u32>,
+    pub(crate) frame_rate: Option<f64>,
 }
 
 pub(crate) fn resolve_render_inputs(
@@ -1686,6 +1689,9 @@ pub(crate) fn resolve_render_inputs(
             path: canonical_path,
             kind: expected_kind.to_string(),
             duration_ms: record.probe.as_ref().and_then(|probe| probe.duration_ms),
+            width: record.probe.as_ref().and_then(|probe| probe.width),
+            height: record.probe.as_ref().and_then(|probe| probe.height),
+            frame_rate: record.probe.as_ref().and_then(|probe| probe.frame_rate),
         });
     }
     Ok(inputs)

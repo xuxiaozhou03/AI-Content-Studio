@@ -20,6 +20,10 @@ pub struct PrepareRenderJobRequest {
     project_id: String,
     output_file_name: String,
     render_plan: serde_json::Value,
+    filter_graph: String,
+    output_width: u32,
+    output_height: u32,
+    output_frame_rate: f64,
 }
 
 #[derive(Serialize)]
@@ -252,6 +256,132 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
     })
 }
 
+
+struct CompiledFilterGraph {
+    graph: String,
+    width: u32,
+    height: u32,
+    frame_rate: f64,
+}
+
+fn build_ffmpeg_filter_graph(
+    plan: &serde_json::Value,
+    video_inputs: &[media::RenderInputAsset],
+    audio_inputs: &[media::RenderInputAsset],
+) -> Result<CompiledFilterGraph, String> {
+    let video = json_array(plan, "video")?;
+    let audio = json_array(plan, "audio")?;
+    if !json_array(plan, "subtitles")?.is_empty() {
+        return Err("当前 FFmpeg 合成切片尚未支持 Subtitle 烧录；字幕会保留在 Render Plan 中，不会被静默丢弃。".into());
+    }
+    if video.is_empty() || video.len() != video_inputs.len() || audio.len() != audio_inputs.len() {
+        return Err("Render Plan 与已解析的媒体输入数量不一致。".into());
+    }
+    for transition in json_array(plan, "transitions")? {
+        let visual_type = json_string(transition, "visualType")?;
+        let transition_duration = json_number(transition, "durationMs")?;
+        let audio_type = json_string(transition, "audioType")?;
+        if !matches!(visual_type, "cut" | "match-cut") || transition_duration > 0.0 || audio_type == "crossfade" {
+            return Err("当前 FFmpeg 合成切片仅支持硬切/Match Cut；Dissolve、Fade 和音频 Crossfade 暂不执行。".into());
+        }
+    }
+
+    let first = video_inputs.first().ok_or_else(|| "缺少视频输入。".to_string())?;
+    let width = first.width.ok_or_else(|| format!("素材「{}」缺少视频宽度探测结果。", first.name))? & !1;
+    let height = first.height.ok_or_else(|| format!("素材「{}」缺少视频高度探测结果。", first.name))? & !1;
+    if width < 2 || height < 2 {
+        return Err("视频输出尺寸无效。".into());
+    }
+    let frame_rate = first.frame_rate
+        .filter(|rate| rate.is_finite() && *rate >= 1.0 && *rate <= 120.0)
+        .unwrap_or(30.0);
+
+    let total_duration_ms = json_number(plan, "durationMs")?;
+    let mut graph_parts = Vec::new();
+    let mut video_labels = Vec::new();
+    let mut expected_timeline_ms = 0.0;
+
+    for (index, (clip, input)) in video.iter().zip(video_inputs.iter()).enumerate() {
+        let id = json_string(clip, "id")?;
+        let source_start = json_number(clip, "sourceStartMs")?;
+        let source_end = json_number(clip, "sourceEndMs")?;
+        let timeline_start = json_number(clip, "timelineStartMs")?;
+        let clip_duration = json_number(clip, "durationMs")?;
+        let rate = json_number(clip, "playbackRate")?;
+        if (timeline_start - expected_timeline_ms).abs() > 2.0 {
+            return Err(format!("视频片段 {id} 与前一片段存在时间线空隙或重叠；当前首版只支持连续硬切。"));
+        }
+        expected_timeline_ms = timeline_start + clip_duration;
+
+        let source_width = input.width.ok_or_else(|| format!("素材「{}」缺少宽度探测结果。", input.name))?;
+        let source_height = input.height.ok_or_else(|| format!("素材「{}」缺少高度探测结果。", input.name))?;
+        let crop = clip.get("crop").ok_or_else(|| format!("视频片段 {id} 缺少裁切参数。"))?;
+        let nx = json_number(crop, "x")?;
+        let ny = json_number(crop, "y")?;
+        let nw = json_number(crop, "width")?;
+        let nh = json_number(crop, "height")?;
+        let crop_width = ((source_width as f64 * nw).round() as u32).min(source_width) & !1;
+        let crop_height = ((source_height as f64 * nh).round() as u32).min(source_height) & !1;
+        let crop_x = ((source_width as f64 * nx).round() as u32).min(source_width.saturating_sub(crop_width)) & !1;
+        let crop_y = ((source_height as f64 * ny).round() as u32).min(source_height.saturating_sub(crop_height)) & !1;
+        if crop_width < 2 || crop_height < 2 {
+            return Err(format!("视频片段 {id} 的裁切区域过小，无法编码。"));
+        }
+        let label = format!("v{index}");
+        graph_parts.push(format!(
+            "[{index}:v:0]trim=start={:.3}:end={:.3},setpts=(PTS-STARTPTS)/{:.6},crop={crop_width}:{crop_height}:{crop_x}:{crop_y},scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={frame_rate:.3}[{label}]",
+            source_start / 1000.0, source_end / 1000.0, rate
+        ));
+        video_labels.push(format!("[{label}]"));
+    }
+    if (expected_timeline_ms - total_duration_ms).abs() > 2.0 {
+        return Err("视频轨道覆盖时长与 Render Plan 总时长不一致。".into());
+    }
+    if video_labels.len() == 1 {
+        graph_parts.push(format!("{}null[vout]", video_labels[0]));
+    } else {
+        graph_parts.push(format!("{}concat=n={}:v=1:a=0[vout]", video_labels.join(""), video_labels.len()));
+    }
+
+    let mut audio_labels = Vec::new();
+    for (index, (clip, _input)) in audio.iter().zip(audio_inputs.iter()).enumerate() {
+        let input_index = video.len() + index;
+        let source_start = json_number(clip, "sourceStartMs")?;
+        let source_end = json_number(clip, "sourceEndMs")?;
+        let timeline_start = json_number(clip, "timelineStartMs")?;
+        let clip_duration = json_number(clip, "durationMs")?;
+        let gain = json_number(clip, "gainDb")?;
+        let fade_in = json_number(clip, "fadeInMs")?;
+        let fade_out = json_number(clip, "fadeOutMs")?;
+        let mut filters = vec![format!(
+            "[{input_index}:a:0]atrim=start={:.3}:end={:.3},asetpts=PTS-STARTPTS,volume={gain:.3}dB",
+            source_start / 1000.0, source_end / 1000.0
+        )];
+        if fade_in > 0.0 {
+            filters.push(format!("afade=t=in:st=0:d={:.3}", fade_in / 1000.0));
+        }
+        if fade_out > 0.0 {
+            filters.push(format!("afade=t=out:st={:.3}:d={:.3}", (clip_duration - fade_out) / 1000.0, fade_out / 1000.0));
+        }
+        filters.push(format!("adelay={}:all=1[a{index}]", timeline_start.round() as u64));
+        graph_parts.push(filters.join(","));
+        audio_labels.push(format!("[a{index}]"));
+    }
+    if !audio_labels.is_empty() {
+        graph_parts.push(format!(
+            "{}amix=inputs={}:duration=longest:normalize=0,atrim=duration={:.3},asetpts=PTS-STARTPTS[aout]",
+            audio_labels.join(""), audio_labels.len(), total_duration_ms / 1000.0
+        ));
+    }
+
+    Ok(CompiledFilterGraph {
+        graph: graph_parts.join(";"),
+        width,
+        height,
+        frame_rate,
+    })
+}
+
 fn validate_output_file_name(value: &str) -> Result<(), String> {
     if value.is_empty()
         || value.len() > 128
@@ -343,6 +473,7 @@ pub fn render_prepare_job(
             return Err(format!("音频片段引用超出素材「{}」的实际时长。", input.name));
         }
     }
+    let compiled_graph = build_ffmpeg_filter_graph(&request.render_plan, &video_inputs, &audio_inputs)?;
     let ffmpeg_path = media::find_ffmpeg()?;
     let version = ffmpeg_version(&ffmpeg_path)?;
 
@@ -381,6 +512,10 @@ pub fn render_prepare_job(
         video_input_paths: video_inputs.iter().map(|input| input.path.clone()).collect(),
         audio_input_paths: audio_inputs.iter().map(|input| input.path.clone()).collect(),
         render_plan: request.render_plan.clone(),
+        filter_graph: compiled_graph.graph.clone(),
+        output_width: compiled_graph.width,
+        output_height: compiled_graph.height,
+        output_frame_rate: compiled_graph.frame_rate,
     };
     write_manifest(&jobs_dir.join(format!("{job_id}.json")), &manifest)?;
 
@@ -401,7 +536,7 @@ pub fn render_prepare_job(
         }).collect(),
         limitations: vec![
             "当前仅完成任务准备和输入快照，不会启动 FFmpeg 或生成视频。".into(),
-            "Render Plan 已完成结构校验，但 FFmpeg 滤镜图和实际执行尚未实现。".into(),
+            "FFmpeg 滤镜图已编译并保存，但尚未启动 FFmpeg 执行。".into(),
             "执行前仍需重新验证源文件内容指纹、流信息及输出配置。".into(),
         ],
     })
