@@ -4971,3 +4971,96 @@ body {
   color: #8f879a;
   font-size: 10px;
 }
+
+
+.project-media-match-results {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #302b37;
+}
+.project-media-match-shot {
+  display: grid;
+  gap: 7px;
+  padding: 11px;
+  border: 1px solid #393341;
+  border-radius: 8px;
+  background: #17151b;
+}
+.project-media-match-shot > strong,
+.project-media-match-candidate > strong {
+  color: #e8e1ef;
+  font-size: 11px;
+}
+.project-media-match-shot > small,
+.project-media-match-candidate > small,
+.project-media-match-candidate > span,
+.project-media-match-current > small {
+  color: #9d94a7;
+  font-size: 9px;
+  line-height: 1.55;
+}
+.project-media-match-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.project-media-match-candidate {
+  display: grid;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid #453b50;
+  border-radius: 7px;
+  background: #1c1921;
+}
+.project-media-match-apply,
+.project-media-match-preview,
+.project-media-match-lock,
+.project-media-match-feedback button {
+  min-height: 27px;
+  padding: 0 9px;
+  border: 1px solid #65517a;
+  border-radius: 6px;
+  background: #292232;
+  color: #d7c4f0;
+  font-size: 9px;
+  cursor: pointer;
+}
+.project-media-match-preview,
+.project-media-match-lock,
+.project-media-match-feedback button {
+  border-color: #48404f;
+  background: transparent;
+  color: #bcb2c7;
+}
+.project-media-match-thumbnail {
+  width: min(100%, 260px);
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border: 1px solid #393341;
+  border-radius: 6px;
+  background: #0d0c10;
+}
+.project-media-match-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.project-media-match-feedback > small {
+  color: #9d94a7;
+  font-size: 9px;
+}
+.project-media-match-apply:hover,
+.project-media-match-preview:hover,
+.project-media-match-lock:hover,
+.project-media-match-feedback button:hover {
+  border-color: #9278b2;
+  color: #f0e8fa;
+}
+.project-media-match-preview:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
