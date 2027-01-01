@@ -133,7 +133,6 @@ describe("mock creative suggestion builder", () => {
     expect(current.segments[0]!.shots[0]!.composition).toBeUndefined();
   });
 
-
   it("deep-clones nested Shot composition before preparing a proposal", () => {
     const current = createDocument();
     const originalShot = current.segments[0]!.shots[0]!;
