@@ -58,6 +58,7 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
                 "actionPhase": "developing",
                 "motionDirection": "left-to-right",
             },
+            "temporalSegments": [],
         }
 
         class Response:
@@ -95,6 +96,7 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
                 "shotScale": "cinematic", "cameraMovement": "unknown",
                 "actionPhase": "unknown", "motionDirection": "unknown",
             },
+            "temporalSegments": [],
         }
 
         class Response:
@@ -117,6 +119,80 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
                     run_media_understanding(payload)
         self.assertEqual(raised.exception.code, "invalid_shot_language")
 
+    def test_accepts_temporal_segment_with_matching_keyframe_evidence(self) -> None:
+        payload = valid_payload()
+        image = payload["frames"][0]["dataUrl"]
+        payload["frames"] = [
+            {"timestampMs": 1000, "dataUrl": image},
+            {"timestampMs": 2000, "dataUrl": image},
+        ]
+        analysis = {
+            "shotSummary": "人物起身并走向门口。",
+            "subjects": ["人物"], "actions": ["起身", "行走"],
+            "visualDetails": [], "narrativeRoles": ["transition"],
+            "confidence": 0.8, "evidence": ["两帧可见人物姿态变化。"],
+            "shotLanguage": {
+                "shotScale": "medium", "cameraMovement": "unknown",
+                "actionPhase": "developing", "motionDirection": "unknown",
+            },
+            "temporalSegments": [{
+                "startMs": 1000, "endMs": 2000, "action": "人物从坐姿起身",
+                "actionPhase": "developing", "confidence": 0.76,
+                "evidenceTimestampsMs": [1000, 2000], "whyUseful": "动作变化可作为转场衔接。",
+            }],
+        }
+
+        class Response:
+            def __enter__(self) -> Response:
+                return self
+            def __exit__(self, *_args: object) -> None:
+                return None
+            def read(self) -> bytes:
+                body = {"choices": [{"message": {"content": json.dumps(analysis, ensure_ascii=False)}}]}
+                return json.dumps(body).encode("utf-8")
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
+            with patch("runtime.media_understanding.urllib.request.urlopen", return_value=Response()):
+                result = run_media_understanding(payload)
+        self.assertEqual(result["analysis"]["temporalSegments"][0]["startMs"], 1000)
+
+    def test_rejects_temporal_segment_with_unprovided_evidence_timestamp(self) -> None:
+        payload = valid_payload()
+        image = payload["frames"][0]["dataUrl"]
+        payload["frames"] = [
+            {"timestampMs": 1000, "dataUrl": image},
+            {"timestampMs": 2000, "dataUrl": image},
+        ]
+        analysis = {
+            "shotSummary": "人物移动。", "subjects": [], "actions": [],
+            "visualDetails": [], "narrativeRoles": ["unknown"],
+            "confidence": 0.5, "evidence": [],
+            "shotLanguage": {
+                "shotScale": "unknown", "cameraMovement": "unknown",
+                "actionPhase": "unknown", "motionDirection": "unknown",
+            },
+            "temporalSegments": [{
+                "startMs": 1000, "endMs": 2000, "action": "人物移动",
+                "actionPhase": "developing", "confidence": 0.5,
+                "evidenceTimestampsMs": [1500], "whyUseful": "动作衔接",
+            }],
+        }
+
+        class Response:
+            def __enter__(self) -> Response:
+                return self
+            def __exit__(self, *_args: object) -> None:
+                return None
+            def read(self) -> bytes:
+                body = {"choices": [{"message": {"content": json.dumps(analysis)}}]}
+                return json.dumps(body).encode("utf-8")
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True):
+            with patch("runtime.media_understanding.urllib.request.urlopen", return_value=Response()):
+                with self.assertRaises(AgentError) as raised:
+                    run_media_understanding(payload)
+        self.assertEqual(raised.exception.code, "invalid_temporal_segment")
+
     def test_rejects_invalid_narrative_role(self) -> None:
         payload = valid_payload()
         analysis = {
@@ -126,6 +202,7 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
                 "shotScale": "unknown", "cameraMovement": "unknown",
                 "actionPhase": "unknown", "motionDirection": "unknown",
             },
+            "temporalSegments": [],
         }
 
         class Response:
