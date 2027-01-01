@@ -6,6 +6,7 @@ const {
   analyzeProjectMediaAudio,
   detectProjectMediaScenes,
   extractProjectMediaThumbnails,
+  getMediaTranscriptionStatus,
   importProjectMedia,
   isMediaAudioAnalysisAvailable,
   isMediaImportAvailable,
@@ -15,6 +16,7 @@ const {
   listProjectMedia,
   listProjectMediaSceneThumbnails,
   probeProjectMedia,
+  transcribeProjectMediaAudio,
 } = vi.hoisted(() => ({
   analyzeProjectMediaAudio: vi.fn(),
   importProjectMedia: vi.fn(),
@@ -27,6 +29,8 @@ const {
   listProjectMediaSceneThumbnails: vi.fn(),
   extractProjectMediaThumbnails: vi.fn(),
   detectProjectMediaScenes: vi.fn(),
+  getMediaTranscriptionStatus: vi.fn(),
+  transcribeProjectMediaAudio: vi.fn(),
   probeProjectMedia: vi.fn(),
 }));
 
@@ -43,6 +47,8 @@ vi.mock("../../services/mediaLibrary", () => ({
   probeProjectMedia,
   extractProjectMediaThumbnails,
   detectProjectMediaScenes,
+  getMediaTranscriptionStatus,
+  transcribeProjectMediaAudio,
 }));
 
 const project = {
@@ -87,6 +93,12 @@ function renderWorkspace() {
 describe("ProjectWorkspace media library", () => {
   beforeEach(() => {
     analyzeProjectMediaAudio.mockReset();
+    getMediaTranscriptionStatus.mockReset().mockResolvedValue({
+      available: false,
+      message: "本地转写未配置",
+      model: null,
+    });
+    transcribeProjectMediaAudio.mockReset();
     importProjectMedia.mockReset();
     listProjectMedia.mockReset().mockResolvedValue([]);
     isMediaAudioAnalysisAvailable.mockReturnValue(false);
@@ -113,6 +125,11 @@ describe("ProjectWorkspace media library", () => {
   it("shows project assets returned by the native import flow", async () => {
     isMediaImportAvailable.mockReturnValue(true);
     isMediaAudioAnalysisAvailable.mockReturnValue(true);
+    getMediaTranscriptionStatus.mockResolvedValue({
+      available: true,
+      message: "本地语音转写已就绪。",
+      model: "ggml-small.bin",
+    });
     isMediaProbeAvailable.mockReturnValue(true);
     isMediaSceneAnalysisAvailable.mockReturnValue(true);
     isMediaSceneThumbnailAvailable.mockReturnValue(true);
@@ -189,6 +206,40 @@ describe("ProjectWorkspace media library", () => {
     expect(screen.getByText(/00:00:01–\s*00:00:02/)).toBeInTheDocument();
     expect(screen.getByText("音频分析完成：检测到 1 段静音。")).toBeInTheDocument();
     expect(analyzeProjectMediaAudio).toHaveBeenCalledWith(project.id, mediaAsset.id);
+
+    transcribeProjectMediaAudio.mockResolvedValue({
+      ...mediaAsset,
+      probe: {
+        durationMs: 12_500,
+        width: 1920,
+        height: 1080,
+        frameRate: 29.97,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        sampleRate: 48_000,
+        channels: 2,
+        hasVideo: true,
+        hasAudio: true,
+        formatName: "mov",
+        probedAtMs: 1_800_000_000_500,
+      },
+      transcription: {
+        provider: "whisper.cpp",
+        model: "ggml-small.bin",
+        language: "zh",
+        segments: [
+          { startMs: 1_200, endMs: 2_800, text: "这是一段本地语音转写。" },
+          { startMs: 3_000, endMs: 4_200, text: "每段都带有时间码。" },
+        ],
+        transcribedAtMs: 1_800_000_002_000,
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "生成转写" }));
+
+    expect(await screen.findByText("这是一段本地语音转写。")).toBeInTheDocument();
+    expect(screen.getByText("每段都带有时间码。")).toBeInTheDocument();
+    expect(screen.getByText("语音转写完成：识别到 2 段。")).toBeInTheDocument();
+    expect(transcribeProjectMediaAudio).toHaveBeenCalledWith(project.id, mediaAsset.id);
 
     detectProjectMediaScenes.mockResolvedValue({
       ...mediaAsset,

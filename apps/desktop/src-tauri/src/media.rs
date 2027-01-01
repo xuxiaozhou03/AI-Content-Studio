@@ -31,6 +31,8 @@ struct MediaAssetRecord {
     scene_analysis: Option<MediaSceneAnalysisSummary>,
     #[serde(default)]
     audio_analysis: Option<MediaAudioAnalysisSummary>,
+    #[serde(default)]
+    transcription: Option<MediaTranscriptionSummary>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -70,6 +72,32 @@ pub struct MediaAudioAnalysisSummary {
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaTranscriptionSegment {
+    start_ms: u64,
+    end_ms: u64,
+    text: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaTranscriptionSummary {
+    provider: String,
+    model: String,
+    language: Option<String>,
+    segments: Vec<MediaTranscriptionSegment>,
+    transcribed_at_ms: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaTranscriptionStatus {
+    available: bool,
+    message: String,
+    model: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaSceneChange {
     timestamp_ms: u64,
     #[serde(default)]
@@ -98,6 +126,7 @@ pub struct MediaAssetSummary {
     probe: Option<MediaProbeSummary>,
     scene_analysis: Option<MediaSceneAnalysisSummary>,
     audio_analysis: Option<MediaAudioAnalysisSummary>,
+    transcription: Option<MediaTranscriptionSummary>,
 }
 
 #[derive(Serialize)]
@@ -220,6 +249,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         probe: record.probe.clone(),
         scene_analysis: record.scene_analysis.clone(),
         audio_analysis: record.audio_analysis.clone(),
+        transcription: record.transcription.clone(),
     }
 }
 
@@ -403,6 +433,7 @@ pub fn media_probe(
     snapshot.assets[index].probe = Some(probe);
     snapshot.assets[index].scene_analysis = None;
     snapshot.assets[index].audio_analysis = None;
+    snapshot.assets[index].transcription = None;
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
@@ -707,6 +738,306 @@ pub fn media_analyze_audio(
     };
     let analysis = analyze_audio_file(&ffmpeg, &source, audio_duration_ms)?;
     snapshot.assets[index].audio_analysis = Some(analysis);
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+const MAX_TRANSCRIPTION_DURATION_MS: u64 = 2 * 60 * 60 * 1000;
+const MAX_TRANSCRIPTION_WAV_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_TRANSCRIPTION_JSON_BYTES: u64 = 20 * 1024 * 1024;
+const MAX_TRANSCRIPTION_SEGMENTS: usize = 20_000;
+
+fn find_whisper_cli() -> Result<PathBuf, String> {
+    if let Some(configured) = env::var_os("AI_CONTENT_STUDIO_WHISPER_CLI") {
+        let path = PathBuf::from(configured);
+        if path.is_file() {
+            return path
+                .canonicalize()
+                .map_err(|error| format!("无法解析 whisper-cli 路径：{error}"));
+        }
+        return Err("AI_CONTENT_STUDIO_WHISPER_CLI 指向的 whisper-cli 文件不存在。".into());
+    }
+
+    if let Some(path) = env::var_os("PATH") {
+        for directory in env::split_paths(&path) {
+            let candidate = directory.join("whisper-cli");
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    for candidate in [
+        "/opt/homebrew/bin/whisper-cli",
+        "/usr/local/bin/whisper-cli",
+    ] {
+        let path = PathBuf::from(candidate);
+        if path.is_file() {
+            return path
+                .canonicalize()
+                .map_err(|error| format!("无法解析 whisper-cli 路径：{error}"));
+        }
+    }
+
+    Err(
+        "未找到 whisper-cli。可通过 Homebrew 安装 whisper.cpp，或设置 AI_CONTENT_STUDIO_WHISPER_CLI。"
+            .into(),
+    )
+}
+
+fn find_whisper_model() -> Result<PathBuf, String> {
+    let configured = env::var_os("AI_CONTENT_STUDIO_WHISPER_MODEL").ok_or_else(|| {
+        "未配置 Whisper 模型。请设置 AI_CONTENT_STUDIO_WHISPER_MODEL 指向本地 GGML 模型文件。"
+            .to_string()
+    })?;
+    let path = PathBuf::from(configured);
+    if !path.is_file() {
+        return Err("AI_CONTENT_STUDIO_WHISPER_MODEL 指向的模型文件不存在。".into());
+    }
+    if fs::metadata(&path)
+        .map_err(|error| format!("无法读取 Whisper 模型文件：{error}"))?
+        .len()
+        == 0
+    {
+        return Err("AI_CONTENT_STUDIO_WHISPER_MODEL 指向的模型文件为空。".into());
+    }
+    path.canonicalize()
+        .map_err(|error| format!("无法解析 Whisper 模型路径：{error}"))
+}
+
+fn whisper_model_name(path: &PathBuf) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "unknown-model".into())
+}
+
+#[tauri::command]
+pub fn media_transcription_status() -> MediaTranscriptionStatus {
+    let ffmpeg = find_ffmpeg();
+    let whisper = find_whisper_cli();
+    let model = find_whisper_model();
+
+    match (ffmpeg, whisper, model) {
+        (Ok(_), Ok(_), Ok(model_path)) => MediaTranscriptionStatus {
+            available: true,
+            message: "本地语音转写已就绪。".into(),
+            model: Some(whisper_model_name(&model_path)),
+        },
+        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => MediaTranscriptionStatus {
+            available: false,
+            message: error,
+            model: None,
+        },
+    }
+}
+
+fn parse_whisper_transcription(
+    content: &str,
+    model_name: &str,
+) -> Result<MediaTranscriptionSummary, String> {
+    let document: serde_json::Value = serde_json::from_str(content)
+        .map_err(|error| format!("Whisper 返回的 JSON 无法解析：{error}"))?;
+    let language = document
+        .pointer("/result/language")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
+    let transcription = document
+        .get("transcription")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "Whisper JSON 缺少 transcription 数组。".to_string())?;
+    let mut segments = Vec::new();
+
+    for item in transcription.iter().take(MAX_TRANSCRIPTION_SEGMENTS) {
+        let start_ms = item
+            .pointer("/timestamps/offsets/from")
+            .and_then(serde_json::Value::as_u64);
+        let end_ms = item
+            .pointer("/timestamps/offsets/to")
+            .and_then(serde_json::Value::as_u64);
+        let text = item
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|text| !text.is_empty());
+
+        let (Some(start_ms), Some(end_ms), Some(text)) = (start_ms, end_ms, text) else {
+            continue;
+        };
+        if end_ms <= start_ms || text.len() > 8_192 {
+            continue;
+        }
+
+        segments.push(MediaTranscriptionSegment {
+            start_ms,
+            end_ms,
+            text: text.to_string(),
+        });
+    }
+
+    Ok(MediaTranscriptionSummary {
+        provider: "whisper.cpp".into(),
+        model: model_name.into(),
+        language,
+        segments,
+        transcribed_at_ms: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(u64::MAX as u128) as u64,
+    })
+}
+
+fn transcribe_audio_file(
+    app: &tauri::AppHandle,
+    ffmpeg: &PathBuf,
+    whisper_cli: &PathBuf,
+    model: &PathBuf,
+    source: &PathBuf,
+    language: &str,
+) -> Result<MediaTranscriptionSummary, String> {
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("无法定位语音转写临时目录：{error}"))?
+        .join("media-transcriptions");
+    fs::create_dir_all(&directory).map_err(|error| format!("无法创建语音转写临时目录：{error}"))?;
+    let temporary = directory.join(format!(".tmp-{}", Uuid::new_v4()));
+    fs::create_dir_all(&temporary).map_err(|error| format!("无法创建语音转写工作目录：{error}"))?;
+
+    let result = (|| -> Result<MediaTranscriptionSummary, String> {
+        let wav_path = temporary.join("audio.wav");
+        let extraction = Command::new(ffmpeg)
+            .args(["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i"])
+            .arg(source)
+            .args([
+                "-map",
+                "0:a:0",
+                "-vn",
+                "-sn",
+                "-dn",
+                "-ar",
+                "16000",
+                "-ac",
+                "1",
+                "-c:a",
+                "pcm_s16le",
+                "-f",
+                "wav",
+                "-fs",
+                "536870913",
+            ])
+            .arg(&wav_path)
+            .output()
+            .map_err(|error| format!("无法启动音频预处理：{error}"))?;
+
+        if !extraction.status.success() {
+            return Err("FFmpeg 无法提取语音音轨，请确认素材包含可读取的音频。".into());
+        }
+
+        let wav_size = fs::metadata(&wav_path)
+            .map_err(|error| format!("无法读取预处理音频：{error}"))?
+            .len();
+        if wav_size == 0 || wav_size > MAX_TRANSCRIPTION_WAV_BYTES {
+            return Err("预处理音频为空或超过 512 MB 安全限制。".into());
+        }
+
+        let output_base = temporary.join("transcript");
+        let output = Command::new(whisper_cli)
+            .args(["-m"])
+            .arg(model)
+            .args(["-f"])
+            .arg(&wav_path)
+            .args(["-oj", "-np", "-sns", "-nf", "-l"])
+            .arg(language)
+            .args(["-of"])
+            .arg(&output_base)
+            .output()
+            .map_err(|error| format!("无法启动 whisper-cli：{error}"))?;
+
+        if !output.status.success() {
+            return Err("whisper.cpp 转写失败，请检查模型文件、音频格式和本机资源。".into());
+        }
+        if output.stderr.len() > MAX_FFMPEG_LOG_BYTES {
+            return Err("Whisper 转写日志超过 4 MB 安全限制。".into());
+        }
+
+        let json_path = output_base.with_extension("json");
+        let json_size = fs::metadata(&json_path)
+            .map_err(|error| format!("Whisper 未生成转写 JSON：{error}"))?
+            .len();
+        if json_size == 0 || json_size > MAX_TRANSCRIPTION_JSON_BYTES {
+            return Err("Whisper 转写结果为空或超过 20 MB 安全限制。".into());
+        }
+        let content = fs::read_to_string(&json_path)
+            .map_err(|error| format!("无法读取 Whisper 转写结果：{error}"))?;
+        parse_whisper_transcription(&content, &whisper_model_name(model))
+    })();
+
+    let _ = fs::remove_dir_all(&temporary);
+    result
+}
+
+#[tauri::command]
+pub fn media_transcribe_audio(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot
+        .assets
+        .iter()
+        .position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let source = snapshot.assets[index].path.clone();
+    if !source.is_file() {
+        return Err("源文件已不存在，请重新连接原始素材文件。".into());
+    }
+
+    let probe = snapshot.assets[index]
+        .probe
+        .as_ref()
+        .ok_or_else(|| "请先解析媒体信息，再进行语音转写。".to_string())?;
+    if !probe.has_audio {
+        return Err("该素材不包含可转写的音轨。".into());
+    }
+    if probe
+        .duration_ms
+        .is_some_and(|duration| duration > MAX_TRANSCRIPTION_DURATION_MS)
+    {
+        return Err("当前本地转写最多支持 2 小时素材，请先拆分音频。".into());
+    }
+
+    let language = env::var("AI_CONTENT_STUDIO_WHISPER_LANGUAGE")
+        .unwrap_or_else(|_| "auto".into())
+        .trim()
+        .to_ascii_lowercase();
+    if language.is_empty()
+        || language.len() > 8
+        || !language
+            .chars()
+            .all(|character| character.is_ascii_alphabetic())
+    {
+        return Err("AI_CONTENT_STUDIO_WHISPER_LANGUAGE 必须是 auto 或语言代码。".into());
+    }
+
+    let ffmpeg = find_ffmpeg()?;
+    let whisper_cli = find_whisper_cli()?;
+    let model = find_whisper_model()?;
+    let transcription =
+        transcribe_audio_file(&app, &ffmpeg, &whisper_cli, &model, &source, &language)?;
+    snapshot.assets[index].transcription = Some(transcription);
     save_media_library(&app, &snapshot)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
@@ -1125,6 +1456,7 @@ pub fn media_import_files(
             probe: None,
             scene_analysis: None,
             audio_analysis: None,
+            transcription: None,
         });
         imported_count += 1;
     }
@@ -1152,7 +1484,7 @@ pub fn media_import_files(
 mod media_analysis_tests {
     use super::{
         encode_base64, is_safe_thumbnail_file_name, parse_audio_silence_segments,
-        parse_audio_volume, sample_scene_indices,
+        parse_audio_volume, parse_whisper_transcription, sample_scene_indices,
     };
 
     #[test]
@@ -1222,6 +1554,56 @@ mod media_analysis_tests {
             parse_audio_volume("mean_volume: -inf dB", "mean_volume:"),
             None
         );
+    }
+
+    #[test]
+    fn parses_whisper_json_into_timed_transcript_segments() {
+        let content = r#"{
+            "result": { "language": "zh" },
+            "transcription": [
+                {
+                    "timestamps": { "offsets": { "from": 1200, "to": 2800 } },
+                    "text": " 你好，世界。 "
+                },
+                {
+                    "timestamps": { "offsets": { "from": 3000, "to": 4200 } },
+                    "text": "这是第二段。"
+                },
+                {
+                    "timestamps": { "offsets": { "from": 5000, "to": 5000 } },
+                    "text": "无效的零长度片段"
+                }
+            ]
+        }"#;
+        let summary = parse_whisper_transcription(content, "ggml-small.bin").unwrap();
+
+        assert_eq!(summary.provider, "whisper.cpp");
+        assert_eq!(summary.model, "ggml-small.bin");
+        assert_eq!(summary.language.as_deref(), Some("zh"));
+        assert_eq!(summary.segments.len(), 2);
+        assert_eq!(summary.segments[0].start_ms, 1_200);
+        assert_eq!(summary.segments[0].end_ms, 2_800);
+        assert_eq!(summary.segments[0].text, "你好，世界。");
+    }
+
+    #[test]
+    fn rejects_whisper_json_without_transcription_array() {
+        assert!(
+            parse_whisper_transcription(r#"{"result":{"language":"en"}}"#, "ggml-base.bin")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn accepts_empty_whisper_transcription_without_fabricating_segments() {
+        let summary = parse_whisper_transcription(
+            r#"{"result":{"language":"en"},"transcription":[]}"#,
+            "ggml-base.bin",
+        )
+        .unwrap();
+
+        assert_eq!(summary.language.as_deref(), Some("en"));
+        assert!(summary.segments.is_empty());
     }
 
     #[test]

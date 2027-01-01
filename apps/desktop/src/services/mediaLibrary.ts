@@ -48,6 +48,26 @@ export interface MediaAudioAnalysisSummary {
   analyzedAtMs: number;
 }
 
+export interface MediaTranscriptionSegment {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+export interface MediaTranscriptionSummary {
+  provider: string;
+  model: string;
+  language: string | null;
+  segments: MediaTranscriptionSegment[];
+  transcribedAtMs: number;
+}
+
+export interface MediaTranscriptionStatus {
+  available: boolean;
+  message: string;
+  model: string | null;
+}
+
 export interface MediaAssetSummary {
   id: string;
   projectId: string;
@@ -60,6 +80,7 @@ export interface MediaAssetSummary {
   probe?: MediaProbeSummary | null;
   sceneAnalysis?: MediaSceneAnalysisSummary | null;
   audioAnalysis?: MediaAudioAnalysisSummary | null;
+  transcription?: MediaTranscriptionSummary | null;
 }
 
 export interface MediaImportResult {
@@ -118,6 +139,27 @@ export async function analyzeProjectMediaAudio(
     throw new Error("本地音频分析仅在桌面应用中可用。");
   }
   return invoke<MediaAssetSummary>("media_analyze_audio", { projectId, mediaId });
+}
+
+export async function getMediaTranscriptionStatus(): Promise<MediaTranscriptionStatus> {
+  if (!isTauri()) {
+    return {
+      available: false,
+      message: "本地语音转写仅在桌面应用中可用。",
+      model: null,
+    };
+  }
+  return invoke<MediaTranscriptionStatus>("media_transcription_status");
+}
+
+export async function transcribeProjectMediaAudio(
+  projectId: string,
+  mediaId: string,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("本地语音转写仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("media_transcribe_audio", { projectId, mediaId });
 }
 
 export function isMediaSceneThumbnailAvailable(): boolean {
