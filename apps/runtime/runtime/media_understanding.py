@@ -12,7 +12,7 @@ from typing import Any
 from .agent import AgentError, _AUTHENTICATED_PROVIDERS, REQUEST_TIMEOUT_SECONDS
 
 MAX_FRAMES = 6
-MAX_FRAME_BYTES = 750_000
+MAX_FRAME_BYTES = 500_000
 MAX_CONTEXT_LENGTH = 5_000
 ROLES = {"opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"}
 
