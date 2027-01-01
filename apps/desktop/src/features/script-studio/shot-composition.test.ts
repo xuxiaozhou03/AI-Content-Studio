@@ -144,7 +144,12 @@ describe("Shot composition", () => {
       visual: [
         {
           id: "visual-legacy",
-          source: { kind: "unresolved" as const, searchIntent: "旧镜头意图" },
+          source: {
+            kind: "media" as const,
+            mediaId: "legacy-video",
+            sourceStartMs: 0,
+            sourceEndMs: 3500,
+          },
           timelineStartMs: 500,
           durationMs: 3500,
           playbackRate: 1,
@@ -158,7 +163,11 @@ describe("Shot composition", () => {
 
     expect(migrated.schemaVersion).toBe(2);
     expect(migrated.durationMs).toBe(4000);
-    expect(migrated.visual).toEqual(legacy.visual);
+    expect(migrated.visual[0]?.source).toMatchObject({
+      kind: "media",
+      mediaId: "legacy-video",
+      mediaKind: "video",
+    });
     expect(migrated.audio).toEqual([]);
     expect(migrated.subtitle).toEqual([]);
   });
