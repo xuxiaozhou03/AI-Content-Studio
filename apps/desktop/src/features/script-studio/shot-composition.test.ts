@@ -157,6 +157,25 @@ describe("Shot composition", () => {
     );
   });
 
+
+  it("flags voice and dialogue audio that drift from their Script time ranges", () => {
+    const composition = createShotCompositionPlan({
+      shotId: "shot-audio-drift",
+      script: "",
+      scriptLines: [
+        { kind: "voiceover", text: "一段旁白", startMs: 1_000, endMs: 3_000 },
+      ],
+      visualSearchIntent: "人物近景",
+      audioDescription: "",
+      audioLayers: [],
+      subtitleText: "",
+      durationMs: 5_000,
+    });
+    composition.audio[0]!.timelineStartMs = 0;
+
+    expect(getShotCompositionIssues(composition)).toContain("声音片段时间与 Script 不同步");
+  });
+
   it("supports still-image Visual sources without video source timestamps", () => {
     const composition = createShotCompositionPlan({
       shotId: "shot-image",
