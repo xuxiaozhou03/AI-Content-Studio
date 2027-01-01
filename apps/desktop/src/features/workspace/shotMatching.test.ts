@@ -116,7 +116,7 @@ describe("script-to-media shot retrieval", () => {
 
   it("keeps resolved Visual shots in the review flow and excludes their current asset", () => {
     const resolved = structuredClone(document);
-    resolved.segments[0]!.shots[0]!.composition!.visual[0].source = {
+    resolved.segments[0]!.shots[0]!.composition!.visual[0]!.source = {
       kind: "media",
       mediaId: "media-existing",
       sourceStartMs: 0,
@@ -165,7 +165,7 @@ describe("script-to-media shot retrieval", () => {
     expect(updated).not.toBeNull();
     const originalShot = document.segments[0]!.shots[0]!;
     const updatedShot = updated!.segments[0]!.shots[0]!;
-    expect(updatedShot.composition!.visual[0].source).toMatchObject({
+    expect(updatedShot.composition!.visual[0]!.source).toMatchObject({
       kind: "media",
       mediaId: "media-1",
       sourceStartMs: 0,
@@ -183,7 +183,7 @@ describe("script-to-media shot retrieval", () => {
       ...candidate,
       frameTimestampsMs: [11_000],
     });
-    expect(updated?.segments[0]!.shots[0]!.composition!.visual[0].source).toMatchObject({
+    expect(updated?.segments[0]!.shots[0]!.composition!.visual[0]!.source).toMatchObject({
       kind: "media",
       mediaId: "media-1",
       sourceStartMs: 7_000,
@@ -195,7 +195,7 @@ describe("script-to-media shot retrieval", () => {
     const request = buildShotMatchRequests(document)[0]!;
     const candidate = matchShotRequestsToMedia([request], [asset()])[0]!.candidates[0]!;
     const resolved = structuredClone(document);
-    resolved.segments[0]!.shots[0]!.composition!.visual[0].source = {
+    resolved.segments[0]!.shots[0]!.composition!.visual[0]!.source = {
       kind: "media",
       mediaId: "already-selected",
       sourceStartMs: 0,
@@ -220,7 +220,7 @@ describe("script-to-media shot retrieval", () => {
   it("locks and unlocks confirmed selection decisions", () => {
     const locked = setShotSelectionLocked(document, "shot-1", true);
     expect(locked?.segments[0]!.shots[0]!.selectionLocked).toBe(true);
-    const [request] = buildShotMatchRequests(locked!);
+    const request = buildShotMatchRequests(locked!)[0]!;
     expect(request.selectionLocked).toBe(true);
     expect(matchShotRequestsToMedia([request], [asset()])[0].candidates).toEqual([]);
     const unlocked = setShotSelectionLocked(locked!, "shot-1", false);
