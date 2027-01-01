@@ -233,6 +233,7 @@ function assessEditorialReadiness(
   shotRecord: MediaShotRecord | undefined,
   temporalSegments: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["temporalSegments"],
   technicalWarningCount: number,
+  confirmedActionSegment?: ConfirmedActionSegment,
 ): ShotEditorialAssessment {
   const analysis = effectiveShotAnalysis(asset);
   if (!analysis) {
@@ -253,7 +254,8 @@ function assessEditorialReadiness(
   const actionEvidence = clampScore(
     (analysis.actions.length > 0 ? 50 : 0)
     + Math.min(2, temporalSegments?.length ?? 0) * 15
-    + (actionPhaseKnown ? 20 : 0),
+    + (actionPhaseKnown ? 20 : 0)
+    + (confirmedActionSegment ? 20 : 0),
   );
   const visualSpecificity = clampScore(
     Math.min(40, analysis.subjects.length * 20)
@@ -277,6 +279,7 @@ function assessEditorialReadiness(
   if (technicalWarningCount > 0) reasons.push(`存在 ${technicalWarningCount} 项技术风险提示`);
   if (shotRecord?.humanReview) reasons.push("理解结果已人工确认");
   else reasons.push("理解结果尚未人工确认");
+  if (confirmedActionSegment) reasons.push("动作区间已通过二阶段模型复核并由创作者确认");
   return {
     readinessScore,
     actionEvidence,
@@ -340,6 +343,7 @@ function scoreCandidate(
     shotRecord,
     temporalSegments,
     warnings.length,
+    confirmedActionSegment,
   );
 
   return {
