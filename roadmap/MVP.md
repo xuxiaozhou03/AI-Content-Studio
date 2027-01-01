@@ -277,13 +277,16 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 #### P5-01 Composition 与渲染生产切片
 
 - **目标**：把镜头和声音决策转成稳定成片。
-
-- **当前进度（渲染任务准备层第一版）**：Rust 新增 render_prepare_job，从当前项目素材库解析并校验视频源，限制输入数量和重复素材，探测 FFmpeg 版本，在应用数据目录内分离保存渲染任务 manifest 与成片输出目录；输出文件名进行白名单校验，不允许路径穿越或覆盖已有文件。前端服务已提供对应类型和调用入口。
-- **当前边界**：任务状态仅为 prepared，当前不会执行 FFmpeg；manifest 保存源文件路径快照，但执行前仍必须重新验证文件存在性/内容指纹。尚未实现 Composition → filter graph 编译、任务执行/取消/进度、Audio 混音、Subtitle 烧录或成片质检。
-- **交付物**：Composition、校验器、媒体计划、编译器、FFmpeg Worker、预览和导出。
-- **验证**：黄金样例重复渲染；检查音画同步、时间轴、字幕、编码和故障恢复。
+- **当前进度（Render Plan 编译与任务准备）**：
+  - 将 PR #33 的 Shot Composition v2 版本化合同纳入当前分支；旧 v1 项目数据会在读取/编辑时迁移为 v2，补齐 duration、Visual mediaKind 和 Audio Script 关联。
+  - 新增 Composition → Render Plan 编译器，输出统一绝对时间线中的 Script、Video、Audio、Subtitle、Transition，并检查源时间与变速关系、裁切范围、混音参数和未解析素材。
+  - Rust 侧验证 Render Plan schema、镜头/转场引用、各轨道时间范围、素材 ID 集合；按项目边界解析 Video/Audio 素材，检查媒体流类型和已 probe 的真实源时长。
+  - 渲染任务 manifest 保存版本化 Render Plan、FFmpeg 路径/版本、素材路径快照；输出目录受限，文件名白名单校验，拒绝覆盖现有文件。
+  - Workspace 已展示 Render Plan 阻断原因，并提供“准备渲染任务”动作；准备成功只代表任务快照已验证，不代表视频已生成。
+- **当前边界**：尚未启动 FFmpeg；尚未实现 filter graph、实际多镜头合成、转场、Audio 混音、Subtitle 烧录、进度/取消/恢复或成片质检。执行器开始前还需定义输出规格、源文件指纹和失败清理策略。
+- **交付物**：版本化 Composition、Render Plan 编译器、Rust 校验器、媒体解析器、任务 manifest、FFmpeg Worker、预览和导出。
+- **验证**：新增前端与 Rust 单元测试覆盖 schema 迁移、四轨计划编译、素材引用、源时间范围、播放速度、路径安全和任务输入边界；当前测试尚未执行。黄金样例后续验证音画同步、时间轴、字幕、编码和故障恢复。
 - **验收标准**：不通过校验不渲染；可局部重渲染；渲染任务和成片版本可追溯。
-
 #### P6-01 Quality 与局部返工
 
 - **目标**：系统能发现关键问题、定位并修复，而非只输出笼统评分。
