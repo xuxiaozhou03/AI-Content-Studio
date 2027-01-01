@@ -55,6 +55,21 @@ describe("Agent shot decision proposals", () => {
     expect(proposal.caveats.join(" ")).toContain("检索分数不代表审美质量");
   });
 
+  it("includes observable cinematography signals in the proposal rationale", () => {
+    const proposal = createShotDecisionProposal(request, [
+      candidate({
+        shotLanguage: {
+          shotScale: "wide",
+          cameraMovement: "tracking",
+          actionPhase: "developing",
+          motionDirection: "left-to-right",
+        },
+      }),
+    ]);
+    expect(proposal.reasons.join(" ")).toContain("tracking");
+    expect(proposal.reasons.join(" ")).toContain("left-to-right");
+  });
+
   it("clamps the suggested range when the anchor is near the end of the source", () => {
     const proposal = createShotDecisionProposal(request, [
       candidate({ frameTimestampsMs: [11_500] }),
