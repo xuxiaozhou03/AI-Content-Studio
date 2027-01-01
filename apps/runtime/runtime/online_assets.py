@@ -122,19 +122,126 @@ def _search_pexels(query: str, orientation: str, per_page: int) -> list[dict[str
     return results
 
 
+
+PIXABAY_SEARCH_URL = "https://pixabay.com/api/videos/"
+PIXABAY_LICENSE_URL = "https://pixabay.com/service/license-summary/"
+
+
+def _search_pixabay(query: str, orientation: str, per_page: int) -> list[dict[str, Any]]:
+    api_key = os.environ.get("PIXABAY_API_KEY")
+    if not api_key:
+        return []
+    params = urllib.parse.urlencode({
+        "key": api_key,
+        "q": query,
+        "orientation": "horizontal" if orientation == "landscape" else "vertical" if orientation == "portrait" else "all",
+        "per_page": per_page,
+        "safesearch": "true",
+    })
+    request = urllib.request.Request(
+        f"{PIXABAY_SEARCH_URL}?{params}",
+        headers={"User-Agent": "AI-Content-Studio/0.1"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code in {401, 403}:
+            raise AgentError("pixabay_auth_failed", "Pixabay API Key 无效或没有访问权限。", 401) from error
+        if error.code == 429:
+            raise AgentError("pixabay_rate_limited", "Pixabay API 请求额度已用完，请稍后重试。", 429) from error
+        raise AgentError("pixabay_request_failed", "Pixabay 暂时无法完成视频搜索。", 502) from error
+    except (urllib.error.URLError, TimeoutError):
+        raise AgentError("pixabay_unreachable", "无法连接 Pixabay，请检查网络后重试。", 502) from None
+    except (ValueError, UnicodeDecodeError):
+        raise AgentError("pixabay_invalid_response", "Pixabay 返回了无法解析的数据。", 502) from None
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("hits", []), list):
+        raise AgentError("pixabay_invalid_response", "Pixabay 返回了无法识别的视频列表。", 502)
+
+    results = []
+    for video in payload.get("hits", []):
+        if not isinstance(video, dict):
+            continue
+        video_id = video.get("id")
+        videos = video.get("videos") if isinstance(video.get("videos"), dict) else {}
+        variants = [
+            item for item in (videos.get("large"), videos.get("medium"), videos.get("small"))
+            if isinstance(item, dict)
+            and isinstance(item.get("url"), str)
+            and _is_supported_video_url(item["url"], "pixabay")
+        ]
+        if not isinstance(video_id, (int, str)) or not str(video_id) or not variants:
+            continue
+        variants.sort(
+            key=lambda item: item.get("width", 0) * item.get("height", 0),
+            reverse=True,
+        )
+        selected = variants[0]
+        creator = str(video.get("user", "")).strip()
+        creator_id = video.get("user_id")
+        creator_url = (
+            f"https://pixabay.com/users/{urllib.parse.quote(creator, safe='')}-{creator_id}/"
+            if creator and isinstance(creator_id, int)
+            else None
+        )
+        results.append({
+            "id": str(video_id),
+            "provider": "pixabay",
+            "title": f"Pixabay video {video_id}",
+            "pageUrl": video.get("pageURL") or f"https://pixabay.com/videos/video-{video_id}/",
+            "previewImageUrl": selected.get("thumbnail"),
+            "durationSeconds": video.get("duration"),
+            "width": selected.get("width"),
+            "height": selected.get("height"),
+            "creatorName": creator or None,
+            "creatorUrl": creator_url,
+            "downloadUrl": selected["url"],
+            "downloadWidth": selected.get("width"),
+            "downloadHeight": selected.get("height"),
+            "licenseName": "Pixabay Content License",
+            "licenseUrl": PIXABAY_LICENSE_URL,
+            "attributionRequiredByStudio": True,
+            "searchQuery": query,
+        })
+    return results
+
+
 def search_online_video_assets(payload: Any) -> dict[str, Any]:
     queries, orientation, per_page = _validate(payload)
+    configured_providers = []
+    if os.environ.get("PEXELS_API_KEY"):
+        configured_providers.append("pexels")
+    if os.environ.get("PIXABAY_API_KEY"):
+        configured_providers.append("pixabay")
+    if not configured_providers:
+        raise AgentError(
+            "provider_not_configured",
+            "尚未配置在线素材网站 API Key。请设置 PEXELS_API_KEY 或 PIXABAY_API_KEY 后重启桌面应用。",
+            409,
+        )
+
     all_results: list[dict[str, Any]] = []
     seen: set[str] = set()
     for query in queries:
-        for item in _search_pexels(query, orientation, per_page):
-            key = item["id"]
-            if key and key not in seen:
+        provider_results = []
+        if "pexels" in configured_providers:
+            provider_results.extend(_search_pexels(query, orientation, per_page))
+        if "pixabay" in configured_providers:
+            provider_results.extend(_search_pixabay(query, orientation, per_page))
+        for item in provider_results:
+            key = f"{item['provider']}:{item['id']}"
+            if key not in seen:
                 seen.add(key)
                 all_results.append(item)
+    provider_names = {
+        "pexels": "Pexels",
+        "pixabay": "Pixabay",
+    }
     return {
-        "provider": "pexels",
-        "providerName": "Pexels",
+        "provider": "multi",
+        "providerName": " / ".join(provider_names[item] for item in configured_providers),
+        "providers": configured_providers,
         "providerUrl": "https://www.pexels.com/",
         "licenseUrl": "https://www.pexels.com/license/",
         "queries": queries,
@@ -144,19 +251,22 @@ def search_online_video_assets(payload: Any) -> dict[str, Any]:
         "notice": "搜索结果仅代表候选素材；下载前仍需核对素材许可、使用场景与平台要求。素材尚未下载或加入项目素材库。",
     }
 
-
 MAX_DOWNLOAD_BYTES = 350 * 1024 * 1024
 DOWNLOAD_TIMEOUT_SECONDS = 90
-ALLOWED_VIDEO_HOSTS = {"videos.pexels.com"}
+ALLOWED_VIDEO_HOSTS = {"pexels": {"videos.pexels.com"}, "pixabay": {"cdn.pixabay.com"}}
 
 
 class _PexelsRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def __init__(self, provider: str):
+        super().__init__()
+        self.provider = provider
+
     def redirect_request(self, request, response, code, message, headers, new_url):
-        _validate_video_url(new_url)
+        _validate_video_url(new_url, self.provider)
         return super().redirect_request(request, response, code, message, headers, new_url)
 
 
-def _validate_video_url(value: Any) -> str:
+def _validate_video_url(value: Any, provider: str) -> str:
     if not isinstance(value, str) or len(value) > 4096:
         raise AgentError("invalid_download_url", "视频下载地址无效。")
     parsed = urllib.parse.urlsplit(value)
@@ -166,19 +276,20 @@ def _validate_video_url(value: Any) -> str:
         raise AgentError("unsafe_download_url", "视频下载地址端口无效。") from None
     if (
         parsed.scheme != "https"
-        or parsed.hostname not in ALLOWED_VIDEO_HOSTS
+        or provider not in ALLOWED_VIDEO_HOSTS
+        or parsed.hostname not in ALLOWED_VIDEO_HOSTS.get(provider, set())
         or parsed.username is not None
         or parsed.password is not None
         or port not in (None, 443)
-        or not parsed.path.startswith("/video-files/")
+        or not parsed.path.startswith("/video-files/" if provider == "pexels" else "/video/")
     ):
         raise AgentError("unsafe_download_url", "只允许下载 Pexels 官方视频 CDN 提供的 HTTPS MP4 文件。")
     return value
 
 
-def _is_supported_video_url(value: str) -> bool:
+def _is_supported_video_url(value: str, provider: str = "pexels") -> bool:
     try:
-        _validate_video_url(value)
+        _validate_video_url(value, provider)
         return True
     except AgentError:
         return False
@@ -187,7 +298,10 @@ def _is_supported_video_url(value: str) -> bool:
 def download_online_video_asset(payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise AgentError("invalid_request", "视频下载请求格式无效。")
-    url = _validate_video_url(payload.get("downloadUrl"))
+    provider = payload.get("provider")
+    if provider not in ALLOWED_VIDEO_HOSTS:
+        raise AgentError("unsupported_provider", "当前不支持该在线素材网站。")
+    url = _validate_video_url(payload.get("downloadUrl"), provider)
     destination = payload.get("destinationPath")
     if not isinstance(destination, str) or not destination or len(destination) > 4096:
         raise AgentError("invalid_destination", "视频保存位置无效。")
@@ -203,7 +317,7 @@ def download_online_video_asset(payload: Any) -> dict[str, Any]:
     descriptor, temporary = tempfile.mkstemp(prefix=".pexels-", suffix=".part", dir=directory)
     total = 0
     try:
-        opener = urllib.request.build_opener(_PexelsRedirectHandler())
+        opener = urllib.request.build_opener(_PexelsRedirectHandler(provider))
         request = urllib.request.Request(
             url,
             headers={"User-Agent": "AI-Content-Studio/0.1", "Accept": "video/mp4"},
@@ -242,10 +356,10 @@ def download_online_video_asset(payload: Any) -> dict[str, Any]:
             "downloaded": True,
             "sizeBytes": total,
             "destinationPath": destination,
-            "provider": "pexels",
+            "provider": provider,
         }
     except urllib.error.HTTPError as error:
-        raise AgentError("download_failed", f"Pexels 视频下载失败（HTTP {error.code}）。", 502) from error
+        raise AgentError("download_failed", f"在线素材网站视频下载失败（HTTP {error.code}）。", 502) from error
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise AgentError("download_failed", "视频下载失败，请检查网络和本地磁盘空间后重试。", 502) from error
     finally:
