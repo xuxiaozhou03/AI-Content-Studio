@@ -105,8 +105,6 @@ export interface OnlineVideoAssetSearchResponse {
   provider: "multi";
   providerName: string;
   providers: Array<"pexels" | "pixabay">;
-  providerUrl: string;
-  licenseUrl: string;
   queries: string[];
   results: OnlineVideoAsset[];
   totalResults: number;
