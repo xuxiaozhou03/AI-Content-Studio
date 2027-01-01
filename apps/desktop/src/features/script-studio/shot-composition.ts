@@ -396,6 +396,18 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     ) {
       issues.push("声音片段未关联对应 Script");
     }
+    const linkedLines = composition.script.filter((line) =>
+      clip.scriptLineIds?.includes(line.id),
+    );
+    if (
+      linkedLines.length === 1 &&
+      linkedLines[0]!.startMs !== undefined &&
+      linkedLines[0]!.endMs !== undefined &&
+      (clip.timelineStartMs !== linkedLines[0]!.startMs ||
+        clip.durationMs !== linkedLines[0]!.endMs! - linkedLines[0]!.startMs!)
+    ) {
+      issues.push("声音片段时间与 Script 不同步");
+    }
     if (clip.source.kind !== "media") {
       issues.push(
         clip.source.kind === "pending-generation"
