@@ -268,7 +268,9 @@ fn find_ffprobe() -> Result<PathBuf, String> {
         for directory in env::split_paths(&path) {
             let candidate = directory.join("ffprobe");
             if candidate.is_file() {
-                return Ok(candidate);
+                return candidate
+                    .canonicalize()
+                    .map_err(|error| format!("无法解析 whisper-cli 路径：{error}"));
             }
         }
     }
@@ -771,11 +773,16 @@ fn find_whisper_cli() -> Result<PathBuf, String> {
     for candidate in ["/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli"] {
         let path = PathBuf::from(candidate);
         if path.is_file() {
-            return Ok(path);
+            return path
+                .canonicalize()
+                .map_err(|error| format!("无法解析 whisper-cli 路径：{error}"));
         }
     }
 
-    Err("未找到 whisper-cli。可通过 Homebrew 安装 whisper.cpp，或设置 AI_CONTENT_STUDIO_WHISPER_CLI。".into())
+    Err(
+        "未找到 whisper-cli。可通过 Homebrew 安装 whisper.cpp，或设置 AI_CONTENT_STUDIO_WHISPER_CLI。"
+            .into(),
+    )
 }
 
 fn find_whisper_model() -> Result<PathBuf, String> {
@@ -787,7 +794,8 @@ fn find_whisper_model() -> Result<PathBuf, String> {
     if !path.is_file() {
         return Err("AI_CONTENT_STUDIO_WHISPER_MODEL 指向的模型文件不存在。".into());
     }
-    Ok(path)
+    path.canonicalize()
+        .map_err(|error| format!("无法解析 Whisper 模型路径：{error}"))
 }
 
 fn whisper_model_name(path: &PathBuf) -> String {
