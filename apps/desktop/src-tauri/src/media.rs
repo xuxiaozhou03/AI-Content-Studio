@@ -33,6 +33,8 @@ struct MediaAssetRecord {
     audio_analysis: Option<MediaAudioAnalysisSummary>,
     #[serde(default)]
     transcription: Option<MediaTranscriptionSummary>,
+    #[serde(default)]
+    quality_analysis: Option<MediaQualityAnalysisSummary>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -112,6 +114,27 @@ pub struct MediaSceneAnalysisSummary {
     analyzed_at_ms: u64,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaQualityInterval {
+    start_ms: u64,
+    end_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaQualityAnalysisSummary {
+    analyzer: String,
+    analyzer_version: String,
+    black_threshold: f64,
+    black_minimum_ms: u64,
+    freeze_noise_db: f64,
+    freeze_minimum_ms: u64,
+    black_segments: Vec<MediaQualityInterval>,
+    freeze_segments: Vec<MediaQualityInterval>,
+    analyzed_at_ms: u64,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAssetSummary {
@@ -127,6 +150,7 @@ pub struct MediaAssetSummary {
     scene_analysis: Option<MediaSceneAnalysisSummary>,
     audio_analysis: Option<MediaAudioAnalysisSummary>,
     transcription: Option<MediaTranscriptionSummary>,
+    quality_analysis: Option<MediaQualityAnalysisSummary>,
 }
 
 #[derive(Serialize)]
@@ -250,6 +274,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         scene_analysis: record.scene_analysis.clone(),
         audio_analysis: record.audio_analysis.clone(),
         transcription: record.transcription.clone(),
+        quality_analysis: record.quality_analysis.clone(),
     }
 }
 
@@ -1457,6 +1482,7 @@ pub fn media_import_files(
             scene_analysis: None,
             audio_analysis: None,
             transcription: None,
+            quality_analysis: None,
         });
         imported_count += 1;
     }
