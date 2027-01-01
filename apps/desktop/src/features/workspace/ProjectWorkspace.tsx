@@ -185,6 +185,9 @@ export function ProjectWorkspace({
   const [renderPreparing, setRenderPreparing] = useState(false);
   const [preparedRenderJob, setPreparedRenderJob] = useState<PreparedRenderJob | null>(null);
   const [preparedRenderPlan, setPreparedRenderPlan] = useState<RenderPlan | null>(null);
+  const [preparedRenderScript, setPreparedRenderScript] = useState<Array<{
+    segment: string; shotId: string; shot: string; narration: string; audioDirection: string; subtitle: string;
+  }>>([]);
   const [renderExecuting, setRenderExecuting] = useState(false);
   const [renderExecution, setRenderExecution] = useState<RenderExecutionResult | null>(null);
   const [renderPreviewError, setRenderPreviewError] = useState<string | null>(null);
@@ -241,6 +244,16 @@ export function ProjectWorkspace({
       setMediaError("暂时不能准备渲染：" + renderPlanCompilation.issues.slice(0, 5).join("；"));
       return;
     }
+    const scriptAudioSnapshot = scriptDocument.segments.flatMap((segment) =>
+      segment.shots.map((shot) => ({
+        segment: segment.title,
+        shotId: shot.id,
+        shot: shot.title,
+        narration: shot.script,
+        audioDirection: shot.audio,
+        subtitle: shot.subtitle,
+      })),
+    );
     setRenderPreparing(true);
     try {
       const baseName = project.title
@@ -252,6 +265,7 @@ export function ProjectWorkspace({
       const job = await prepareProjectRenderJob(project.id, renderPlanCompilation.plan, outputFileName);
       setPreparedRenderJob(job);
       setPreparedRenderPlan(renderPlanCompilation.plan);
+      setPreparedRenderScript(scriptAudioSnapshot);
       setRenderExecution(null);
       setRenderPreviewError(null);
       setRenderReview(null);
@@ -356,16 +370,7 @@ export function ProjectWorkspace({
       const providers = await getAgentProviders();
       const provider = providers.providers.find((item) => item.executable)?.id;
       if (!provider) throw new Error("没有可用的文本 Agent，请先配置模型 Provider。");
-      const scriptAudio = scriptDocument?.segments.flatMap((segment) =>
-        segment.shots.map((shot) => ({
-          segment: segment.title,
-          shotId: shot.id,
-          shot: shot.title,
-          narration: shot.script,
-          audioDirection: shot.audio,
-          subtitle: shot.subtitle,
-        })),
-      ) ?? [];
+      const scriptAudio = preparedRenderScript;
       const transcriptText = transcript.segments.slice(0, 400).map((item) => ({
         startMs: item.startMs,
         endMs: item.endMs,
