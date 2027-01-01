@@ -90,7 +90,7 @@ export interface ScriptSegment {
   id: string;
   beatId: string;
   title: string;
-  /** Aggregate projection retained for existing scene-analysis adapters; Shot.script is authoritative. */
+  /** Aggregate legacy projection; each Shot composition.script is authoritative. */
   narration: string;
   durationSeconds: number;
   shotRequest: string;
