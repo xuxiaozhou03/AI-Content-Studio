@@ -1194,6 +1194,42 @@ mod tests {
     }
 
     #[test]
+    fn compiles_staggered_audio_clips_with_independent_fades_and_timeline_offsets() {
+        let mut plan = valid_plan();
+        plan["audio"] = json!([
+            {
+                "id":"voice-1", "shotId":"shot-1", "mediaId":"audio-1",
+                "kind":"voiceover", "sourceStartMs":0, "sourceEndMs":4000,
+                "timelineStartMs":0, "durationMs":4000,
+                "gainDb":0, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
+            },
+            {
+                "id":"music-1", "shotId":"shot-1", "mediaId":"music-1",
+                "kind":"music", "sourceStartMs":500, "sourceEndMs":3250,
+                "timelineStartMs":1250, "durationMs":2750,
+                "gainDb":-12, "fadeInMs":250, "fadeOutMs":500, "scriptLineIds":[]
+            }
+        ]);
+        plan["mediaIds"] = json!(["video-1", "audio-1", "music-1"]);
+        let video = vec![test_input("video-1", "video")];
+        let audio = vec![
+            test_input("audio-1", "audio"),
+            test_input("music-1", "audio"),
+        ];
+
+        let compiled = build_ffmpeg_filter_graph(&plan, &video, &audio).expect("filter graph");
+
+        assert!(compiled.graph.contains("amix=inputs=2"));
+        assert!(compiled.graph.contains("adelay=0:all=1[a0]"));
+        assert!(compiled.graph.contains("atrim=start=0.500:end=3.250"));
+        assert!(compiled.graph.contains("volume=-12.000dB"));
+        assert!(compiled.graph.contains("afade=t=in:st=0:d=0.250"));
+        assert!(compiled.graph.contains("afade=t=out:st=2.250:d=0.500"));
+        assert!(compiled.graph.contains("adelay=1250:all=1[a1]"));
+        assert!(compiled.graph.contains("apad=whole_dur=4.000,atrim=duration=4.000"));
+    }
+
+    #[test]
     fn rejects_subtitles_until_the_subtitle_filter_is_available() {
         let mut plan = valid_plan();
         plan["subtitles"] = json!([{"id":"subtitle-1","shotId":"shot-1","text":"hello","kind":"dialogue","startMs":0,"endMs":1000,"emphasis":false}]);
