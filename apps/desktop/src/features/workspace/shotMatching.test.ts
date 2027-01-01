@@ -114,6 +114,23 @@ describe("script-to-media shot retrieval", () => {
     expect(request.desiredDurationMs).toBe(5000);
   });
 
+  it("keeps evidence-backed temporal ranges on retrieval candidates", () => {
+    const media = asset();
+    media.shotUnderstanding!.analysis.temporalSegments = [{
+      startMs: 1000,
+      endMs: 3000,
+      action: "行人穿过斑马线",
+      actionPhase: "peak",
+      confidence: 0.84,
+      evidenceTimestampsMs: [1000, 3000],
+      whyUseful: "动作完整，适合承接开场旁白。",
+    }];
+    const request = buildShotMatchRequests(document)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [media])[0]!.candidates[0]!;
+    expect(candidate.temporalSegments?.[0]?.startMs).toBe(1000);
+    expect(candidate.reasons.join("；")).toContain("存在动作片段候选");
+  });
+
   it("plans the source duration for the first unresolved Visual clip, including playback rate", () => {
     const multi = structuredClone(document);
     multi.segments[0]!.shots[0]!.composition!.visual.push({
