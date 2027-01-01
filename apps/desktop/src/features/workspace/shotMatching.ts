@@ -37,6 +37,7 @@ export interface ShotMatchCandidate {
   };
   technicalWarnings: string[];
   shotLanguage?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["shotLanguage"];
+  temporalSegments?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["temporalSegments"];
 }
 
 export interface ShotMatchResult {
@@ -229,11 +230,16 @@ function scoreCandidate(
   const missingSignals = [...requestTerms]
     .filter((term) => !candidateTerms.has(term))
     .slice(0, 6);
+  const temporalSegments = effectiveShotAnalysis(asset)?.temporalSegments ?? [];
   const reasons: string[] = [];
   if (matchedTerms.length) reasons.push(`语义命中：${matchedTerms.slice(0, 6).join("、")}`);
   if (matchedRoles.length) reasons.push(`叙事用途匹配：${matchedRoles.join("、")}`);
   if (exactPhrase) reasons.push("素材描述覆盖了完整镜头意图");
   if (!reasons.length) reasons.push("当前只有较弱的文本或叙事线索，需要人工判断");
+  if (temporalSegments.length) {
+    const bestRange = [...temporalSegments].sort((left, right) => right.confidence - left.confidence)[0]!;
+    reasons.push(`存在动作片段候选：${(bestRange.startMs / 1000).toFixed(2)}s–${(bestRange.endMs / 1000).toFixed(2)}s（需预览确认）`);
+  }
   if (missingSignals.length) reasons.push(`未覆盖的需求线索：${missingSignals.join("、")}`);
 
   return {
@@ -253,6 +259,7 @@ function scoreCandidate(
     },
     technicalWarnings: technicalWarnings(asset),
     ...(effectiveShotAnalysis(asset)?.shotLanguage ? { shotLanguage: effectiveShotAnalysis(asset)!.shotLanguage } : {}),
+    ...(temporalSegments.length ? { temporalSegments } : {}),
   };
 }
 
