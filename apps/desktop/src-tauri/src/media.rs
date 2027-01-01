@@ -2419,6 +2419,7 @@ mod media_analysis_tests {
         let parsed: super::MediaShotRecord =
             serde_json::from_value(legacy).expect("legacy Shot remains readable");
         assert!(parsed.temporal_reviews.is_empty());
+        assert!(parsed.confirmed_action_segments.is_empty());
     }
 
     #[test]
