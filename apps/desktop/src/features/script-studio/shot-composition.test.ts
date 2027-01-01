@@ -59,15 +59,6 @@ describe("Shot composition", () => {
     const composition = createShotCompositionPlan({
       shotId: "shot-multi",
       script: "",
-      scriptLines: [
-        {
-          kind: "dialogue",
-          text: "你有没有发现？",
-          speaker: "人物",
-          startMs: 0,
-          endMs: 1800,
-        },
-      ],
       visualSearchIntent: "人物被消息打断",
       visualClips: [
         { searchIntent: "人物停下手中动作的中近景", timelineStartMs: 0, durationMs: 1800 },
@@ -83,7 +74,7 @@ describe("Shot composition", () => {
       durationMs: 4000,
     });
 
-    expect(composition.script).toHaveLength(1);
+    expect(composition.script).toHaveLength(0);
     expect(composition.visual).toHaveLength(2);
     expect(composition.audio).toEqual([]);
     expect(composition.subtitle).toHaveLength(2);
@@ -116,6 +107,51 @@ describe("Shot composition", () => {
     });
     expect(composition.audio).toEqual([]);
     expect(composition.subtitle[0]?.text).toBe("留意力被打断");
+  });
+
+
+  it("links generated voice and dialogue clips to their Script lines", () => {
+    const composition = createShotCompositionPlan({
+      shotId: "shot-spoken",
+      script: "",
+      scriptLines: [
+        {
+          kind: "voiceover",
+          text: "先听旁白。",
+          startMs: 0,
+          endMs: 1800,
+        },
+        {
+          kind: "dialogue",
+          text: "人物回应。",
+          speaker: "人物",
+          startMs: 1800,
+          endMs: 4000,
+        },
+      ],
+      visualSearchIntent: "人物对话",
+      audioDescription: "",
+      audioLayers: [],
+      subtitleText: "",
+      durationMs: 4000,
+    });
+
+    expect(composition.audio).toHaveLength(2);
+    expect(composition.audio[0]).toMatchObject({
+      kind: "voiceover",
+      scriptLineIds: [composition.script[0]?.id],
+      timelineStartMs: 0,
+      durationMs: 1800,
+    });
+    expect(composition.audio[1]).toMatchObject({
+      kind: "dialogue",
+      scriptLineIds: [composition.script[1]?.id],
+      timelineStartMs: 1800,
+      durationMs: 2200,
+    });
+    expect(getShotCompositionIssues(composition)).toEqual(
+      expect.arrayContaining(["配音尚未生成", "台词音频尚未录制或生成"]),
+    );
   });
 
   it("supports still-image Visual sources without video source timestamps", () => {
