@@ -5,6 +5,7 @@ import {
   migrateShotComposition,
   type ShotComposition,
 } from "./shot-composition";
+import { resolveShotComposition } from "./model";
 
 describe("Shot composition", () => {
   it("creates timed visual, voiceover, sound and subtitle instructions without inventing media", () => {
@@ -90,6 +91,33 @@ describe("Shot composition", () => {
     expect(getShotCompositionIssues(composition)).toEqual(
       expect.arrayContaining(["画面素材待匹配：人物停下手中动作的中近景"]),
     );
+  });
+
+
+  it("resolves legacy Shot text fields into the structured four-dimension model", () => {
+    const composition = resolveShotComposition(
+      {
+        id: "legacy-shot",
+        title: "旧镜头",
+        shotRequest: "人物在桌前",
+        script: "一段旧旁白。",
+        visual: "人物在桌前的中景",
+        audio: "",
+        subtitle: "留意力被打断",
+        assetRequest: "人物在桌前的中景",
+      },
+      4_000,
+    );
+
+    expect(composition.schemaVersion).toBe(2);
+    expect(composition.durationMs).toBe(4_000);
+    expect(composition.script[0]?.text).toBe("一段旧旁白。");
+    expect(composition.visual[0]?.source).toMatchObject({
+      kind: "unresolved",
+      searchIntent: "人物在桌前的中景",
+    });
+    expect(composition.audio).toEqual([]);
+    expect(composition.subtitle[0]?.text).toBe("留意力被打断");
   });
 
   it("migrates saved version-one compositions without losing any dimension", () => {
