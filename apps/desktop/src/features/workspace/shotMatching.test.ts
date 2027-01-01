@@ -176,6 +176,21 @@ describe("script-to-media shot retrieval", () => {
     expect(updatedShot.composition!.subtitle).toEqual(originalShot.composition!.subtitle);
   });
 
+  it("clamps source trimming near the end of a candidate without exceeding media duration", () => {
+    const [request] = buildShotMatchRequests(document);
+    const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
+    const updated = applyShotMatchCandidate(document, "shot-1", {
+      ...candidate,
+      frameTimestampsMs: [11_000],
+    });
+    expect(updated?.segments[0].shots[0].composition!.visual[0].source).toMatchObject({
+      kind: "media",
+      mediaId: "media-1",
+      sourceStartMs: 7_000,
+      sourceEndMs: 12_000,
+    });
+  });
+
   it("does not apply a candidate when the confirmed Visual selection is locked", () => {
     const [request] = buildShotMatchRequests(document);
     const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
