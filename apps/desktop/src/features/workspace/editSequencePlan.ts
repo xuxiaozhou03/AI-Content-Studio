@@ -2,6 +2,7 @@ import type { ScriptDocument, ScriptShot, ShotTransition } from "../script-studi
 import type {
   AudioClip,
   ShotComposition,
+  ShotScriptLine,
   SubtitleCue,
   VisualClip,
 } from "../script-studio/shot-composition";
@@ -23,6 +24,12 @@ export interface PlannedSubtitleCue extends SubtitleCue {
   endMs: number;
 }
 
+export interface PlannedScriptLine extends ShotScriptLine {
+  shotId: string;
+  startMs?: number;
+  endMs?: number;
+}
+
 export interface PlannedShot {
   shotId: string;
   title: string;
@@ -41,6 +48,7 @@ export interface EditSequencePlan {
   schemaVersion: 1;
   durationMs: number;
   shots: PlannedShot[];
+  script: PlannedScriptLine[];
   visual: PlannedVisualClip[];
   audio: PlannedAudioClip[];
   subtitles: PlannedSubtitleCue[];
@@ -115,6 +123,7 @@ export function buildEditSequencePlan(
   proposals: ReadonlyMap<string, ShotDecisionProposal> = new Map(),
 ): EditSequencePlan {
   const shots: PlannedShot[] = [];
+  const script: PlannedScriptLine[] = [];
   const visual: PlannedVisualClip[] = [];
   const audio: PlannedAudioClip[] = [];
   const subtitles: PlannedSubtitleCue[] = [];
@@ -154,6 +163,14 @@ export function buildEditSequencePlan(
           : "resolved";
       const timelineStartMs = cursorMs;
 
+      for (const line of composition.script) {
+        script.push({
+          ...line,
+          shotId: shot.id,
+          ...(line.startMs !== undefined ? { startMs: timelineStartMs + line.startMs } : {}),
+          ...(line.endMs !== undefined ? { endMs: timelineStartMs + line.endMs } : {}),
+        });
+      }
       for (const clip of composition.visual) {
         visual.push({
           ...clip,
@@ -196,11 +213,21 @@ export function buildEditSequencePlan(
   }
 
   const transitions = document.transitions ?? [];
-  const shotIds = new Set(shots.map((shot) => shot.shotId));
+  const orderedShotIds = shots.map((shot) => shot.shotId);
+  const shotPositions = new Map(orderedShotIds.map((shotId, index) => [shotId, index]));
+  const shotIds = new Set(orderedShotIds);
+  const seenTransitions = new Set<string>();
   for (const transition of transitions) {
     if (!shotIds.has(transition.fromShotId) || !shotIds.has(transition.toShotId)) {
       warnings.push(`转场「${transition.id}」引用了不存在的镜头。`);
+    } else if (
+      shotPositions.get(transition.toShotId)! - shotPositions.get(transition.fromShotId)! !== 1
+    ) {
+      warnings.push(`转场「${transition.id}」不是相邻镜头之间的衔接。`);
     }
+    const pairKey = `${transition.fromShotId}->${transition.toShotId}`;
+    if (seenTransitions.has(pairKey)) warnings.push(`镜头对 ${pairKey} 存在重复转场。`);
+    seenTransitions.add(pairKey);
     if (!Number.isFinite(transition.durationSeconds) || transition.durationSeconds < 0) {
       warnings.push(`转场「${transition.id}」时长无效。`);
     }
@@ -216,6 +243,7 @@ export function buildEditSequencePlan(
     schemaVersion: 1,
     durationMs: cursorMs,
     shots,
+    script,
     visual,
     audio,
     subtitles,
