@@ -39,6 +39,8 @@ struct MediaAssetRecord {
     shot_understanding: Option<MediaShotUnderstandingSummary>,
     #[serde(default)]
     shots: Vec<MediaShotRecord>,
+    #[serde(default)]
+    source: Option<MediaAssetSource>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -312,6 +314,20 @@ pub struct MediaShotRecord {
     confirmed_action_segments: Vec<MediaConfirmedActionSegment>,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaAssetSource {
+    provider: String,
+    provider_asset_id: String,
+    source_page_url: String,
+    creator_name: Option<String>,
+    creator_url: Option<String>,
+    license_name: String,
+    license_url: String,
+    search_query: String,
+    downloaded_at_ms: u64,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAssetSummary {
@@ -330,6 +346,7 @@ pub struct MediaAssetSummary {
     quality_analysis: Option<MediaQualityAnalysisSummary>,
     shot_understanding: Option<MediaShotUnderstandingSummary>,
     shots: Vec<MediaShotRecord>,
+    source: Option<MediaAssetSource>,
 }
 
 #[derive(Serialize)]
@@ -456,6 +473,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         quality_analysis: record.quality_analysis.clone(),
         shot_understanding: record.shot_understanding.clone(),
         shots: record.shots.clone(),
+        source: record.source.clone(),
     }
 }
 
@@ -2180,6 +2198,7 @@ pub fn media_import_files(
             quality_analysis: None,
             shot_understanding: None,
             shots: Vec::new(),
+            source: None,
         });
         imported_count += 1;
     }
@@ -2201,6 +2220,99 @@ pub fn media_import_files(
         skipped_count,
         cancelled,
     })
+}
+
+
+pub(crate) fn import_downloaded_online_asset(
+    app: &tauri::AppHandle,
+    project_id: &str,
+    downloaded_path: &PathBuf,
+    source: MediaAssetSource,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim();
+    if project_id.is_empty() || project_id.len() > 256 {
+        return Err("项目标识无效。".into());
+    }
+    if source.provider != "pexels"
+        || source.provider_asset_id.trim().is_empty()
+        || source.provider_asset_id.len() > 64
+        || !source.source_page_url.starts_with("https://www.pexels.com/video/")
+        || !source.license_url.eq("https://www.pexels.com/license/")
+        || source.search_query.trim().is_empty()
+        || source.search_query.chars().count() > 180
+        || source.creator_name.as_ref().is_some_and(|value| value.len() > 256)
+        || source.creator_url.as_ref().is_some_and(|value| {
+            !value.starts_with("https://www.pexels.com/") || value.len() > 2048
+        })
+    {
+        return Err("在线素材来源或许可信息无效，未加入素材库。".into());
+    }
+
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("无法定位应用数据目录：{error}"))?;
+    let online_assets_dir = app_data.join("online-assets");
+    let canonical_directory = online_assets_dir.canonicalize()
+        .map_err(|error| format!("在线素材下载目录不存在：{error}"))?;
+    let canonical_file = downloaded_path.canonicalize()
+        .map_err(|error| format!("无法定位已下载的视频文件：{error}"))?;
+    if !canonical_file.starts_with(&canonical_directory)
+        || !canonical_file.is_file()
+        || canonical_file.extension().and_then(|value| value.to_str()) != Some("mp4")
+    {
+        return Err("下载文件不在应用的在线素材目录中，或不是 MP4 文件。".into());
+    }
+    let metadata = fs::metadata(&canonical_file)
+        .map_err(|error| format!("无法读取下载文件信息：{error}"))?;
+    if metadata.len() < 12 || metadata.len() > 350 * 1024 * 1024 {
+        return Err("下载文件大小不符合在线素材安全限制。".into());
+    }
+    let header = fs::read(&canonical_file)
+        .map_err(|error| format!("无法验证下载文件：{error}"))?;
+    if header.len() < 12 || !header[..64.min(header.len())].windows(4).any(|part| part == b"ftyp") {
+        return Err("下载文件不是有效的 MP4 视频。".into());
+    }
+
+    let mut snapshot = load_media_library(app)?;
+    if let Some(existing) = snapshot.assets.iter().find(|asset| {
+        asset.project_id == project_id
+            && asset.source.as_ref().is_some_and(|item| {
+                item.provider == source.provider
+                    && item.provider_asset_id == source.provider_asset_id
+            })
+    }) {
+        let summary = summarize_media_asset(existing);
+        let _ = fs::remove_file(&canonical_file);
+        return Ok(summary);
+    }
+
+    let imported_at_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(u64::MAX as u128) as u64;
+    let name = format!("Pexels-{}.mp4", source.provider_asset_id);
+    let record = MediaAssetRecord {
+        id: Uuid::new_v4().to_string(),
+        project_id: project_id.to_string(),
+        name,
+        path: canonical_file,
+        kind: "video".into(),
+        extension: "mp4".into(),
+        size_bytes: metadata.len(),
+        imported_at_ms,
+        probe: None,
+        scene_analysis: None,
+        audio_analysis: None,
+        transcription: None,
+        quality_analysis: None,
+        shot_understanding: None,
+        shots: Vec::new(),
+        source: Some(source),
+    };
+    let summary = summarize_media_asset(&record);
+    snapshot.assets.push(record);
+    save_media_library(app, &snapshot)?;
+    Ok(summary)
 }
 
 
