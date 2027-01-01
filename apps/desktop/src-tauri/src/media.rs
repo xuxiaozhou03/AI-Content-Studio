@@ -153,6 +153,15 @@ pub struct MediaQualityAnalysisSummary {
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaShotLanguage {
+    shot_scale: String,
+    camera_movement: String,
+    action_phase: String,
+    motion_direction: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaShotUnderstandingAnalysis {
     shot_summary: String,
     subjects: Vec<String>,
