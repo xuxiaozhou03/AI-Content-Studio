@@ -186,9 +186,7 @@ describe("local media library service", () => {
         provider: "whisper.cpp",
         model: "ggml-small.bin",
         language: "zh",
-        segments: [
-          { startMs: 1_200, endMs: 2_800, text: "这是一段本地语音转写。" },
-        ],
+        segments: [{ startMs: 1_200, endMs: 2_800, text: "这是一段本地语音转写。" }],
         transcribedAtMs: 1_800_000_001_000,
       },
     };
