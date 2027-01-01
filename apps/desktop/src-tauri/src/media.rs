@@ -1725,7 +1725,7 @@ pub fn media_save_shot_record(
         .as_millis().min(u64::MAX as u128) as u64;
     let record = MediaShotRecord {
         shot_id: shot_id.clone(), start_ms, end_ms, boundary_source, provider, model,
-        prompt_version: "shot-understanding-v3".into(), frame_timestamps_ms, analysis,
+        prompt_version: "shot-understanding-v4".into(), frame_timestamps_ms, analysis,
         analyzed_at_ms, human_review: None,
     };
     let shots = &mut snapshot.assets[index].shots;
