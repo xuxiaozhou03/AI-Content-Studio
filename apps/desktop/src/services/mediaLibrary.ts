@@ -48,6 +48,23 @@ export interface MediaAudioAnalysisSummary {
   analyzedAtMs: number;
 }
 
+export interface MediaQualityInterval {
+  startMs: number;
+  endMs: number;
+}
+
+export interface MediaQualityAnalysisSummary {
+  analyzer: string;
+  analyzerVersion: string;
+  blackThreshold: number;
+  blackMinimumMs: number;
+  freezeNoiseDb: number;
+  freezeMinimumMs: number;
+  blackSegments: MediaQualityInterval[];
+  freezeSegments: MediaQualityInterval[];
+  analyzedAtMs: number;
+}
+
 export interface MediaTranscriptionSegment {
   startMs: number;
   endMs: number;
@@ -81,6 +98,7 @@ export interface MediaAssetSummary {
   sceneAnalysis?: MediaSceneAnalysisSummary | null;
   audioAnalysis?: MediaAudioAnalysisSummary | null;
   transcription?: MediaTranscriptionSummary | null;
+  qualityAnalysis?: MediaQualityAnalysisSummary | null;
 }
 
 export interface MediaImportResult {
@@ -125,6 +143,20 @@ export async function detectProjectMediaScenes(
     throw new Error("本地镜头变化分析仅在桌面应用中可用。");
   }
   return invoke<MediaAssetSummary>("media_detect_scenes", { projectId, mediaId });
+}
+
+export function isMediaQualityAnalysisAvailable(): boolean {
+  return isTauri();
+}
+
+export async function analyzeProjectMediaQuality(
+  projectId: string,
+  mediaId: string,
+): Promise<MediaAssetSummary> {
+  if (!isMediaQualityAnalysisAvailable()) {
+    throw new Error("本地视频技术质量分析仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("media_analyze_quality", { projectId, mediaId });
 }
 
 export function isMediaAudioAnalysisAvailable(): boolean {
