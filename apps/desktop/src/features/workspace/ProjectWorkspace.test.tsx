@@ -17,6 +17,8 @@ const {
   listProjectMediaSceneThumbnails,
   probeProjectMedia,
   transcribeProjectMediaAudio,
+  getAgentProviders,
+  understandMediaFrames,
 } = vi.hoisted(() => ({
   analyzeProjectMediaAudio: vi.fn(),
   importProjectMedia: vi.fn(),
@@ -32,6 +34,13 @@ const {
   getMediaTranscriptionStatus: vi.fn(),
   transcribeProjectMediaAudio: vi.fn(),
   probeProjectMedia: vi.fn(),
+  getAgentProviders: vi.fn(),
+  understandMediaFrames: vi.fn(),
+}));
+
+vi.mock("../../services/runtime", () => ({
+  getAgentProviders,
+  understandMediaFrames,
 }));
 
 vi.mock("../../services/mediaLibrary", () => ({
@@ -110,9 +119,82 @@ describe("ProjectWorkspace media library", () => {
     extractProjectMediaThumbnails.mockReset();
     probeProjectMedia.mockReset();
     detectProjectMediaScenes.mockReset();
+    getAgentProviders.mockReset();
+    understandMediaFrames.mockReset();
   });
 
-  it("keeps local file import disabled in browser preview mode", async () => {
+
+  it("sends representative keyframes for structured shot understanding", async () => {
+    isMediaImportAvailable.mockReturnValue(true);
+    importProjectMedia.mockResolvedValue({
+      assets: [mediaAsset],
+      importedCount: 1,
+      skippedCount: 0,
+      cancelled: false,
+    });
+    listProjectMedia.mockResolvedValue([]);
+    detectProjectMediaScenes.mockResolvedValue({
+      ...mediaAsset,
+      sceneAnalysis: {
+        threshold: 0.35,
+        sceneChanges: [
+          { timestampMs: 1_000, thumbnailFile: "frame-1.jpg" },
+          { timestampMs: 5_000, thumbnailFile: "frame-2.jpg" },
+        ],
+        analyzedAtMs: 1_800_000_000_000,
+      },
+    });
+    extractProjectMediaThumbnails.mockResolvedValue({
+      ...mediaAsset,
+      sceneAnalysis: {
+        threshold: 0.35,
+        sceneChanges: [{ timestampMs: 1_000, thumbnailFile: "frame-1.jpg" }],
+        analyzedAtMs: 1_800_000_000_000,
+      },
+    });
+    listProjectMediaSceneThumbnails
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { timestampMs: 1_000, dataUrl: "data:image/jpeg;base64,ZmFrZTE=" },
+        { timestampMs: 5_000, dataUrl: "data:image/jpeg;base64,ZmFrZTI=" },
+      ]);
+    getAgentProviders.mockResolvedValue({
+      providers: [{ id: "openai", executable: true }],
+    });
+    understandMediaFrames.mockResolvedValue({
+      requestId: "request-1",
+      status: "completed",
+      provider: "openai",
+      model: "vision-model",
+      frameTimestampsMs: [1_000, 5_000],
+      applied: false,
+      analysis: {
+        shotSummary: "一名行人穿过街道。",
+        subjects: ["行人"],
+        actions: ["行走"],
+        visualDetails: ["街道"],
+        narrativeRoles: ["atmosphere"],
+        confidence: 0.8,
+        evidence: ["画面中可见行人。"],
+      },
+    });
+
+    renderWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "项目素材库" }));
+    fireEvent.click(await screen.findByRole("button", { name: "导入素材" }));
+    fireEvent.click(await screen.findByRole("button", { name: "理解镜头内容" }));
+
+    expect(await screen.findByText("一名行人穿过街道。")).toBeInTheDocument();
+    expect(understandMediaFrames).toHaveBeenCalledWith({
+      provider: "openai",
+      context: expect.stringContaining(project.title),
+      frames: [
+        { timestampMs: 1_000, dataUrl: "data:image/jpeg;base64,ZmFrZTE=" },
+        { timestampMs: 5_000, dataUrl: "data:image/jpeg;base64,ZmFrZTI=" },
+      ],
+    });
+  });
+\n  it("keeps local file import disabled in browser preview mode", async () => {
     renderWorkspace();
 
     fireEvent.click(screen.getByRole("button", { name: "项目素材库" }));
