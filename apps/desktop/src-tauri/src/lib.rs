@@ -741,7 +741,8 @@ pub fn run() {
             media::media_confirm_temporal_review,
             render::render_prepare_job,
             render::render_execute_job,
-            render::render_sample_output_frames
+            render::render_sample_output_frames,
+            render::render_analyze_output_audio
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")
