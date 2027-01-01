@@ -20,6 +20,17 @@ export interface ShotMatchRequest {
   nextShotLanguage?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["shotLanguage"];
 }
 
+export interface ShotEditorialAssessment {
+  /** Rule-based completeness indicators, not an aesthetic or "精彩度" score. */
+  readinessScore: number;
+  actionEvidence: number;
+  visualSpecificity: number;
+  narrativeUtility: number;
+  evidenceConfidence: number;
+  technicalIntegrity: number;
+  reasons: string[];
+}
+
 export interface ShotMatchCandidate {
   assetId: string;
   assetName: string;
@@ -39,6 +50,7 @@ export interface ShotMatchCandidate {
     analyzedAtMs: number;
   };
   technicalWarnings: string[];
+  editorialAssessment: ShotEditorialAssessment;
   shotLanguage?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["shotLanguage"];
   temporalSegments?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["temporalSegments"];
 }
@@ -209,6 +221,70 @@ function technicalWarnings(asset: MediaAssetSummary, shotRecord?: MediaShotRecor
   return warnings;
 }
 
+function clampScore(value: number): number {
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function assessEditorialReadiness(
+  asset: MediaAssetSummary,
+  shotRecord: MediaShotRecord | undefined,
+  temporalSegments: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["temporalSegments"],
+  technicalWarningCount: number,
+): ShotEditorialAssessment {
+  const analysis = effectiveShotAnalysis(asset);
+  if (!analysis) {
+    return {
+      readinessScore: 0,
+      actionEvidence: 0,
+      visualSpecificity: 0,
+      narrativeUtility: 0,
+      evidenceConfidence: 0,
+      technicalIntegrity: 0,
+      reasons: ["缺少镜头理解结果，无法评估剪辑准备度"],
+    };
+  }
+
+  const actionPhaseKnown = analysis.shotLanguage?.actionPhase
+    ? analysis.shotLanguage.actionPhase !== "unknown"
+    : false;
+  const actionEvidence = clampScore(
+    (analysis.actions.length > 0 ? 50 : 0)
+    + Math.min(2, temporalSegments?.length ?? 0) * 15
+    + (actionPhaseKnown ? 20 : 0),
+  );
+  const visualSpecificity = clampScore(
+    Math.min(40, analysis.subjects.length * 20)
+    + Math.min(40, analysis.visualDetails.length * 10)
+    + (analysis.shotSummary.trim().length >= 12 ? 20 : 0),
+  );
+  const narrativeUtility = clampScore(Math.min(100, analysis.narrativeRoles.length * 35));
+  const evidenceConfidence = clampScore(analysis.confidence * 100);
+  const technicalIntegrity = clampScore(100 - technicalWarningCount * 25);
+  const readinessScore = clampScore(
+    actionEvidence * 0.25
+    + visualSpecificity * 0.2
+    + narrativeUtility * 0.2
+    + evidenceConfidence * 0.15
+    + technicalIntegrity * 0.2,
+  );
+  const reasons: string[] = [];
+  reasons.push(actionEvidence >= 70 ? "动作信息较完整" : actionEvidence > 0 ? "有动作线索，但动作过程证据有限" : "缺少明确动作描述");
+  reasons.push(visualSpecificity >= 70 ? "主体与画面细节较具体" : "主体或画面细节仍需补充");
+  reasons.push(narrativeUtility > 0 ? `已标注 ${analysis.narrativeRoles.length} 类叙事用途` : "尚未明确叙事用途");
+  if (technicalWarningCount > 0) reasons.push(`存在 ${technicalWarningCount} 项技术风险提示`);
+  if (shotRecord?.humanReview) reasons.push("理解结果已人工确认");
+  else reasons.push("理解结果尚未人工确认");
+  return {
+    readinessScore,
+    actionEvidence,
+    visualSpecificity,
+    narrativeUtility,
+    evidenceConfidence,
+    technicalIntegrity,
+    reasons,
+  };
+}
+
 function scoreCandidate(
   request: ShotMatchRequest,
   asset: MediaAssetSummary,
@@ -253,6 +329,14 @@ function scoreCandidate(
   }
   if (missingSignals.length) reasons.push(`未覆盖的需求线索：${missingSignals.join("、")}`);
 
+  const warnings = technicalWarnings(asset, shotRecord);
+  const editorialAssessment = assessEditorialReadiness(
+    asset,
+    shotRecord,
+    temporalSegments,
+    warnings.length,
+  );
+
   return {
     assetId: asset.id,
     assetName: asset.name,
@@ -273,7 +357,8 @@ function scoreCandidate(
       promptVersion: understanding.promptVersion,
       analyzedAtMs: understanding.analyzedAtMs,
     },
-    technicalWarnings: technicalWarnings(asset, shotRecord),
+    technicalWarnings: warnings,
+    editorialAssessment,
     ...(effectiveShotAnalysis(asset)?.shotLanguage ? { shotLanguage: effectiveShotAnalysis(asset)!.shotLanguage } : {}),
     ...(temporalSegments.length ? { temporalSegments } : {}),
   };
