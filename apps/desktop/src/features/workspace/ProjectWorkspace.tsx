@@ -651,6 +651,28 @@ export function ProjectWorkspace({
     setMediaError(null);
     try {
       const baseQuery = request.intent.slice(0, 180);
+      let orientation: "landscape" | "portrait" | "square" = "landscape";
+      try {
+        const providers = await getAgentProviders();
+        const provider = providers.providers.find((item) => item.executable)?.id;
+        if (provider) {
+          const framing = await runAgent({
+            provider,
+            prompt: "根据镜头意图判断在线素材搜索所需的画面方向。仅当意图明确要求竖屏/9:16/手机竖拍时选 portrait；明确要求方形/1:1 时选 square；其他情况选 landscape。不要根据主体（如人物、手机）擅自推断方向。只返回 JSON：{\\"orientation\\":\\"landscape|portrait|square\\"}。",
+            context: `镜头标题：${request.shotTitle}\n段落：${request.beatTitle}\n镜头意图：${request.intent.slice(0, 1600)}`,
+          });
+          if ("assistantMessage" in framing) {
+            const normalized = framing.assistantMessage.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+            const parsed: unknown = JSON.parse(normalized);
+            if (parsed && typeof parsed === "object") {
+              const value = (parsed as Record<string, unknown>).orientation;
+              if (value === "landscape" || value === "portrait" || value === "square") orientation = value;
+            }
+          }
+        }
+      } catch {
+        // Keep the established landscape default when framing inference is unavailable.
+      }
       let searchTerms = [request.shotTitle, request.beatTitle]
         .map((value) => value.trim())
         .filter((value) => value.length > 0 && value.length <= 180);
@@ -723,7 +745,7 @@ export function ProjectWorkspace({
         }
       }
       setOnlineSearchResultsByShot((current) => ({ ...current, [request.shotId]: result }));
-      setMediaMessage(`Agent 完成 ${searchPasses} 轮检索，在 ${result.queries.length} 组搜索词中找到 ${result.totalResults} 个在线候选。候选尚未下载、分析或应用。`);
+      setMediaMessage(`Agent 按${orientation === "portrait" ? "竖屏" : orientation === "square" ? "方形" : "横屏"}方向完成 ${searchPasses} 轮检索，在 ${result.queries.length} 组搜索词中找到 ${result.totalResults} 个在线候选。候选尚未下载、分析或应用。`);
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "在线素材搜索失败。");
     } finally {
