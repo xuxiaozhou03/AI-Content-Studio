@@ -2295,6 +2295,34 @@ mod media_analysis_tests {
     }
 
     #[test]
+    fn legacy_shot_record_loads_without_temporal_reviews() {
+        let legacy = serde_json::json!({
+            "shotId": "shot-100-5000",
+            "startMs": 100,
+            "endMs": 5000,
+            "boundarySource": "scene-detection",
+            "provider": "openai",
+            "model": "test-model",
+            "promptVersion": "shot-understanding-v4",
+            "frameTimestampsMs": [500, 1500],
+            "analysis": {
+                "shotSummary": "人物走动",
+                "subjects": ["人物"],
+                "actions": ["走动"],
+                "visualDetails": [],
+                "narrativeRoles": ["unknown"],
+                "confidence": 0.7,
+                "evidence": []
+            },
+            "analyzedAtMs": 6000,
+            "humanReview": null
+        });
+        let parsed: super::MediaShotRecord =
+            serde_json::from_value(legacy).expect("legacy Shot remains readable");
+        assert!(parsed.temporal_reviews.is_empty());
+    }
+
+    #[test]
     fn encodes_binary_data_as_base64() {
         assert_eq!(encode_base64(b""), "");
         assert_eq!(encode_base64(b"f"), "Zg==");
