@@ -379,7 +379,10 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     }
     if (
       clip.source.kind === "media" &&
-      (clip.source.sourceStartMs < 0 || clip.source.sourceEndMs <= clip.source.sourceStartMs)
+      (!Number.isFinite(clip.source.sourceStartMs) ||
+        !Number.isFinite(clip.source.sourceEndMs) ||
+        clip.source.sourceStartMs < 0 ||
+        clip.source.sourceEndMs <= clip.source.sourceStartMs)
     ) {
       issues.push("画面素材源时间范围无效");
     }
@@ -396,6 +399,8 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     if (
       !isWithinDuration(clip.timelineStartMs, clip.durationMs, durationMs) ||
       !Number.isFinite(clip.gainDb) ||
+      !Number.isFinite(clip.fadeInMs) ||
+      !Number.isFinite(clip.fadeOutMs) ||
       clip.fadeInMs < 0 ||
       clip.fadeOutMs < 0 ||
       clip.fadeInMs + clip.fadeOutMs > clip.durationMs
@@ -404,7 +409,10 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     }
     if (
       clip.source.kind === "media" &&
-      (clip.source.sourceStartMs < 0 || clip.source.sourceEndMs <= clip.source.sourceStartMs)
+      (!Number.isFinite(clip.source.sourceStartMs) ||
+        !Number.isFinite(clip.source.sourceEndMs) ||
+        clip.source.sourceStartMs < 0 ||
+        clip.source.sourceEndMs <= clip.source.sourceStartMs)
     ) {
       issues.push("声音素材源时间范围无效");
     }
