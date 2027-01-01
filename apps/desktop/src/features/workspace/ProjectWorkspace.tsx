@@ -902,6 +902,14 @@ export function ProjectWorkspace({
                             {new Date(asset.shotUnderstanding.analyzedAtMs).toLocaleString()}
                           </small>
                         </div>
+                        {asset.shotUnderstanding.analysis.shotLanguage && (
+                          <small>
+                            镜头语言：景别 {asset.shotUnderstanding.analysis.shotLanguage.shotScale} ·
+                            运镜 {asset.shotUnderstanding.analysis.shotLanguage.cameraMovement} ·
+                            动作阶段 {asset.shotUnderstanding.analysis.shotLanguage.actionPhase} ·
+                            运动方向 {asset.shotUnderstanding.analysis.shotLanguage.motionDirection}
+                          </small>
+                        )}
                         {asset.shotUnderstanding.analysis.subjects.length > 0 && (
                           <small>主体：{asset.shotUnderstanding.analysis.subjects.join("、")}</small>
                         )}
