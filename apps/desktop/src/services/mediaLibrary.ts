@@ -101,6 +101,11 @@ export interface MediaTranscriptionStatus {
   model: string | null;
 }
 
+export interface MediaShotUnderstandingReview {
+  reviewedAnalysis: MediaUnderstandingAnalysis;
+  reviewedAtMs: number;
+}
+
 export interface MediaShotUnderstandingSummary {
   provider: "openai" | "anthropic";
   model: string;
@@ -108,6 +113,7 @@ export interface MediaShotUnderstandingSummary {
   frameTimestampsMs: number[];
   analysis: MediaUnderstandingAnalysis;
   analyzedAtMs: number;
+  humanReview?: MediaShotUnderstandingReview | null;
 }
 
 export interface MediaAssetSummary {
@@ -200,6 +206,21 @@ export async function saveProjectMediaShotUnderstanding(
     model: result.model,
     frameTimestampsMs: result.frameTimestampsMs,
     analysis: result.analysis,
+  });
+}
+
+export async function confirmProjectMediaShotUnderstanding(
+  projectId: string,
+  mediaId: string,
+  reviewedAnalysis: MediaUnderstandingAnalysis,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("人工确认镜头理解结果仅在桌面应用中可保存。");
+  }
+  return invoke<MediaAssetSummary>("media_confirm_shot_understanding", {
+    projectId,
+    mediaId,
+    reviewedAnalysis,
   });
 }
 
