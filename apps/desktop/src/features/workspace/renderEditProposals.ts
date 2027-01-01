@@ -23,6 +23,10 @@ function boundedText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+function exactText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.slice(0, max) : "";
+}
+
 export function parseReviewEditProposal(
   raw: string,
   findingId: string,
@@ -40,7 +44,7 @@ export function parseReviewEditProposal(
   if (!isRecord(value) || (value.field !== "script" && value.field !== "subtitle")) return null;
   const field = value.field;
   const itemId = boundedText(value.itemId, 160);
-  const expectedBefore = boundedText(value.expectedBefore, 2_000);
+  const expectedBefore = exactText(value.expectedBefore, 2_000);
   const proposedAfter = boundedText(value.proposedAfter, 2_000);
   const rationale = boundedText(value.rationale, 600);
   if (!itemId || !expectedBefore || !proposedAfter || !rationale || expectedBefore === proposedAfter) return null;
@@ -72,6 +76,7 @@ export function applyReviewEditProposal(
 ): ScriptDocument | null {
   let applied = false;
   const segments = document.segments.map((segment) => {
+    if (!segment.shots.some((shot) => shot.id === proposal.shotId)) return segment;
     const shots = segment.shots.map((shot) => {
       if (shot.id !== proposal.shotId || applied) return shot;
       const durationMs = Math.max(1, Math.round(segment.durationSeconds * 1_000));
