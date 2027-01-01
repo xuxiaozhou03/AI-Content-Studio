@@ -459,6 +459,7 @@ pub fn media_probe(
     snapshot.assets[index].scene_analysis = None;
     snapshot.assets[index].audio_analysis = None;
     snapshot.assets[index].transcription = None;
+    snapshot.assets[index].quality_analysis = None;
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
