@@ -107,11 +107,15 @@ export async function detectProjectMediaScenes(
   return invoke<MediaAssetSummary>("media_detect_scenes", { projectId, mediaId });
 }
 
+export function isMediaAudioAnalysisAvailable(): boolean {
+  return isTauri();
+}
+
 export async function analyzeProjectMediaAudio(
   projectId: string,
   mediaId: string,
 ): Promise<MediaAssetSummary> {
-  if (!isTauri()) {
+  if (!isMediaAudioAnalysisAvailable()) {
     throw new Error("本地音频分析仅在桌面应用中可用。");
   }
   return invoke<MediaAssetSummary>("media_analyze_audio", { projectId, mediaId });
