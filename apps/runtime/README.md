@@ -65,6 +65,6 @@ Provider authentication is reported as unverified until a real request succeeds;
 presence of a key means only that the adapter is configured and can be attempted.
 
 Agent responses are suggestions only. They are not automatically applied to the project,
-and this version does not provide structured artifact patches, research browsing, local
-media access, or FFmpeg execution. Those capabilities require separate, explicit
-contracts and review steps.
+and the Python runtime does not expose structured artifact patches, research browsing,
+local media access, or FFmpeg execution. Local media operations run through explicit Tauri
+commands with separate persistence and review boundaries.
