@@ -2348,6 +2348,46 @@ export function ProjectWorkspace({
                                                   >
                                                     将问题带入底部对话
                                                   </button>
+                                                  <div className="project-media-review-proposal-list">
+                                                    {finding.relatedShotIds.map((shotId) => {
+                                                      const key = reviewProposalKey(finding.id, shotId);
+                                                      const proposal = reviewEditProposals[key];
+                                                      const loading = reviewEditLoadingKeys.includes(key);
+                                                      return (
+                                                        <div className="project-media-review-proposal" key={shotId}>
+                                                          <div className="project-media-review-proposal-heading">
+                                                            <strong>针对 {preparedRenderScript.find((item) => item.shotId === shotId)?.shot ?? shotId}</strong>
+                                                            <small>仅支持 Script / Subtitle 最小文本修改</small>
+                                                          </div>
+                                                          {proposal ? (
+                                                            <>
+                                                              <div className="project-media-review-proposal-diff">
+                                                                <div><small>修改前</small><p>{proposal.expectedBefore}</p></div>
+                                                                <div><small>建议修改后</small><p>{proposal.proposedAfter}</p></div>
+                                                              </div>
+                                                              <small>理由：{proposal.rationale}</small>
+                                                              <div className="project-media-review-proposal-actions">
+                                                                <button type="button" onClick={() => confirmReviewEditProposal(key)}>确认并保存版本</button>
+                                                                <button type="button" onClick={() => setReviewEditProposals((current) => {
+                                                                  const next = { ...current }; delete next[key]; return next;
+                                                                })}>拒绝提案</button>
+                                                              </div>
+                                                            </>
+                                                          ) : (
+                                                            <button
+                                                              className="project-media-probe-button"
+                                                              type="button"
+                                                              disabled={loading}
+                                                              onClick={() => generateReviewEditProposal(finding, shotId)}
+                                                            >
+                                                              {loading ? "正在生成最小修改提案…" : "生成该 Shot 的修改提案"}
+                                                            </button>
+                                                          )}
+                                                          {reviewEditErrors[key] && <small role="alert">{reviewEditErrors[key]}</small>}
+                                                        </div>
+                                                      );
+                                                    })}
+                                                  </div>
                                                 </article>
                                               ))}
                                             </div>
