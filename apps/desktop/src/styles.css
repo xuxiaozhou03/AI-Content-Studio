@@ -5334,7 +5334,6 @@ body {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-@media (max-width: 640px) {
 .project-media-online-assessment {
   display: grid;
   gap: 5px;
@@ -5354,6 +5353,7 @@ body {
   font-size: 10px;
 }
 
+@media (max-width: 640px) {
   .project-media-online-result {
     grid-template-columns: 1fr;
   }
