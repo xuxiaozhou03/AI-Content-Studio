@@ -561,3 +561,11 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **范围 Scope**：前端 Render Plan 编译器与 Rust Render Plan 校验器统一限制 Audio Clip gainDb 为 -60 至 +12 dB；不在范围内的计划阻断渲染，不静默截断。
 - **验证 Verification**：Vitest 与 Rust 单测分别覆盖 -61 dB、+13 dB 拒绝；正常值保持可编译。测试已编写，尚未执行。
 - **状态**：实现与测试已提交；尚未执行编译、测试或真实渲染。
+
+
+#### P4-02C Shot Composition 音频增益前置校验
+
+- **目标 Objective**：在创作者编辑 Shot Composition 阶段就发现无效增益，而不是等到 Render Plan 编译或 Rust 后端才报错。
+- **范围 Scope**：Composition 校验与 Render Plan/Rust 维持一致的 -60 至 +12 dB 范围；无效值作为阻断问题呈现。
+- **验证 Verification**：新增 Composition 单测覆盖 +13 dB 拒绝；测试已编写，尚未执行。
+- **状态**：实现与测试已提交；未运行测试或构建。
