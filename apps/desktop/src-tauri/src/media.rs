@@ -1885,4 +1885,27 @@ mod media_analysis_tests {
         assert_eq!(encode_base64(b"fo"), "Zm8=");
         assert_eq!(encode_base64(b"foo"), "Zm9v");
     }
+
+    #[test]
+    fn legacy_shot_understanding_loads_without_human_review() {
+        let legacy = serde_json::json!({
+            "provider": "openai",
+            "model": "test-model",
+            "promptVersion": "shot-understanding-v1",
+            "frameTimestampsMs": [1000],
+            "analysis": {
+                "shotSummary": "人物走进房间",
+                "subjects": ["人物"],
+                "actions": ["走进"],
+                "visualDetails": ["室内"],
+                "narrativeRoles": ["opening"],
+                "confidence": 0.8,
+                "evidence": ["关键帧 1000ms"]
+            },
+            "analyzedAtMs": 2000
+        });
+        let parsed: super::MediaShotUnderstandingSummary =
+            serde_json::from_value(legacy).expect("legacy summary remains readable");
+        assert!(parsed.human_review.is_none());
+    }
 }
