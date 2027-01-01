@@ -296,7 +296,7 @@ export function ProjectWorkspace({
           "不要编造时间码范围；每条 evidence 应引用至少一个实际输入时间码。优先给出可执行的最小修改建议，不要直接修改项目。",
           "项目：" + project.title,
           "创作者档案 ID：" + project.creatorId,
-          "脚本结构：" + (scriptDocument?.segments.map((segment) => segment.title + "：" + segment.shots.map((shot) => shot.title + " — " + shot.visual).join("；")).join("\\n").slice(0, 2_500) ?? "无可用脚本"),
+          "脚本结构：" + (scriptDocument?.segments.map((segment) => segment.title + "：" + segment.shots.map((shot) => shot.title + " — " + shot.visual).join("；")).join("；").slice(0, 2_500) ?? "无可用脚本"),
           "输出视频时长：" + preparedRenderJob.durationMs + " ms",
         ].join("\n"),
         frames: frames.map((frame) => ({ timestampMs: frame.timestampMs, dataUrl: frame.dataUrl })),
