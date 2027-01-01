@@ -290,14 +290,37 @@ export function createShotCompositionPlan({
   };
 }
 
+function cloneCompositionDimensions(
+  composition: ShotCompositionDimensions,
+): ShotCompositionDimensions {
+  return {
+    script: composition.script.map((line) => ({ ...line })),
+    visual: composition.visual.map((clip) => ({
+      ...clip,
+      source: { ...clip.source },
+      crop: { ...clip.crop },
+    })),
+    audio: composition.audio.map((clip) => ({
+      ...clip,
+      source: { ...clip.source },
+    })),
+    subtitle: composition.subtitle.map((cue) => ({
+      ...cue,
+      style: { ...cue.style },
+    })),
+  };
+}
+
 export function migrateShotComposition(
   composition: StoredShotComposition,
   fallbackDurationMs: number,
 ): ShotComposition {
+  const dimensions = cloneCompositionDimensions(composition);
   if (composition.schemaVersion === SHOT_COMPOSITION_SCHEMA_VERSION) {
     return {
-      ...composition,
-      durationMs: safeDuration(composition.durationMs),
+      ...dimensions,
+      schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
+      durationMs: safeDuration(composition.durationMs ?? fallbackDurationMs),
     };
   }
 
@@ -310,7 +333,7 @@ export function migrateShotComposition(
   );
 
   return {
-    ...composition,
+    ...dimensions,
     schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
     durationMs: safeDuration(Math.max(fallbackDurationMs, latestEnd)),
   };
