@@ -80,6 +80,17 @@ describe("Composition to engine-neutral render plan", () => {
     expect(result.issues.join(" ")).toContain("Subtitle 烧录");
   });
 
+  it("rejects audio gain outside the supported mixing range", () => {
+    for (const gainDb of [-61, 13]) {
+      const shot = resolvedShot();
+      shot.composition!.audio[0]!.gainDb = gainDb;
+      const result = compileRenderPlan(documentWith(shot));
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.issues.join(" ")).toContain("混音参数无效");
+    }
+  });
+
   it("blocks visual timeline gaps instead of silently inserting black frames", () => {
     const shot = resolvedShot();
     shot.composition!.visual[0]!.timelineStartMs = 500;
