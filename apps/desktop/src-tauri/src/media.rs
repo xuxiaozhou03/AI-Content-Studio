@@ -165,6 +165,13 @@ pub struct MediaShotUnderstandingAnalysis {
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaShotUnderstandingReview {
+    reviewed_analysis: MediaShotUnderstandingAnalysis,
+    reviewed_at_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaShotUnderstandingSummary {
     provider: String,
     model: String,
@@ -172,6 +179,8 @@ pub struct MediaShotUnderstandingSummary {
     frame_timestamps_ms: Vec<u64>,
     analysis: MediaShotUnderstandingAnalysis,
     analyzed_at_ms: u64,
+    #[serde(default)]
+    human_review: Option<MediaShotUnderstandingReview>,
 }
 
 #[derive(Serialize, Clone)]
@@ -1473,6 +1482,52 @@ pub fn media_save_shot_understanding(
             .unwrap_or_default()
             .as_millis()
             .min(u64::MAX as u128) as u64,
+    });
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+
+#[tauri::command]
+pub fn media_confirm_shot_understanding(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    reviewed_analysis: MediaShotUnderstandingAnalysis,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256 || media_id.is_empty() || media_id.len() > 256 {
+        return Err("项目或素材标识无效。".into());
+    }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    if reviewed_analysis.shot_summary.trim().is_empty()
+        || reviewed_analysis.shot_summary.len() > 1_200
+        || !valid_list(&reviewed_analysis.subjects)
+        || !valid_list(&reviewed_analysis.actions)
+        || !valid_list(&reviewed_analysis.visual_details)
+        || !valid_list(&reviewed_analysis.evidence)
+        || reviewed_analysis.narrative_roles.len() > 7
+        || !reviewed_analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || !reviewed_analysis.confidence.is_finite()
+        || !(0.0..=1.0).contains(&reviewed_analysis.confidence)
+    {
+        return Err("人工确认的镜头理解字段无效或超出安全限制。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot.assets.iter().position(|asset| {
+        asset.project_id == project_id && asset.id == media_id
+    }).ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let current = snapshot.assets[index].shot_understanding.as_mut()
+        .ok_or_else(|| "素材尚无模型镜头理解结果，无法确认。".to_string())?;
+    current.human_review = Some(MediaShotUnderstandingReview {
+        reviewed_analysis,
+        reviewed_at_ms: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+            .as_millis().min(u64::MAX as u128) as u64,
     });
     save_media_library(&app, &snapshot)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
