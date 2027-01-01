@@ -259,7 +259,7 @@ export function ProjectWorkspace({
   async function loadShotCandidatePreview(
     candidate: Parameters<typeof applyShotMatchCandidate>[2],
   ) {
-    const previewKey = `${candidate.assetId}:${candidate.shotId ?? "asset"}`;
+    const previewKey = `${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`;
     if (candidateThumbnailsByKey[previewKey] || thumbnailLoadingIds.includes(previewKey)) return;
     setThumbnailLoadingIds((current) => [...current, previewKey]);
     try {
@@ -2018,8 +2018,8 @@ export function ProjectWorkspace({
                     <small>暂无已完成语义理解的可用素材候选。先对素材执行“理解镜头内容”。</small>
                   ) : (
                     candidates.slice(0, 3).map((candidate) => (
-                      <div className="project-media-match-candidate" key={`${candidate.assetId}:${candidate.shotId ?? "asset"}`}>
-                        <strong>{candidate.assetName}{candidate.shotId ? ` · Shot ${formatMediaDuration(candidate.sourceStartMs)}–${formatMediaDuration(candidate.sourceEndMs)}` : ""}</strong>
+                      <div className="project-media-match-candidate" key={`${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`}>
+                        <strong>{candidate.assetName}{candidate.confirmedActionSegment ? ` · 已确认动作：${candidate.confirmedActionSegment.action}` : candidate.shotId ? ` · Shot ${formatMediaDuration(candidate.sourceStartMs)}–${formatMediaDuration(candidate.sourceEndMs)}` : ""}</strong>
                         <span>检索参考 {candidate.score}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
                         <div className="project-media-editorial-assessment">
                           <strong>剪辑准备度参考 {candidate.editorialAssessment.readinessScore}/100</strong>
@@ -2049,12 +2049,12 @@ export function ProjectWorkspace({
                         <button
                           type="button"
                           className="project-media-match-preview"
-                          disabled={thumbnailLoadingIds.includes(`${candidate.assetId}:${candidate.shotId ?? "asset"}`)}
+                          disabled={thumbnailLoadingIds.includes(`${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`)}
                           onClick={() => loadShotCandidatePreview(candidate)}
                         >
                           {thumbnailLoadingIds.includes(`${candidate.assetId}:${candidate.shotId ?? "asset"}`) ? "正在读取关键帧…" : "查看候选关键帧"}
                         </button>
-                        {(candidateThumbnailsByKey[`${candidate.assetId}:${candidate.shotId ?? "asset"}`] ?? [])
+                        {(candidateThumbnailsByKey[`${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`] ?? [])
                           .map((thumbnail) => (
                             <img
                               key={thumbnail.timestampMs}
@@ -2074,14 +2074,15 @@ export function ProjectWorkspace({
                             applyMediaCandidate(
                               request.shotId,
                               candidate,
-                              shotDecisionProposals.get(request.shotId)!.candidate?.assetId ===
-                                candidate.assetId
-                                ? shotDecisionProposals.get(request.shotId)!.anchorTimestampMs
-                                : null,
+                              candidate.confirmedActionSegment
+                                ? candidate.frameTimestampsMs[0] ?? null
+                                : shotDecisionProposals.get(request.shotId)!.candidate?.assetId === candidate.assetId
+                                  ? shotDecisionProposals.get(request.shotId)!.anchorTimestampMs
+                                  : null,
                             )
                           }
                         >
-                          {request.currentMediaIds.length > 0 ? "替换 Visual" : "应用到 Visual"}
+                          {candidate.confirmedActionSegment ? "应用此动作片段到 Visual" : request.currentMediaIds.length > 0 ? "替换 Visual" : "应用到 Visual"}
                         </button>
                         <div className="project-media-match-feedback">
                           <small>不适合：</small>
