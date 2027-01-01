@@ -697,6 +697,83 @@ fn fail_render_job(
     })
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderReviewFrame {
+    timestamp_ms: u64,
+    data_url: String,
+}
+
+fn encode_review_frame(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut output = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    for chunk in bytes.chunks(3) {
+        let first = chunk[0] as usize;
+        let second = chunk.get(1).copied().unwrap_or(0) as usize;
+        let third = chunk.get(2).copied().unwrap_or(0) as usize;
+        output.push(TABLE[first >> 2] as char);
+        output.push(TABLE[((first & 3) << 4) | (second >> 4)] as char);
+        output.push(if chunk.len() > 1 { TABLE[((second & 15) << 2) | (third >> 6)] as char } else { '=' });
+        output.push(if chunk.len() > 2 { TABLE[third & 63] as char } else { '=' });
+    }
+    output
+}
+
+#[tauri::command]
+pub fn render_sample_output_frames(
+    app: tauri::AppHandle,
+    job_id: String,
+    frame_count: usize,
+) -> Result<Vec<RenderReviewFrame>, String> {
+    if !(2..=12).contains(&frame_count) {
+        return Err("成片审片采样需为 2–12 帧。".into());
+    }
+    let parsed_id = Uuid::parse_str(&job_id).map_err(|_| "渲染任务标识无效。".to_string())?;
+    let job_id = parsed_id.to_string();
+    let app_data = app.path().app_data_dir().map_err(|error| format!("无法定位渲染工作目录：{error}"))?;
+    let jobs_dir = app_data.join("render-jobs");
+    let manifest_path = jobs_dir.join(format!("{job_id}.json"));
+    let bytes = fs::read(&manifest_path).map_err(|error| format!("无法读取渲染任务：{error}"))?;
+    let manifest: RenderJobManifest = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("渲染任务文件损坏：{error}"))?;
+    if manifest.job_id != job_id || manifest.status != "completed" || manifest.completed_at_ms.is_none() {
+        return Err("只有已完成的渲染任务才能进行成片审片。".into());
+    }
+    let output_dir = app_data.join("render-outputs").canonicalize()
+        .map_err(|error| format!("无法确认成片目录：{error}"))?;
+    let output_path = manifest.output_path.canonicalize()
+        .map_err(|error| format!("成片文件不存在或无法读取：{error}"))?;
+    if output_path.parent() != Some(output_dir.as_path()) || !output_path.is_file() {
+        return Err("成片路径不在允许的渲染输出目录中。".into());
+    }
+    let duration_ms = validate_render_plan(&manifest.render_plan)?.duration_ms;
+    let ffmpeg = media::find_ffmpeg()?;
+    let timestamps: Vec<u64> = (0..frame_count)
+        .map(|index| duration_ms.saturating_mul(index as u64 + 1) / (frame_count as u64 + 1))
+        .collect();
+    let mut frames = Vec::with_capacity(frame_count);
+    for timestamp_ms in timestamps {
+        let output = Command::new(&ffmpeg)
+            .args([
+                "-hide_banner", "-loglevel", "error", "-nostdin", "-ss",
+                &format!("{:.3}", timestamp_ms as f64 / 1000.0),
+                "-i", output_path.to_string_lossy().as_ref(),
+                "-frames:v", "1", "-vf", "scale=960:-2",
+                "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
+            ])
+            .output()
+            .map_err(|error| format!("无法启动 FFmpeg 成片抽帧：{error}"))?;
+        if !output.status.success() || output.stdout.is_empty() || output.stdout.len() > 500_000 {
+            return Err(format!("成片在 {} ms 处抽帧失败或图像超出限制。", timestamp_ms));
+        }
+        frames.push(RenderReviewFrame {
+            timestamp_ms,
+            data_url: format!("data:image/jpeg;base64,{}", encode_review_frame(&output.stdout)),
+        });
+    }
+    Ok(frames)
+}
+
 #[tauri::command]
 pub async fn render_execute_job(
     app: tauri::AppHandle,
