@@ -135,6 +135,10 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
     }
     for clip in video {
         let id = json_string(clip, "id")?;
+        let shot_id = json_string(clip, "shotId")?;
+        if !unique_shot_ids.contains(shot_id) {
+            return Err(format!("视频片段 {id} 引用了不存在的镜头。"));
+        }
         let media_id = json_string(clip, "mediaId")?.to_string();
         let start = json_number(clip, "sourceStartMs")?;
         let end = json_number(clip, "sourceEndMs")?;
@@ -209,6 +213,14 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
         let to_index = shot_ids.iter().position(|shot| shot == to);
         if !matches!((from_index, to_index), (Some(a), Some(b)) if b == a + 1) {
             return Err(format!("转场 {id} 必须引用时间线上相邻的镜头。"));
+        }
+        let visual_type = json_string(transition, "visualType")?;
+        if !matches!(visual_type, "cut" | "dissolve" | "fade" | "match-cut") {
+            return Err(format!("转场 {id} 的视觉类型无效。"));
+        }
+        let audio_type = json_string(transition, "audioType")?;
+        if !matches!(audio_type, "continuous" | "crossfade" | "hard-cut" | "silence") {
+            return Err(format!("转场 {id} 的音频类型无效。"));
         }
         let transition_ms = json_number(transition, "durationMs")?;
         if transition_ms < 0.0 {
