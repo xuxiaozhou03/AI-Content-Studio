@@ -114,43 +114,49 @@ fn parse_intervals(log: &str, start_marker: &str, end_marker: &str) -> Vec<Quali
     intervals
 }
 
+fn push_exposure_sample(
+    warnings: &mut Vec<ExposureWarning>,
+    timestamp: Option<u64>,
+    luma_average: Option<f64>,
+) {
+    let (Some(timestamp_ms), Some(luma)) = (timestamp, luma_average) else {
+        return;
+    };
+    let issue = if luma < UNDEREXPOSED_LUMA_THRESHOLD {
+        Some("underexposed")
+    } else if luma > OVEREXPOSED_LUMA_THRESHOLD {
+        Some("overexposed")
+    } else {
+        None
+    };
+    if let Some(issue) = issue {
+        if warnings.len() < MAX_INTERVALS {
+            warnings.push(ExposureWarning {
+                timestamp_ms,
+                luma_average: luma,
+                issue: issue.into(),
+            });
+        }
+    }
+}
+
 fn parse_exposure_samples(log: &str) -> Vec<ExposureWarning> {
     let mut warnings = Vec::new();
     let mut timestamp = None;
     let mut luma_average = None;
 
-    let mut flush_sample = |timestamp: Option<u64>, luma_average: Option<f64>| {
-        let (Some(timestamp_ms), Some(luma)) = (timestamp, luma_average) else {
-            return;
-        };
-        let issue = if luma < UNDEREXPOSED_LUMA_THRESHOLD {
-            Some("underexposed")
-        } else if luma > OVEREXPOSED_LUMA_THRESHOLD {
-            Some("overexposed")
-        } else {
-            None
-        };
-        if let Some(issue) = issue {
-            if warnings.len() < MAX_INTERVALS {
-                warnings.push(ExposureWarning {
-                    timestamp_ms,
-                    luma_average: luma,
-                    issue: issue.into(),
-                });
-            }
-        }
-    };
-
     for line in log.lines() {
         if line.contains("pts_time:") {
-            flush_sample(timestamp.take(), luma_average.take());
+            push_exposure_sample(&mut warnings, timestamp.take(), luma_average.take());
             timestamp = timestamp_ms(line, "pts_time:");
-        } else if let Some(value) = line.split_once("lavfi.signalstats.YAVG=") {
-            let parsed = value.1.trim().parse::<f64>().ok();
-            luma_average = parsed.filter(|value| value.is_finite() && (0.0..=255.0).contains(value));
+        } else if let Some((_, value)) = line.split_once("lavfi.signalstats.YAVG=") {
+            let parsed = value.trim().parse::<f64>().ok();
+            luma_average = parsed.filter(|value| {
+                value.is_finite() && (0.0..=255.0).contains(value)
+            });
         }
     }
-    flush_sample(timestamp, luma_average);
+    push_exposure_sample(&mut warnings, timestamp, luma_average);
     warnings
 }
 
