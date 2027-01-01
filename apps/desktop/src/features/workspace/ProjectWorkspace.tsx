@@ -37,6 +37,7 @@ import {
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
+import { createShotDecisionProposal } from "./shotDecision";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -172,9 +173,10 @@ export function ProjectWorkspace({
     }
   }
 
-  function applyMediaCandidate(shotId: string, candidate: Parameters<typeof applyShotMatchCandidate>[2]) {
+  function applyMediaCandidate(shotId: string, candidate: Parameters<typeof applyShotMatchCandidate>[2], anchorTimestampMs?: number | null) {
     if (!scriptDocument) return;
-    const nextDocument = applyShotMatchCandidate(scriptDocument, shotId, candidate);
+    const confirmedCandidate = anchorTimestampMs === null || anchorTimestampMs === undefined ? candidate : { ...candidate, frameTimestampsMs: [anchorTimestampMs] };
+    const nextDocument = applyShotMatchCandidate(scriptDocument, shotId, confirmedCandidate);
     if (!nextDocument) {
       setMediaError("无法应用该候选：镜头没有可替换的 Visual 片段，或素材时间范围无效。");
       return;
@@ -1103,6 +1105,16 @@ export function ProjectWorkspace({
                       </button>
                     </div>
                   )}
+                  <div className="project-media-match-candidate">
+                    <strong>Agent 剪辑建议 · {createShotDecisionProposal(request, candidates).status === "recommend" ? "建议人工审核" : createShotDecisionProposal(request, candidates).status === "locked" ? "尊重锁定" : "证据不足"}</strong>
+                    <small>叙事功能：{createShotDecisionProposal(request, candidates).continuityRole} · 置信参考 {Math.round(createShotDecisionProposal(request, candidates).confidence * 100)}%（不是审美评分）</small>
+                    {createShotDecisionProposal(request, candidates).reasons.map((reason) => <small key={reason}>{reason}</small>)}
+                    {createShotDecisionProposal(request, candidates).caveats.map((caveat) => <small key={caveat}>检查：{caveat}</small>)}
+                    {createShotDecisionProposal(request, candidates).sourceRangeMs && (
+                      <small>建议源区间：{formatMediaDuration(createShotDecisionProposal(request, candidates).sourceRangeMs!.startMs)}–{formatMediaDuration(createShotDecisionProposal(request, candidates).sourceRangeMs!.endMs)}</small>
+                    )}
+                    <small>该建议不会自动写入项目，必须由创作者预览并确认。</small>
+                  </div>
                   {request.selectionLocked ? (
                     <small>当前选择已锁定，候选替换已暂停。</small>
                   ) : candidates.length === 0 ? (
@@ -1143,7 +1155,7 @@ export function ProjectWorkspace({
                         <button
                           type="button"
                           className="project-media-match-apply"
-                          onClick={() => applyMediaCandidate(request.shotId, candidate)}
+                          onClick={() => applyMediaCandidate(request.shotId, candidate, createShotDecisionProposal(request, candidates).candidate?.assetId === candidate.assetId ? createShotDecisionProposal(request, candidates).anchorTimestampMs : null)}
                         >
                           {request.currentMediaIds.length > 0 ? "替换 Visual" : "应用到 Visual"}
                         </button>
