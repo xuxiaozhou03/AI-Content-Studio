@@ -157,7 +157,6 @@ describe("local media library service", () => {
     });
   });
 
-
   it("analyzes local audio through the native media command", async () => {
     isTauri.mockReturnValue(true);
     const asset = {
