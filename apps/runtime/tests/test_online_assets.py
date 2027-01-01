@@ -71,6 +71,34 @@ class OnlineAssetSearchTests(unittest.TestCase):
 
 
 
+
+    def test_aggregates_both_providers_without_cross_provider_id_collisions(self) -> None:
+        pixabay_payload = {
+            "hits": [{
+                "id": 1,
+                "pageURL": "https://pixabay.com/videos/city-1/",
+                "duration": 5,
+                "user": "Pixabay Creator",
+                "user_id": 5,
+                "videos": {
+                    "large": {
+                        "url": "https://cdn.pixabay.com/video/2024/01/01/1_large.mp4",
+                        "width": 1280,
+                        "height": 720,
+                    }
+                },
+            }]
+        }
+        with patch.dict(os.environ, {"PEXELS_API_KEY": "pexels-key", "PIXABAY_API_KEY": "pixabay-key"}, clear=True):
+            with patch("runtime.online_assets.urllib.request.urlopen", side_effect=[
+                FakeResponse({"videos": [video(1)]}),
+                FakeResponse(pixabay_payload),
+            ]):
+                result = search_online_video_assets({"query": "city"})
+        self.assertEqual(result["providers"], ["pexels", "pixabay"])
+        self.assertEqual(result["totalResults"], 2)
+        self.assertEqual({item["provider"] for item in result["results"]}, {"pexels", "pixabay"})
+
     def test_pixabay_search_returns_provider_and_license_provenance(self) -> None:
         payload = {
             "hits": [{
