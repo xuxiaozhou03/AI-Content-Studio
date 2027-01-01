@@ -434,13 +434,19 @@ fn runtime_download_and_import_online_video(
         "downloadUrl": request.download_url,
         "destinationPath": destination.to_string_lossy(),
     });
-    let download_result = runtime_request(
+    let download_result = match runtime_request(
         port,
         &token,
         "POST",
         "/v1/assets/download",
         Some(payload),
-    )?;
+    ) {
+        Ok(result) => result,
+        Err(error) => {
+            let _ = fs::remove_file(&destination);
+            return Err(error);
+        }
+    };
     if download_result.get("downloaded").and_then(serde_json::Value::as_bool) != Some(true)
         || download_result.get("destinationPath").and_then(serde_json::Value::as_str)
             != Some(destination.to_string_lossy().as_ref())
