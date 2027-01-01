@@ -59,13 +59,16 @@ export function resolveShotComposition(shot: Shot, durationMs: number): ShotComp
   }
 
   const visualIntent =
-    shot.visual.trim() || shot.assetRequest.trim() || shot.shotRequest.trim() || "待补充画面意图";
+    (shot.visual ?? "").trim() ||
+    (shot.assetRequest ?? "").trim() ||
+    (shot.shotRequest ?? "").trim() ||
+    "待补充画面意图";
   return createShotCompositionPlan({
     shotId: shot.id,
-    script: shot.script,
+    script: shot.script ?? "",
     visualSearchIntent: visualIntent,
-    audioDescription: shot.audio,
-    subtitleText: shot.subtitle,
+    audioDescription: shot.audio ?? "",
+    subtitleText: shot.subtitle ?? "",
     durationMs,
   });
 }
