@@ -601,6 +601,8 @@ fn extract_scene_thumbnail(
             "image2pipe",
             "-vcodec",
             "mjpeg",
+            "-fs",
+            "131073",
             "pipe:1",
         ])
         .output()
