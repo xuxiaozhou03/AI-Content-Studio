@@ -2196,7 +2196,7 @@ export function ProjectWorkspace({
                                                   <div className="project-media-review-finding-heading">
                                                     <span>{finding.severity === "high" ? "高优先级" : finding.severity === "medium" ? "中优先级" : "待复核"}</span>
                                                     <strong>{formatMediaDuration(finding.startMs)} – {formatMediaDuration(finding.endMs)}</strong>
-                                                    <small>{finding.relatedShotIds.map((id) => scriptDocument?.segments.flatMap((segment) => segment.shots).find((shot) => shot.id === id)?.title ?? id).join("、")}</small>
+                                                    <small>{finding.relatedShotIds.map((id) => preparedRenderScript.find((shot) => shot.shotId === id)?.shot ?? id).join("、")}</small>
                                                   </div>
                                                   <p>{finding.issue}</p>
                                                   {finding.transcriptEvidence && <small>转写证据：{finding.transcriptEvidence}</small>}
