@@ -137,6 +137,23 @@ describe("ProjectWorkspace media library", () => {
       cancelled: false,
     });
     listProjectMedia.mockResolvedValue([]);
+    probeProjectMedia.mockResolvedValue({
+      ...mediaAsset,
+      probe: {
+        durationMs: 8_000,
+        width: 1920,
+        height: 1080,
+        frameRate: 30,
+        videoCodec: "h264",
+        audioCodec: null,
+        sampleRate: null,
+        channels: null,
+        hasVideo: true,
+        hasAudio: false,
+        formatName: "mov",
+        probedAtMs: 1_800_000_000_000,
+      },
+    });
     detectProjectMediaScenes.mockResolvedValue({
       ...mediaAsset,
       sceneAnalysis: {
@@ -170,6 +187,7 @@ describe("ProjectWorkspace media library", () => {
       shotUnderstanding: {
         provider: "openai",
         model: "vision-model",
+        promptVersion: "shot-understanding-v1",
         frameTimestampsMs: [1_000, 5_000],
         analyzedAtMs: 1_800_000_000_100,
         analysis: {
