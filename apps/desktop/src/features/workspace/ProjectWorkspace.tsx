@@ -1928,7 +1928,7 @@ export function ProjectWorkspace({
                                   disabled={onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`)}
                                   onClick={() => void downloadOnlineAssetForShot(asset)}
                                 >
-                                  {onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`) ? "正在下载并入库…" : "下载并加入项目素材库"}
+                                  {onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`) ? "正在下载并入库…" : "下载、入库并理解镜头"}
                                 </button>
                               )}
                             </div>
