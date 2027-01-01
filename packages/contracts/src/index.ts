@@ -91,8 +91,9 @@ export type VisualSource =
   | {
       kind: "media";
       mediaId: string;
-      sourceStartMs: number;
-      sourceEndMs: number;
+      mediaKind?: "video" | "image";
+      sourceStartMs?: number;
+      sourceEndMs?: number;
     };
 
 export interface CropRect {
