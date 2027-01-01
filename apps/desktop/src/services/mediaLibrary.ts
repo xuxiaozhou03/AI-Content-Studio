@@ -4,6 +4,7 @@ import type {
   MediaUnderstandingResponse,
   PreparedRenderJob,
   RenderPlan,
+  RenderExecutionResult,
 } from "@studio/contracts";
 
 export type MediaAssetKind = "video" | "audio" | "image";
@@ -286,4 +287,11 @@ export async function prepareProjectRenderJob(
   return invoke<PreparedRenderJob>("render_prepare_job", {
     request: { projectId, renderPlan, outputFileName },
   });
+}
+
+export async function executeProjectRenderJob(jobId: string): Promise<RenderExecutionResult> {
+  if (!isTauri()) {
+    throw new Error("渲染执行仅在桌面应用中可用。");
+  }
+  return invoke<RenderExecutionResult>("render_execute_job", { jobId });
 }

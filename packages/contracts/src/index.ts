@@ -304,3 +304,11 @@ export interface PreparedRenderJob {
   inputs: PreparedRenderInput[];
   limitations: string[];
 }
+
+export interface RenderExecutionResult {
+  jobId: string;
+  status: "completed" | "failed";
+  outputPath: string;
+  outputSizeBytes: number | null;
+  errorMessage: string | null;
+}

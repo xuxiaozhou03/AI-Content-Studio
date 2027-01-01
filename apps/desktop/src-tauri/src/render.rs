@@ -48,7 +48,7 @@ pub struct PreparedRenderJob {
     limitations: Vec<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RenderJobManifest {
     schema_version: u32,
@@ -67,6 +67,9 @@ struct RenderJobManifest {
     output_width: u32,
     output_height: u32,
     output_frame_rate: f64,
+    completed_at_ms: Option<u64>,
+    output_size_bytes: Option<u64>,
+    error_message: Option<String>,
 }
 
 
@@ -518,6 +521,9 @@ pub fn render_prepare_job(
         output_width: compiled_graph.width,
         output_height: compiled_graph.height,
         output_frame_rate: compiled_graph.frame_rate,
+        completed_at_ms: None,
+        output_size_bytes: None,
+        error_message: None,
     };
     write_manifest(&jobs_dir.join(format!("{job_id}.json")), &manifest)?;
 
@@ -544,6 +550,164 @@ pub fn render_prepare_job(
             "FFmpeg 滤镜图已编译并保存，但尚未启动 FFmpeg 执行。".into(),
             "执行前仍需重新验证源文件内容指纹、流信息及输出配置。".into(),
         ],
+    })
+}
+
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderExecutionResult {
+    job_id: String,
+    status: String,
+    output_path: String,
+    output_size_bytes: Option<u64>,
+    error_message: Option<String>,
+}
+
+fn current_time_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(u64::MAX as u128) as u64
+}
+
+fn validate_source_bounds(
+    plan: &serde_json::Value,
+    video_inputs: &[media::RenderInputAsset],
+    audio_inputs: &[media::RenderInputAsset],
+) -> Result<(), String> {
+    for (clip, input) in json_array(plan, "video")?.iter().zip(video_inputs.iter()) {
+        let source_end = json_number(clip, "sourceEndMs")?;
+        let duration = input.duration_ms.ok_or_else(|| format!("素材「{}」尚未完成媒体探测。", input.name))?;
+        if source_end > duration as f64 + 2.0 {
+            return Err(format!("视频片段引用超出素材「{}」的实际时长。", input.name));
+        }
+    }
+    for (clip, input) in json_array(plan, "audio")?.iter().zip(audio_inputs.iter()) {
+        let source_end = json_number(clip, "sourceEndMs")?;
+        let duration = input.duration_ms.ok_or_else(|| format!("素材「{}」尚未完成媒体探测。", input.name))?;
+        if source_end > duration as f64 + 2.0 {
+            return Err(format!("音频片段引用超出素材「{}」的实际时长。", input.name));
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn render_execute_job(
+    app: tauri::AppHandle,
+    job_id: String,
+) -> Result<RenderExecutionResult, String> {
+    let parsed_id = Uuid::parse_str(&job_id).map_err(|_| "渲染任务标识无效。".to_string())?;
+    let job_id = parsed_id.to_string();
+    let app_data = app.path().app_data_dir().map_err(|error| format!("无法定位渲染工作目录：{error}"))?;
+    let jobs_dir = app_data.join("render-jobs");
+    let manifest_path = jobs_dir.join(format!("{job_id}.json"));
+    let bytes = fs::read(&manifest_path).map_err(|error| format!("无法读取渲染任务：{error}"))?;
+    let mut manifest: RenderJobManifest = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("渲染任务文件损坏：{error}"))?;
+    if manifest.job_id != job_id || manifest.status != "prepared" {
+        return Err("渲染任务不存在、已执行或当前状态不允许执行。".into());
+    }
+
+    let output_dir = app_data.join("render-outputs").canonicalize()
+        .map_err(|error| format!("无法确认成片目录：{error}"))?;
+    if manifest.output_path.parent() != Some(output_dir.as_path()) || manifest.output_path.exists() {
+        return Err("渲染输出路径不安全或目标文件已存在。".into());
+    }
+    let ffmpeg_path = manifest.ffmpeg_path.canonicalize()
+        .map_err(|error| format!("原 FFmpeg 可执行文件已不可用：{error}"))?;
+    if !ffmpeg_path.is_file() || ffmpeg_version(&ffmpeg_path)? != manifest.ffmpeg_version {
+        return Err("FFmpeg 可执行文件或版本与任务准备时不一致，请重新准备任务。".into());
+    }
+
+    let validated_plan = validate_render_plan(&manifest.render_plan)?;
+    let video_inputs = media::resolve_render_inputs(
+        &app, &manifest.project_id, &validated_plan.video_media_ids, "video",
+    )?;
+    let audio_inputs = media::resolve_render_inputs(
+        &app, &manifest.project_id, &validated_plan.audio_media_ids, "audio",
+    )?;
+    let current_video_paths: Vec<PathBuf> = video_inputs.iter().map(|input| input.path.clone()).collect();
+    let current_audio_paths: Vec<PathBuf> = audio_inputs.iter().map(|input| input.path.clone()).collect();
+    if current_video_paths != manifest.video_input_paths || current_audio_paths != manifest.audio_input_paths {
+        return Err("素材文件路径已变化，请重新准备渲染任务。".into());
+    }
+    validate_source_bounds(&manifest.render_plan, &video_inputs, &audio_inputs)?;
+    let compiled_graph = build_ffmpeg_filter_graph(&manifest.render_plan, &video_inputs, &audio_inputs)?;
+    if compiled_graph.graph != manifest.filter_graph
+        || compiled_graph.width != manifest.output_width
+        || compiled_graph.height != manifest.output_height
+        || (compiled_graph.frame_rate - manifest.output_frame_rate).abs() > 0.001
+    {
+        return Err("媒体信息或滤镜图与任务准备快照不一致，请重新准备任务。".into());
+    }
+
+    manifest.status = "running".into();
+    manifest.error_message = None;
+    write_manifest(&manifest_path, &manifest)?;
+
+    let mut input_paths = manifest.video_input_paths.clone();
+    input_paths.extend(manifest.audio_input_paths.clone());
+    let filter_graph = manifest.filter_graph.clone();
+    let output_path = manifest.output_path.clone();
+    let include_audio = !validated_plan.audio_media_ids.is_empty();
+    let ffmpeg_path = manifest.ffmpeg_path.clone();
+    let output = tauri::async_runtime::spawn_blocking(move || {
+        let mut command = Command::new(ffmpeg_path);
+        command.arg("-hide_banner").arg("-loglevel").arg("error").arg("-n");
+        for path in input_paths {
+            command.arg("-i").arg(path);
+        }
+        command.arg("-filter_complex").arg(filter_graph).arg("-map").arg("[vout]");
+        if include_audio {
+            command.arg("-map").arg("[aout]").arg("-c:a").arg("aac").arg("-b:a").arg("192k");
+        }
+        command.arg("-c:v").arg("libx264")
+            .arg("-preset").arg("medium")
+            .arg("-crf").arg("20")
+            .arg("-pix_fmt").arg("yuv420p")
+            .arg("-movflags").arg("+faststart")
+            .arg(output_path);
+        command.output().map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("渲染工作线程异常：{error}"))?
+    .map_err(|error| format!("无法启动 FFmpeg：{error}"))?;
+
+    let output_size_bytes = if output.status.success() {
+        fs::metadata(&manifest.output_path).ok().map(|metadata| metadata.len()).filter(|size| *size > 0)
+    } else {
+        None
+    };
+    let error_message = if output.status.success() && output_size_bytes.is_some() {
+        None
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let tail = stderr.lines().rev().take(20).collect::<Vec<_>>();
+        let details = tail.into_iter().rev().collect::<Vec<_>>().join("\n");
+        let message = if details.is_empty() {
+            format!("FFmpeg 执行失败，退出码：{:?}", output.status.code())
+        } else {
+            details.chars().rev().take(4000).collect::<String>().chars().rev().collect()
+        };
+        let _ = fs::remove_file(&manifest.output_path);
+        Some(message)
+    };
+
+    manifest.completed_at_ms = Some(current_time_ms());
+    manifest.output_size_bytes = output_size_bytes;
+    manifest.error_message = error_message.clone();
+    manifest.status = if error_message.is_none() { "completed" } else { "failed" }.into();
+    write_manifest(&manifest_path, &manifest)?;
+
+    Ok(RenderExecutionResult {
+        job_id,
+        status: manifest.status,
+        output_path: manifest.output_path.to_string_lossy().into_owned(),
+        output_size_bytes,
+        error_message,
     })
 }
 
