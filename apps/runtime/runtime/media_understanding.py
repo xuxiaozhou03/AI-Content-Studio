@@ -81,7 +81,7 @@ def _call_openai(context: str, frames: list[dict[str, Any]]) -> tuple[str, str]:
             }},
         ])
     body = json.dumps({
-        "model": model, "temperature": 0.1,
+        "model": model,
         "messages": [
             {"role": "system", "content": "只根据输入关键帧做谨慎的镜头分析。"},
             {"role": "user", "content": content},
