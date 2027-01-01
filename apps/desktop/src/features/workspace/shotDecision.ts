@@ -67,7 +67,21 @@ export function createShotDecisionProposal(
   }
 
   const durationMs = Math.max(1, Math.round(request.desiredDurationMs ?? 3_000));
-  const sourceDurationMs = Math.max(0, Math.floor(candidate.sourceDurationMs));
+  if (!Number.isFinite(candidate.sourceDurationMs) || candidate.sourceDurationMs <= 0) {
+    return {
+      shotId: request.shotId,
+      status: "insufficient-evidence",
+      continuityRole,
+      candidate,
+      confidence: 0,
+      sourceRangeMs: null,
+      anchorTimestampMs: null,
+      reasons: ["候选素材时长无效，无法安全规划源区间。"],
+      caveats: ["请重新解析素材信息。"],
+      requiresHumanConfirmation: true,
+    };
+  }
+  const sourceDurationMs = Math.floor(candidate.sourceDurationMs);
   const usableDurationMs = Math.min(durationMs, sourceDurationMs);
   const sortedFrames = candidate.frameTimestampsMs
     .filter((timestamp) => Number.isFinite(timestamp) && timestamp >= 0 && timestamp <= sourceDurationMs)
