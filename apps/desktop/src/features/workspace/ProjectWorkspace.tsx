@@ -448,7 +448,7 @@ export function ProjectWorkspace({
       }
 
       const durationMs = asset.probe?.durationMs;
-      if (!durationMs || durationMs < 6) {
+      if (!durationMs || durationMs <= 6) {
         throw new Error("视频时长不足或未知，无法进行时间维度采样。");
       }
       // Sample inside the full source range rather than relying only on scene-cut thumbnails.
@@ -471,7 +471,7 @@ export function ProjectWorkspace({
         .slice(0, 6);
       const result = await understandMediaFrames({
         provider,
-        context: `项目：${project.title}。请理解这些关键帧对应的素材镜头，不要推测未显示的信息。`,
+        context: `项目：${project.title}。这些画面是从视频全时长范围均匀抽取的 6 张时间采样帧，不保证覆盖每个场景切点。请按时间顺序描述可见动作变化；证据不足时不要推断连续动作。`,
         frames: selectedFrames.map((frame) => ({
           timestampMs: frame.timestampMs,
           dataUrl: frame.dataUrl,
