@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectWorkspace } from "./ProjectWorkspace";
 
 const {
+  analyzeProjectMediaAudio,
   detectProjectMediaScenes,
   extractProjectMediaThumbnails,
   importProjectMedia,
+  isMediaAudioAnalysisAvailable,
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
@@ -14,7 +16,9 @@ const {
   listProjectMediaSceneThumbnails,
   probeProjectMedia,
 } = vi.hoisted(() => ({
+  analyzeProjectMediaAudio: vi.fn(),
   importProjectMedia: vi.fn(),
+  isMediaAudioAnalysisAvailable: vi.fn(() => false),
   isMediaImportAvailable: vi.fn(() => false),
   isMediaProbeAvailable: vi.fn(() => false),
   isMediaSceneAnalysisAvailable: vi.fn(() => false),
@@ -27,6 +31,8 @@ const {
 }));
 
 vi.mock("../../services/mediaLibrary", () => ({
+  analyzeProjectMediaAudio,
+  isMediaAudioAnalysisAvailable,
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
@@ -80,8 +86,10 @@ function renderWorkspace() {
 
 describe("ProjectWorkspace media library", () => {
   beforeEach(() => {
+    analyzeProjectMediaAudio.mockReset();
     importProjectMedia.mockReset();
     listProjectMedia.mockReset().mockResolvedValue([]);
+    isMediaAudioAnalysisAvailable.mockReturnValue(false);
     isMediaImportAvailable.mockReturnValue(false);
     isMediaProbeAvailable.mockReturnValue(false);
     isMediaSceneAnalysisAvailable.mockReturnValue(false);
@@ -104,6 +112,7 @@ describe("ProjectWorkspace media library", () => {
 
   it("shows project assets returned by the native import flow", async () => {
     isMediaImportAvailable.mockReturnValue(true);
+    isMediaAudioAnalysisAvailable.mockReturnValue(true);
     isMediaProbeAvailable.mockReturnValue(true);
     isMediaSceneAnalysisAvailable.mockReturnValue(true);
     isMediaSceneThumbnailAvailable.mockReturnValue(true);
@@ -148,6 +157,38 @@ describe("ProjectWorkspace media library", () => {
     expect(await screen.findByText(/00:00:12 · 1920 × 1080 · 29.97 fps/)).toBeInTheDocument();
     expect(screen.getByText("已解析 interview.mov 的媒体信息。")).toBeInTheDocument();
     expect(probeProjectMedia).toHaveBeenCalledWith(project.id, mediaAsset.id);
+
+    analyzeProjectMediaAudio.mockResolvedValue({
+      ...mediaAsset,
+      probe: {
+        durationMs: 12_500,
+        width: 1920,
+        height: 1080,
+        frameRate: 29.97,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        sampleRate: 48_000,
+        channels: 2,
+        hasVideo: true,
+        hasAudio: true,
+        formatName: "mov",
+        probedAtMs: 1_800_000_000_500,
+      },
+      audioAnalysis: {
+        silenceThresholdDb: -45,
+        minimumSilenceMs: 500,
+        silenceSegments: [{ startMs: 1_000, endMs: 2_500 }],
+        meanVolumeDb: -22.4,
+        maxVolumeDb: -1.8,
+        analyzedAtMs: 1_800_000_001_000,
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "分析音频" }));
+
+    expect(await screen.findByText(/静音 1 段/)).toBeInTheDocument();
+    expect(screen.getByText(/00:00:01–\s*00:00:02/)).toBeInTheDocument();
+    expect(screen.getByText("音频分析完成：检测到 1 段静音。")).toBeInTheDocument();
+    expect(analyzeProjectMediaAudio).toHaveBeenCalledWith(project.id, mediaAsset.id);
 
     detectProjectMediaScenes.mockResolvedValue({
       ...mediaAsset,

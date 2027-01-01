@@ -29,6 +29,8 @@ struct MediaAssetRecord {
     probe: Option<MediaProbeSummary>,
     #[serde(default)]
     scene_analysis: Option<MediaSceneAnalysisSummary>,
+    #[serde(default)]
+    audio_analysis: Option<MediaAudioAnalysisSummary>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -46,6 +48,24 @@ pub struct MediaProbeSummary {
     has_audio: bool,
     format_name: Option<String>,
     probed_at_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaSilenceSegment {
+    start_ms: u64,
+    end_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaAudioAnalysisSummary {
+    silence_threshold_db: f64,
+    minimum_silence_ms: u64,
+    silence_segments: Vec<MediaSilenceSegment>,
+    mean_volume_db: Option<f64>,
+    max_volume_db: Option<f64>,
+    analyzed_at_ms: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -77,6 +97,7 @@ pub struct MediaAssetSummary {
     availability: String,
     probe: Option<MediaProbeSummary>,
     scene_analysis: Option<MediaSceneAnalysisSummary>,
+    audio_analysis: Option<MediaAudioAnalysisSummary>,
 }
 
 #[derive(Serialize)]
@@ -198,6 +219,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         },
         probe: record.probe.clone(),
         scene_analysis: record.scene_analysis.clone(),
+        audio_analysis: record.audio_analysis.clone(),
     }
 }
 
@@ -380,6 +402,7 @@ pub fn media_probe(
     snapshot.assets[index].size_bytes = metadata.len();
     snapshot.assets[index].probe = Some(probe);
     snapshot.assets[index].scene_analysis = None;
+    snapshot.assets[index].audio_analysis = None;
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
@@ -534,6 +557,157 @@ pub fn media_detect_scenes(
     });
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+const AUDIO_SILENCE_THRESHOLD_DB: f64 = -45.0;
+const AUDIO_MINIMUM_SILENCE_MS: u64 = 500;
+const MAX_AUDIO_SILENCE_SEGMENTS: usize = 500;
+
+fn parse_log_seconds(line: &str, marker: &str) -> Option<f64> {
+    line.split_once(marker)?
+        .1
+        .split_whitespace()
+        .next()?
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite() && *value >= 0.0)
+}
+
+fn parse_audio_volume(log: &str, marker: &str) -> Option<f64> {
+    log.lines().find_map(|line| {
+        line.split_once(marker)?
+            .1
+            .split_whitespace()
+            .next()?
+            .parse::<f64>()
+            .ok()
+            .filter(|value| value.is_finite())
+    })
+}
+
+fn parse_audio_silence_segments(log: &str, duration_ms: Option<u64>) -> Vec<MediaSilenceSegment> {
+    let mut segments = Vec::new();
+    let mut silence_start = None;
+
+    for line in log.lines() {
+        if let Some(start) = parse_log_seconds(line, "silence_start:") {
+            silence_start = Some(start);
+        }
+
+        if let Some(end) = parse_log_seconds(line, "silence_end:") {
+            if let Some(start) = silence_start.take() {
+                if end > start {
+                    segments.push(MediaSilenceSegment {
+                        start_ms: (start * 1000.0).round().min(u64::MAX as f64) as u64,
+                        end_ms: (end * 1000.0).round().min(u64::MAX as f64) as u64,
+                    });
+                    if segments.len() >= MAX_AUDIO_SILENCE_SEGMENTS {
+                        return segments;
+                    }
+                }
+            }
+        }
+    }
+
+    if let (Some(start), Some(duration_ms)) = (silence_start, duration_ms) {
+        let end = duration_ms as f64 / 1000.0;
+        if end > start {
+            segments.push(MediaSilenceSegment {
+                start_ms: (start * 1000.0).round().min(u64::MAX as f64) as u64,
+                end_ms: duration_ms,
+            });
+        }
+    }
+
+    segments
+}
+
+fn analyze_audio_file(
+    ffmpeg: &PathBuf,
+    path: &PathBuf,
+    duration_ms: Option<u64>,
+) -> Result<MediaAudioAnalysisSummary, String> {
+    let silence_filter = format!(
+        "silencedetect=noise={:.0}dB:d={:.3},volumedetect",
+        AUDIO_SILENCE_THRESHOLD_DB,
+        AUDIO_MINIMUM_SILENCE_MS as f64 / 1000.0
+    );
+    let output = Command::new(ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-loglevel", "info", "-i"])
+        .arg(path)
+        .args(["-map", "0:a:0", "-vn", "-sn", "-dn", "-af"])
+        .arg(silence_filter)
+        .args(["-f", "null", "-"])
+        .output()
+        .map_err(|error| format!("无法启动音频分析：{error}"))?;
+
+    if !output.status.success() {
+        return Err("ffmpeg 无法分析该音频，请确认文件未损坏且包含可读取的音轨。".into());
+    }
+    if output.stderr.len() > MAX_FFMPEG_LOG_BYTES {
+        return Err("音频分析日志超过 4 MB 安全限制。".into());
+    }
+
+    let log = String::from_utf8_lossy(&output.stderr);
+    Ok(MediaAudioAnalysisSummary {
+        silence_threshold_db: AUDIO_SILENCE_THRESHOLD_DB,
+        minimum_silence_ms: AUDIO_MINIMUM_SILENCE_MS,
+        silence_segments: parse_audio_silence_segments(&log, duration_ms),
+        mean_volume_db: parse_audio_volume(&log, "mean_volume:"),
+        max_volume_db: parse_audio_volume(&log, "max_volume:"),
+        analyzed_at_ms: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(u64::MAX as u128) as u64,
+    })
+}
+
+#[tauri::command]
+pub fn media_analyze_audio(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot
+        .assets
+        .iter()
+        .position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let source = snapshot.assets[index].path.clone();
+    if !source.is_file() {
+        return Err("源文件已不存在，请重新连接原始素材文件。".into());
+    }
+
+    let probe = snapshot.assets[index]
+        .probe
+        .as_ref()
+        .ok_or_else(|| "请先解析媒体信息，再分析音频。".to_string())?;
+    if !probe.has_audio {
+        return Err("该素材不包含可分析的音轨。".into());
+    }
+
+    let ffmpeg = find_ffmpeg()?;
+    let audio_duration_ms = if snapshot.assets[index].kind == "audio" {
+        probe.duration_ms
+    } else {
+        None
+    };
+    let analysis = analyze_audio_file(&ffmpeg, &source, audio_duration_ms)?;
+    snapshot.assets[index].audio_analysis = Some(analysis);
+    save_media_library(&app, &snapshot)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
@@ -950,6 +1124,7 @@ pub fn media_import_files(
             imported_at_ms,
             probe: None,
             scene_analysis: None,
+            audio_analysis: None,
         });
         imported_count += 1;
     }
@@ -974,8 +1149,11 @@ pub fn media_import_files(
 }
 
 #[cfg(test)]
-mod thumbnail_tests {
-    use super::{encode_base64, is_safe_thumbnail_file_name, sample_scene_indices};
+mod media_analysis_tests {
+    use super::{
+        encode_base64, is_safe_thumbnail_file_name, parse_audio_silence_segments,
+        parse_audio_volume, sample_scene_indices,
+    };
 
     #[test]
     fn samples_all_scene_indices_when_under_limit() {
@@ -999,6 +1177,51 @@ mod thumbnail_tests {
         assert!(!is_safe_thumbnail_file_name("frame-1.jpg"));
         assert!(!is_safe_thumbnail_file_name("frame-aa.jpg"));
         assert!(!is_safe_thumbnail_file_name("frame-01.png"));
+    }
+
+    #[test]
+    fn parses_completed_silence_intervals_and_trailing_silence() {
+        let log = [
+            "[silencedetect] silence_start: 0.000",
+            "[silencedetect] silence_end: 1.250 | silence_duration: 1.250",
+            "[silencedetect] silence_start: 8.500",
+        ]
+        .join("\n");
+        let segments = parse_audio_silence_segments(&log, Some(10_000));
+
+        assert_eq!(segments.len(), 2);
+        assert_eq!(segments[0].start_ms, 0);
+        assert_eq!(segments[0].end_ms, 1_250);
+        assert_eq!(segments[1].start_ms, 8_500);
+        assert_eq!(segments[1].end_ms, 10_000);
+    }
+
+    #[test]
+    fn ignores_invalid_or_unmatched_silence_timestamps() {
+        let log = [
+            "[silencedetect] silence_start: -1.000",
+            "[silencedetect] silence_end: 2.000 | silence_duration: 2.000",
+            "[silencedetect] silence_start: nan",
+        ]
+        .join("\n");
+
+        assert!(parse_audio_silence_segments(&log, None).is_empty());
+    }
+
+    #[test]
+    fn parses_finite_volume_measurements_only() {
+        let log = [
+            "[Parsed_volumedetect_0] mean_volume: -22.4 dB",
+            "[Parsed_volumedetect_0] max_volume: -1.8 dB",
+        ]
+        .join("\n");
+
+        assert_eq!(parse_audio_volume(&log, "mean_volume:"), Some(-22.4));
+        assert_eq!(parse_audio_volume(&log, "max_volume:"), Some(-1.8));
+        assert_eq!(
+            parse_audio_volume("mean_volume: -inf dB", "mean_volume:"),
+            None
+        );
     }
 
     #[test]
