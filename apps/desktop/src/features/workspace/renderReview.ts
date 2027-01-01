@@ -35,7 +35,7 @@ export function parseNarrationReviewReport(
   raw: string,
   plan: RenderPlan,
 ): NarrationReviewReport | null {
-  const normalized = raw.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
+  const normalized = raw.trim().replace(/^\u0060{3}(?:json)?\s*/i, "").replace(/\s*\u0060{3}$/, "");
   let value: unknown;
   try {
     value = JSON.parse(normalized);
