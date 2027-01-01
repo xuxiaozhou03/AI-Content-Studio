@@ -1152,8 +1152,11 @@ pub fn media_import_files(
 }
 
 #[cfg(test)]
-mod thumbnail_tests {
-    use super::{encode_base64, is_safe_thumbnail_file_name, sample_scene_indices};
+mod media_analysis_tests {
+    use super::{
+        encode_base64, is_safe_thumbnail_file_name, parse_audio_silence_segments,
+        parse_audio_volume, sample_scene_indices,
+    };
 
     #[test]
     fn samples_all_scene_indices_when_under_limit() {
@@ -1177,6 +1180,49 @@ mod thumbnail_tests {
         assert!(!is_safe_thumbnail_file_name("frame-1.jpg"));
         assert!(!is_safe_thumbnail_file_name("frame-aa.jpg"));
         assert!(!is_safe_thumbnail_file_name("frame-01.png"));
+    }
+
+
+    #[test]
+    fn parses_completed_silence_intervals_and_trailing_silence() {
+        let log = [
+            "[silencedetect] silence_start: 0.000",
+            "[silencedetect] silence_end: 1.250 | silence_duration: 1.250",
+            "[silencedetect] silence_start: 8.500",
+        ]
+        .join("\n");
+        let segments = parse_audio_silence_segments(&log, Some(10_000));
+
+        assert_eq!(segments.len(), 2);
+        assert_eq!(segments[0].start_ms, 0);
+        assert_eq!(segments[0].end_ms, 1_250);
+        assert_eq!(segments[1].start_ms, 8_500);
+        assert_eq!(segments[1].end_ms, 10_000);
+    }
+
+    #[test]
+    fn ignores_invalid_or_unmatched_silence_timestamps() {
+        let log = [
+            "[silencedetect] silence_start: -1.000",
+            "[silencedetect] silence_end: 2.000 | silence_duration: 2.000",
+            "[silencedetect] silence_start: nan",
+        ]
+        .join("\n");
+
+        assert!(parse_audio_silence_segments(&log, None).is_empty());
+    }
+
+    #[test]
+    fn parses_finite_volume_measurements_only() {
+        let log = [
+            "[Parsed_volumedetect_0] mean_volume: -22.4 dB",
+            "[Parsed_volumedetect_0] max_volume: -1.8 dB",
+        ]
+        .join("\n");
+
+        assert_eq!(parse_audio_volume(&log, "mean_volume:"), Some(-22.4));
+        assert_eq!(parse_audio_volume(&log, "max_volume:"), Some(-1.8));
+        assert_eq!(parse_audio_volume("mean_volume: -inf dB", "mean_volume:"), None);
     }
 
     #[test]
