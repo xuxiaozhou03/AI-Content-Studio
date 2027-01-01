@@ -46,6 +46,7 @@ import {
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
+import { buildMediaShotRanges } from "./mediaShotRanges";
 import { createShotDecisionProposal } from "./shotDecision";
 import { buildEditSequencePlan } from "./editSequencePlan";
 import { compileRenderPlan } from "./renderPlan";
@@ -1258,6 +1259,28 @@ export function ProjectWorkspace({
                       </div>
                     )}
                   </div>
+                  {asset.kind === "video" && asset.sceneAnalysis && asset.probe?.durationMs && (
+                    <div className="project-media-shot-ranges">
+                      <strong>检测到的 Shot 区间 · {
+                        buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs).length
+                      } 段</strong>
+                      <div className="project-media-shot-range-list">
+                        {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs)
+                          .slice(0, 8)
+                          .map((range) => (
+                            <span key={`${asset.id}-shot-${range.index}`}>
+                              Shot {String(range.index).padStart(2, "0")} ·
+                              {formatMediaDuration(range.startMs)}–{formatMediaDuration(range.endMs)} ·
+                              {formatMediaDuration(range.durationMs)}
+                            </span>
+                          ))}
+                        {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs).length > 8 && (
+                          <small>另有 {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs).length - 8} 段未展开</small>
+                        )}
+                      </div>
+                      <small>由场景变化时间码推导的候选边界，尚未逐段进行内容理解；切点需结合画面预览校正。</small>
+                    </div>
+                  )}
                   <div className="project-media-asset-meta">
                     <span className={asset.availability === "available" ? "available" : "missing"}>
                       {asset.availability === "available" ? "文件可用" : "文件缺失"}
