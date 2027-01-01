@@ -21,7 +21,7 @@ def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
     if not isinstance(payload, dict):
         raise AgentError("invalid_request", "镜头理解请求必须是 JSON 对象。")
     provider = payload.get("provider") or os.environ.get("AI_CONTENT_STUDIO_PROVIDER", "")
-    if provider not in {"anthropic", "openai"}:
+    if not isinstance(provider, str) or provider not in {"anthropic", "openai"}:
         raise AgentError("provider_required", "请先配置 Anthropic 或 OpenAI Provider。", 409)
     context = payload.get("context", "")
     if not isinstance(context, str) or len(context) > MAX_CONTEXT_LENGTH:
@@ -163,8 +163,12 @@ def run_media_understanding(payload: Any) -> dict[str, Any]:
         model, raw = _call_openai(context, frames)
     else:
         model, raw = _call_anthropic(context, frames)
+    normalized = raw.strip()
+    if normalized.startswith("```"):
+        normalized = normalized.removeprefix("```json").removeprefix("```")
+        normalized = normalized.removesuffix("```").strip()
     try:
-        analysis = json.loads(raw)
+        analysis = json.loads(normalized)
     except json.JSONDecodeError:
         raise AgentError("invalid_analysis_json", "模型返回的镜头理解结果不是有效 JSON。", 502) from None
     required = (
@@ -179,10 +183,15 @@ def run_media_understanding(payload: Any) -> dict[str, Any]:
     if not isinstance(analysis, dict) or any(key not in analysis for key in required):
         raise AgentError("incomplete_analysis", "镜头理解结果缺少必要字段。", 502)
     string_lists = ("subjects", "actions", "visualDetails", "narrativeRoles", "evidence")
-    if not isinstance(analysis["shotSummary"], str) or any(
-        not isinstance(analysis[key], list)
-        or not all(isinstance(item, str) for item in analysis[key])
-        for key in string_lists
+    if (
+        not isinstance(analysis["shotSummary"], str)
+        or len(analysis["shotSummary"]) > 1_200
+        or any(
+            not isinstance(analysis[key], list)
+            or len(analysis[key]) > 12
+            or not all(isinstance(item, str) and len(item) <= 300 for item in analysis[key])
+            for key in string_lists
+        )
     ):
         raise AgentError("invalid_analysis_shape", "镜头理解结果字段类型无效。", 502)
     if any(role not in ROLES for role in analysis["narrativeRoles"]):
