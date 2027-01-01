@@ -1935,8 +1935,7 @@ export function ProjectWorkspace({
                           </div>
                         ))}
                         <small>
-                          许可参考：<a href={onlineSearchResultsByShot[request.shotId].licenseUrl} target="_blank" rel="noreferrer">Pexels License</a>。
-                          下载前请核对具体用途许可；下载后会保留来源、作者和许可记录。
+                          每条候选均附对应素材网站的许可页面。下载前请核对具体用途许可；下载后会保留来源、作者和许可记录。
                         </small>
                       </div>
                     )}
