@@ -79,12 +79,16 @@ function getShotIntent(shot: ScriptShot): string {
 export function buildShotMatchRequests(document: ScriptDocument): ShotMatchRequest[] {
   const beats = new Map(document.beats.map((beat) => [beat.id, beat]));
   return document.segments.flatMap((segment) =>
-    segment.shots.map((shot) => {
+    segment.shots.flatMap((shot) => {
+      const visualClips = shot.composition?.visual ?? [];
+      if (visualClips.length > 0 && visualClips.every((clip) => clip.source.kind === "media")) {
+        return [];
+      }
       const beat = beats.get(segment.beatId);
       const unresolvedDurations = shot.composition?.visual
         .filter((clip) => clip.source.kind === "unresolved")
         .map((clip) => clip.durationMs) ?? [];
-      return {
+      return [{
         shotId: shot.id,
         shotTitle: shot.title,
         beatId: segment.beatId,
@@ -99,7 +103,7 @@ export function buildShotMatchRequests(document: ScriptDocument): ShotMatchReque
         desiredDurationMs: unresolvedDurations.length
           ? unresolvedDurations.reduce((sum, duration) => sum + duration, 0)
           : Math.round(segment.durationSeconds * 1000),
-      };
+      }];
     }),
   );
 }
