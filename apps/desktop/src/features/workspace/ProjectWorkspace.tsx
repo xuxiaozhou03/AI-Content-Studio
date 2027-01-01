@@ -159,6 +159,19 @@ export function ProjectWorkspace({
     ? matchShotRequestsToMedia(buildShotMatchRequests(scriptDocument), mediaAssets)
     : [];
 
+  async function loadShotCandidatePreview(mediaId: string) {
+    if (sceneThumbnailsByAsset[mediaId] || thumbnailLoadingIds.includes(mediaId)) return;
+    setThumbnailLoadingIds((current) => [...current, mediaId]);
+    try {
+      const thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
+      setSceneThumbnailsByAsset((current) => ({ ...current, [mediaId]: thumbnails }));
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "读取候选关键帧失败。");
+    } finally {
+      setThumbnailLoadingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
   function applyMediaCandidate(shotId: string, candidate: Parameters<typeof applyShotMatchCandidate>[2]) {
     if (!scriptDocument) return;
     const nextDocument = applyShotMatchCandidate(scriptDocument, shotId, candidate);
@@ -1061,6 +1074,25 @@ export function ProjectWorkspace({
                           <small>技术检查：{candidate.technicalWarnings.join("；")}</small>
                         )}
                         <small>来源：{candidate.provenance.provider} · {candidate.provenance.model} · {candidate.provenance.promptVersion}</small>
+                        <button
+                          type="button"
+                          className="project-media-match-preview"
+                          disabled={thumbnailLoadingIds.includes(candidate.assetId)}
+                          onClick={() => loadShotCandidatePreview(candidate.assetId)}
+                        >
+                          {thumbnailLoadingIds.includes(candidate.assetId) ? "正在读取关键帧…" : "查看候选关键帧"}
+                        </button>
+                        {(sceneThumbnailsByAsset[candidate.assetId] ?? [])
+                          .filter((thumbnail) => candidate.frameTimestampsMs.includes(thumbnail.timestampMs))
+                          .map((thumbnail) => (
+                            <img
+                              key={thumbnail.timestampMs}
+                              className="project-media-match-thumbnail"
+                              src={thumbnail.dataUrl}
+                              alt={`${candidate.assetName} · ${formatMediaDuration(thumbnail.timestampMs)}`}
+                              loading="lazy"
+                            />
+                          ))}
                         <button
                           type="button"
                           className="project-media-match-apply"
