@@ -58,13 +58,23 @@ stores segment-level text and millisecond time ranges. It does not yet provide w
 alignment, speaker diarization, translation, or automatic model downloads. Restart the
 desktop application after changing environment variables.
 
+## Multimodal shot understanding (experimental)
+
+The desktop workspace can explicitly send up to six locally generated JPEG keyframes to the
+configured OpenAI or Anthropic provider for a first-pass visual description. The runtime
+validates image type, per-frame size, frame count, and the structured response contract.
+Results include visible subjects/actions, visual details, candidate narrative roles,
+confidence, and evidence. The result is a review hint only: it is not persisted, does not
+select footage, and does not modify a script. Keyframes are transmitted to the configured
+provider when the user triggers this action; this is not local-only inference.
+
 ## Current execution boundary
 
-The runtime exposes authenticated provider discovery and text-generation endpoints.
+The runtime exposes authenticated provider discovery, text-generation, and experimental multimodal media-understanding endpoints.
 Provider authentication is reported as unverified until a real request succeeds; the
 presence of a key means only that the adapter is configured and can be attempted.
 
 Agent responses are suggestions only. They are not automatically applied to the project,
 and the Python runtime does not expose structured artifact patches, research browsing,
-local media access, or FFmpeg execution. Local media operations run through explicit Tauri
+local media access, or FFmpeg execution from the text Agent. The dedicated multimodal endpoint accepts only user-supplied keyframe payloads. Local media operations run through explicit Tauri
 commands with separate persistence and review boundaries.
