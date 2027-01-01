@@ -944,7 +944,7 @@ fn transcribe_audio_file(
             .arg(model)
             .args(["-f"])
             .arg(&wav_path)
-            .args(["-ojf", "-np", "-sns", "-nf", "-l"])
+            .args(["-oj", "-np", "-sns", "-nf", "-l"])
             .arg(language)
             .args(["-of"])
             .arg(&output_base)
