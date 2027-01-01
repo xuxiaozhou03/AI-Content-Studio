@@ -13,12 +13,23 @@ use uuid::Uuid;
 const MAX_LIBRARY_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_LOG_BYTES: usize = 4 * 1024 * 1024;
 const MAX_INTERVALS: usize = 500;
+const UNDEREXPOSED_LUMA_THRESHOLD: f64 = 24.0;
+const OVEREXPOSED_LUMA_THRESHOLD: f64 = 220.0;
+const EXPOSURE_SAMPLE_INTERVAL: &str = "1/5";
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct QualityInterval {
     start_ms: u64,
     end_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct ExposureWarning {
+    timestamp_ms: u64,
+    luma_average: f64,
+    issue: String,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -32,6 +43,9 @@ struct MediaQualityAnalysis {
     freeze_minimum_ms: u64,
     black_segments: Vec<QualityInterval>,
     freeze_segments: Vec<QualityInterval>,
+    underexposed_luma_threshold: f64,
+    overexposed_luma_threshold: f64,
+    exposure_warnings: Vec<ExposureWarning>,
     analyzed_at_ms: u64,
 }
 
@@ -100,6 +114,46 @@ fn parse_intervals(log: &str, start_marker: &str, end_marker: &str) -> Vec<Quali
     intervals
 }
 
+fn parse_exposure_samples(log: &str) -> Vec<ExposureWarning> {
+    let mut warnings = Vec::new();
+    let mut timestamp = None;
+    let mut luma_average = None;
+
+    let mut flush_sample = |timestamp: Option<u64>, luma_average: Option<f64>| {
+        let (Some(timestamp_ms), Some(luma)) = (timestamp, luma_average) else {
+            return;
+        };
+        let issue = if luma < UNDEREXPOSED_LUMA_THRESHOLD {
+            Some("underexposed")
+        } else if luma > OVEREXPOSED_LUMA_THRESHOLD {
+            Some("overexposed")
+        } else {
+            None
+        };
+        if let Some(issue) = issue {
+            if warnings.len() < MAX_INTERVALS {
+                warnings.push(ExposureWarning {
+                    timestamp_ms,
+                    luma_average: luma,
+                    issue: issue.into(),
+                });
+            }
+        }
+    };
+
+    for line in log.lines() {
+        if line.contains("pts_time:") {
+            flush_sample(timestamp.take(), luma_average.take());
+            timestamp = timestamp_ms(line, "pts_time:");
+        } else if let Some(value) = line.split_once("lavfi.signalstats.YAVG=") {
+            let parsed = value.1.trim().parse::<f64>().ok();
+            luma_average = parsed.filter(|value| value.is_finite() && (0.0..=255.0).contains(value));
+        }
+    }
+    flush_sample(timestamp, luma_average);
+    warnings
+}
+
 fn analyze(path: &PathBuf) -> Result<MediaQualityAnalysis, String> {
     let ffmpeg = find_ffmpeg()?;
     let output = Command::new(ffmpeg)
@@ -107,7 +161,7 @@ fn analyze(path: &PathBuf) -> Result<MediaQualityAnalysis, String> {
         .arg(path)
         .args([
             "-map", "0:v:0", "-vf",
-            "blackdetect=d=0.1:pix_th=0.10,freezedetect=n=-50dB:d=2",
+            "blackdetect=d=0.1:pix_th=0.10,freezedetect=n=-50dB:d=2,fps=1/5,signalstats,metadata=mode=print",
             "-an", "-sn", "-dn", "-f", "null", "-",
         ])
         .output()
@@ -128,6 +182,9 @@ fn analyze(path: &PathBuf) -> Result<MediaQualityAnalysis, String> {
         freeze_minimum_ms: 2_000,
         black_segments: parse_intervals(&log, "black_start:", "black_end:"),
         freeze_segments: parse_intervals(&log, "freeze_start:", "freeze_end:"),
+        underexposed_luma_threshold: UNDEREXPOSED_LUMA_THRESHOLD,
+        overexposed_luma_threshold: OVEREXPOSED_LUMA_THRESHOLD,
+        exposure_warnings: parse_exposure_samples(&log),
         analyzed_at_ms: now_ms(),
     })
 }
@@ -206,7 +263,25 @@ pub fn media_analyze_quality(
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_intervals, timestamp_ms};
+    use super::{parse_exposure_samples, parse_intervals, timestamp_ms};
+
+    #[test]
+    fn records_only_under_and_overexposed_sampled_frames() {
+        let log = [
+            "[Parsed_metadata_3] frame:0 pts:0 pts_time:0",
+            "[Parsed_metadata_3] lavfi.signalstats.YAVG=12.5",
+            "[Parsed_metadata_3] frame:1 pts:5 pts_time:5",
+            "[Parsed_metadata_3] lavfi.signalstats.YAVG=128.0",
+            "[Parsed_metadata_3] frame:2 pts:10 pts_time:10",
+            "[Parsed_metadata_3] lavfi.signalstats.YAVG=238.0",
+        ].join("\\n");
+        let warnings = parse_exposure_samples(&log);
+        assert_eq!(warnings.len(), 2);
+        assert_eq!(warnings[0].timestamp_ms, 0);
+        assert_eq!(warnings[0].issue, "underexposed");
+        assert_eq!(warnings[1].timestamp_ms, 10_000);
+        assert_eq!(warnings[1].issue, "overexposed");
+    }
 
     #[test]
     fn parses_finite_non_negative_timestamps() {
