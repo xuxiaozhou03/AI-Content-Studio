@@ -26,7 +26,6 @@ API keys are read by the local Python runtime and are never sent to the React fr
 They are not persisted by this implementation. Restart the desktop application after
 changing environment variables.
 
-
 ## Configure local speech transcription (optional)
 
 The media library can use the local `whisper.cpp` CLI for offline speech transcription.
