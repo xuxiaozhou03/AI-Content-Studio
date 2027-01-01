@@ -569,3 +569,11 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **范围 Scope**：Composition 校验与 Render Plan/Rust 维持一致的 -60 至 +12 dB 范围；无效值作为阻断问题呈现。
 - **验证 Verification**：新增 Composition 单测覆盖 +13 dB 拒绝；测试已编写，尚未执行。
 - **状态**：实现与测试已提交；未运行测试或构建。
+
+
+#### P4-02D 多轨音频时间线合成回归覆盖
+
+- **目标 Objective**：验证多条 Audio Clip 在同一 Render Plan 中按各自源区间、增益、淡入淡出和时间线偏移进入 FFmpeg 混音，而不是只验证单条零偏移音轨。
+- **范围 Scope**：为 FFmpeg filter graph 增加双音轨交错测试，覆盖第二条音轨的源区间裁切、-12 dB 增益、淡入/淡出、1250 ms 时间偏移、amix 与总时长裁切。
+- **验证 Verification**：Rust 单测已编写，尚未执行；不代表真实音频试听或混音质量验收。
+- **状态**：测试已提交；未运行 Rust 测试、编译或真实渲染。
