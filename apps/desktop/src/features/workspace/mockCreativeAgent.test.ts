@@ -83,9 +83,18 @@ describe("mock creative suggestion builder", () => {
         { source: { kind: "unresolved" }, timelineStartMs: 16_500 },
       ],
       audio: [
-        { kind: "voiceover", source: { kind: "pending-generation" } },
-        { kind: "sound-effect", source: { kind: "unresolved" } },
-        { kind: "music", source: { kind: "unresolved" } },
+        {
+          kind: "voiceover",
+          source: { kind: "pending-generation" },
+          scriptLineIds: [expect.any(String)],
+        },
+        {
+          kind: "voiceover",
+          source: { kind: "pending-generation" },
+          scriptLineIds: [expect.any(String)],
+        },
+        { kind: "sound-effect", source: { kind: "unresolved" }, scriptLineIds: [] },
+        { kind: "music", source: { kind: "unresolved" }, scriptLineIds: [] },
       ],
       subtitle: [
         { text: "忙了一整天", kind: "emphasis" },
