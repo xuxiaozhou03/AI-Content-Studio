@@ -751,7 +751,9 @@ fn find_whisper_cli() -> Result<PathBuf, String> {
     if let Some(configured) = env::var_os("AI_CONTENT_STUDIO_WHISPER_CLI") {
         let path = PathBuf::from(configured);
         if path.is_file() {
-            return Ok(path);
+            return path
+                .canonicalize()
+                .map_err(|error| format!("无法解析 whisper-cli 路径：{error}"));
         }
         return Err("AI_CONTENT_STUDIO_WHISPER_CLI 指向的 whisper-cli 文件不存在。".into());
     }
