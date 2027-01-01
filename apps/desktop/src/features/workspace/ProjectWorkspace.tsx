@@ -57,6 +57,8 @@ import {
   prepareProjectRenderJob,
   executeProjectRenderJob,
   sampleProjectRenderOutputFrames,
+  analyzeProjectRenderOutputAudio,
+  type RenderOutputAudioAnalysis,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
@@ -187,6 +189,9 @@ export function ProjectWorkspace({
   const [renderReview, setRenderReview] = useState<MediaUnderstandingResponse | null>(null);
   const [renderReviewFrames, setRenderReviewFrames] = useState<MediaSceneThumbnailSummary[]>([]);
   const [renderReviewError, setRenderReviewError] = useState<string | null>(null);
+  const [renderAudioReviewRunning, setRenderAudioReviewRunning] = useState(false);
+  const [renderAudioReview, setRenderAudioReview] = useState<RenderOutputAudioAnalysis | null>(null);
+  const [renderAudioReviewError, setRenderAudioReviewError] = useState<string | null>(null);
   const mediaOperationInProgress =
     mediaLoading ||
     mediaProbingIds.length > 0 ||
@@ -243,6 +248,8 @@ export function ProjectWorkspace({
       setRenderPreviewError(null);
       setRenderReview(null);
       setRenderReviewError(null);
+      setRenderAudioReview(null);
+      setRenderAudioReviewError(null);
       setMediaError(null);
       setMediaMessage("渲染任务已准备：" + job.jobId + "。当前只完成输入快照和校验，尚未生成视频。");
     } catch (error) {
@@ -309,6 +316,21 @@ export function ProjectWorkspace({
       setRenderReviewError(error instanceof Error ? error.message : "自动审片失败。");
     } finally {
       setRenderReviewRunning(false);
+    }
+  }
+
+  async function reviewRenderedAudio() {
+    if (!preparedRenderJob || renderExecution?.status !== "completed" || renderAudioReviewRunning) return;
+    setRenderAudioReviewRunning(true);
+    setRenderAudioReviewError(null);
+    setRenderAudioReview(null);
+    try {
+      const result = await analyzeProjectRenderOutputAudio(preparedRenderJob.jobId);
+      setRenderAudioReview(result);
+    } catch (error) {
+      setRenderAudioReviewError(error instanceof Error ? error.message : "成片音频分析失败。");
+    } finally {
+      setRenderAudioReviewRunning(false);
     }
   }
 
@@ -2015,6 +2037,43 @@ export function ProjectWorkspace({
                       >
                         {renderReviewRunning ? "正在抽帧并审查…" : "自动审查成片"}
                       </button>
+                      <button
+                        className="project-media-probe-button"
+                        type="button"
+                        disabled={renderAudioReviewRunning}
+                        onClick={reviewRenderedAudio}
+                      >
+                        {renderAudioReviewRunning ? "正在分析成片音频…" : "检查成片音频"}
+                      </button>
+                      {renderAudioReviewError && <small role="alert">{renderAudioReviewError}</small>}
+                      {renderAudioReview && (
+                        <div className="project-media-render-review">
+                          <div className="project-media-render-preview-heading">
+                            <strong>音频技术检查</strong>
+                            <span>{renderAudioReview.hasAudio ? "检测到成片音轨" : "无音轨"}</span>
+                          </div>
+                          {renderAudioReview.hasAudio && renderAudioReview.audioAnalysis ? (
+                            <>
+                              <p>
+                                平均响度 {renderAudioReview.audioAnalysis.meanVolumeDb === null ? "未知" : renderAudioReview.audioAnalysis.meanVolumeDb.toFixed(1) + " dB"}
+                                {" · "}
+                                峰值 {renderAudioReview.audioAnalysis.maxVolumeDb === null ? "未知" : renderAudioReview.audioAnalysis.maxVolumeDb.toFixed(1) + " dB"}
+                              </p>
+                              <div>
+                                <strong>静音区间（阈值 {renderAudioReview.audioAnalysis.silenceThresholdDb} dB，最短 {renderAudioReview.audioAnalysis.minimumSilenceMs} ms）</strong>
+                                {renderAudioReview.audioAnalysis.silenceSegments.length > 0 ? (
+                                  <ul>
+                                    {renderAudioReview.audioAnalysis.silenceSegments.map((segment, index) => (
+                                      <li key={index}>{formatMediaDuration(segment.startMs)} – {formatMediaDuration(segment.endMs)}（{formatMediaDuration(segment.endMs - segment.startMs)}）</li>
+                                    ))}
+                                  </ul>
+                                ) : <small>未检测到达到当前阈值的长静音区间。</small>}
+                              </div>
+                            </>
+                          ) : <p>{renderAudioReview.message ?? "本次成片没有配置音轨。"}</p>}
+                          <small>这是 FFmpeg 音频电平与静音检测，不是主观听感或语音内容审查；不能单凭平均响度判断混音质量。请结合播放器试听。</small>
+                        </div>
+                      )}
                       {renderReviewError && <small role="alert">{renderReviewError}</small>}
                       {renderReview && (
                         <div className="project-media-render-review">
