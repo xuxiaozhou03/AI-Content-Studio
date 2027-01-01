@@ -4953,18 +4953,31 @@ body {
 }
 
 .project-media-shot-range-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  gap: 7px;
 }
 
-.project-media-shot-range-list > span {
-  padding: 4px 7px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 5px;
+.project-media-shot-range-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.project-media-shot-range-item > span {
+  min-width: 0;
   color: var(--text-secondary);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
+}
+
+.project-media-shot-range-item > small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
 }
 
 .project-media-shot-range-list > small,
