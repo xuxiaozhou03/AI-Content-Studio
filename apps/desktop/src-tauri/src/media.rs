@@ -31,6 +31,8 @@ struct MediaAssetRecord {
     scene_analysis: Option<MediaSceneAnalysisSummary>,
     #[serde(default)]
     audio_analysis: Option<MediaAudioAnalysisSummary>,
+    #[serde(default)]
+    transcription: Option<MediaTranscriptionSummary>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -68,6 +70,33 @@ pub struct MediaAudioAnalysisSummary {
     analyzed_at_ms: u64,
 }
 
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaTranscriptionSegment {
+    start_ms: u64,
+    end_ms: u64,
+    text: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaTranscriptionSummary {
+    provider: String,
+    model: String,
+    language: Option<String>,
+    segments: Vec<MediaTranscriptionSegment>,
+    transcribed_at_ms: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaTranscriptionStatus {
+    available: bool,
+    message: String,
+    model: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaSceneChange {
@@ -98,6 +127,7 @@ pub struct MediaAssetSummary {
     probe: Option<MediaProbeSummary>,
     scene_analysis: Option<MediaSceneAnalysisSummary>,
     audio_analysis: Option<MediaAudioAnalysisSummary>,
+    transcription: Option<MediaTranscriptionSummary>,
 }
 
 #[derive(Serialize)]
@@ -220,6 +250,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         probe: record.probe.clone(),
         scene_analysis: record.scene_analysis.clone(),
         audio_analysis: record.audio_analysis.clone(),
+        transcription: record.transcription.clone(),
     }
 }
 
@@ -403,6 +434,7 @@ pub fn media_probe(
     snapshot.assets[index].probe = Some(probe);
     snapshot.assets[index].scene_analysis = None;
     snapshot.assets[index].audio_analysis = None;
+    snapshot.assets[index].transcription = None;
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
@@ -1125,6 +1157,7 @@ pub fn media_import_files(
             probe: None,
             scene_analysis: None,
             audio_analysis: None,
+            transcription: None,
         });
         imported_count += 1;
     }
