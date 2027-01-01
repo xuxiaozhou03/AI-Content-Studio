@@ -1758,13 +1758,26 @@ pub fn media_save_shot_record(
     }
     let analyzed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
         .as_millis().min(u64::MAX as u128) as u64;
-    let record = MediaShotRecord {
+    let mut record = MediaShotRecord {
         shot_id: shot_id.clone(), start_ms, end_ms, boundary_source, provider, model,
         prompt_version: "shot-understanding-v4".into(), frame_timestamps_ms, analysis,
         analyzed_at_ms, human_review: None, temporal_reviews: Vec::new(), confirmed_action_segments: Vec::new(),
     };
     let shots = &mut snapshot.assets[index].shots;
     if let Some(existing) = shots.iter_mut().find(|shot| shot.shot_id == shot_id) {
+        // Keep second-pass evidence only when the refreshed first-pass candidate
+        // still has the exact same index and source range.
+        record.temporal_reviews = existing.temporal_reviews.iter().filter(|review| {
+            record.analysis.temporal_segments.as_ref()
+                .and_then(|segments| segments.get(review.segment_index))
+                .map_or(false, |segment| {
+                    segment.start_ms == review.candidate_start_ms
+                        && segment.end_ms == review.candidate_end_ms
+                })
+        }).cloned().collect();
+        record.confirmed_action_segments = existing.confirmed_action_segments.iter().filter(|confirmed| {
+            record.temporal_reviews.iter().any(|review| review.review_id == confirmed.source_review_id)
+        }).cloned().collect();
         *existing = record;
     } else {
         if shots.len() >= 2_000 {
@@ -1883,6 +1896,7 @@ pub fn media_confirm_temporal_review(
                 || *timestamp < verified.start_ms || *timestamp > verified.end_ms
         })
         || verified.action.trim().is_empty() || verified.action.len() > 200
+        || !["start", "developing", "peak", "complete", "static", "unknown"].contains(&verified.action_phase.as_str())
         || !verified.confidence.is_finite() || !(0.0..=1.0).contains(&verified.confidence)
     {
         return Err("复核动作片段的范围或证据不足，不能人工确认。".into());
