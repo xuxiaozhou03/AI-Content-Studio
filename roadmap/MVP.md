@@ -545,3 +545,11 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **验证 Verification**：覆盖背景音乐参数修改、保留 source/时间线几何与其他轨道、拒绝 voiceover/dialogue、拒绝越界增益/淡入淡出、拒绝过期参数快照；阶段性集中执行 Vitest、TypeScript 与桌面构建。
 - **验收标准 Acceptance Criteria**：Agent 不直接写回；确认后只变更目标非语音 Audio Clip 的三个混音参数并生成新版本；旧渲染不能继续被当作当前成片。
 - **当前状态**：代码已提交至 PR #35；测试已编写但未执行；尚未用真实 MP4 验证声音问题识别和混音效果。
+
+
+#### P4-02A FFmpeg 渲染任务清单持久化修复
+
+- **目标 Objective**：确保渲染任务 manifest 可被序列化到磁盘，并在成片抽帧、音频审查和渲染执行时重新读取。
+- **范围 Scope**：为 RenderJobManifest 声明 Serde Serialize/Deserialize 与 camelCase 字段映射；清理 RenderFileSnapshot 重复 derive，避免重复生成 trait 实现。
+- **验证 Verification**：Rust 单元测试/编译、Tauri 桌面构建；实际创建 prepared job、执行 FFmpeg、重启后读取 completed manifest 并抽帧/分析音频。
+- **状态**：修复已提交；尚未运行 Rust 编译、测试或实际 FFmpeg 任务。此修复解决源码层面的 manifest 序列化/反序列化契约缺失，不代表真实成片链路已验收。
