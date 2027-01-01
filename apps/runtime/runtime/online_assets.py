@@ -160,12 +160,16 @@ def _validate_video_url(value: Any) -> str:
     if not isinstance(value, str) or len(value) > 4096:
         raise AgentError("invalid_download_url", "视频下载地址无效。")
     parsed = urllib.parse.urlsplit(value)
+    try:
+        port = parsed.port
+    except ValueError:
+        raise AgentError("unsafe_download_url", "视频下载地址端口无效。") from None
     if (
         parsed.scheme != "https"
         or parsed.hostname not in ALLOWED_VIDEO_HOSTS
         or parsed.username is not None
         or parsed.password is not None
-        or parsed.port not in (None, 443)
+        or port not in (None, 443)
         or not parsed.path.startswith("/video-files/")
     ):
         raise AgentError("unsafe_download_url", "只允许下载 Pexels 官方视频 CDN 提供的 HTTPS MP4 文件。")
