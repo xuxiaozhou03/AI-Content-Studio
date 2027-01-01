@@ -47,6 +47,12 @@ export interface MediaSilenceSegment {
   endMs: number;
 }
 
+export interface RenderOutputAudioAnalysis {
+  hasAudio: boolean;
+  message?: string;
+  audioAnalysis?: MediaAudioAnalysisSummary;
+}
+
 export interface MediaAudioAnalysisSummary {
   silenceThresholdDb: number;
   minimumSilenceMs: number;
@@ -465,6 +471,15 @@ export async function prepareProjectRenderJob(
   return invoke<PreparedRenderJob>("render_prepare_job", {
     request: { projectId, renderPlan, outputFileName },
   });
+}
+
+export async function analyzeProjectRenderOutputAudio(
+  jobId: string,
+): Promise<RenderOutputAudioAnalysis> {
+  if (!isTauri()) {
+    throw new Error("成片音频审查仅在桌面应用中可用。");
+  }
+  return invoke<RenderOutputAudioAnalysis>("render_analyze_output_audio", { jobId });
 }
 
 export async function sampleProjectRenderOutputFrames(
