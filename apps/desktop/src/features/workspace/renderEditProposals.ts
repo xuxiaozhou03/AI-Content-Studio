@@ -110,6 +110,7 @@ export function parseReviewEditProposal(
 export function applyReviewEditProposal(
   document: ScriptDocument,
   proposal: ReviewEditProposal,
+  availableVideoAssets: Array<{ id: string; name: string; durationMs: number | null }> = [],
 ): ScriptDocument | null {
   let applied = false;
   const segments = document.segments.map((segment) => {
@@ -123,7 +124,18 @@ export function applyReviewEditProposal(
         const index = composition.visual.findIndex(
           (clip) => clip.id === proposal.itemId && JSON.stringify(clip.source) === proposal.expectedBefore,
         );
-        if (index < 0 || !proposal.sourceMediaId || proposal.sourceStartMs === undefined || proposal.sourceEndMs === undefined) return shot;
+        const asset = availableVideoAssets.find((item) => item.id === proposal.sourceMediaId);
+        if (
+          index < 0 ||
+          !asset ||
+          !Number.isFinite(asset.durationMs) ||
+          proposal.sourceStartMs === undefined ||
+          proposal.sourceEndMs === undefined ||
+          proposal.sourceStartMs < 0 ||
+          proposal.sourceEndMs <= proposal.sourceStartMs ||
+          proposal.sourceEndMs > (asset.durationMs as number) ||
+          proposal.sourceEndMs - proposal.sourceStartMs + 1 < composition.visual[index]!.durationMs * composition.visual[index]!.playbackRate
+        ) return shot;
         const visual = composition.visual.map((clip, clipIndex) => clipIndex === index
           ? { ...clip, source: { kind: "media" as const, mediaId: proposal.sourceMediaId!, mediaKind: "video" as const, sourceStartMs: proposal.sourceStartMs, sourceEndMs: proposal.sourceEndMs } }
           : clip);
