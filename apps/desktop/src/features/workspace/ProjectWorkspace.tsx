@@ -351,8 +351,9 @@ export function ProjectWorkspace({
         const segmented = await detectProjectMediaScenes(project.id, imported.id);
         setMediaAssets((current) => current.map((item) => item.id === segmented.id ? segmented : item));
         setMediaMessage(
-          `素材已入库并完成媒体探测与镜头切分：${segmented.name}。现在可以执行镜头理解并参与脚本匹配。`,
+          `素材已入库并完成媒体探测与镜头切分：${segmented.name}。正在继续进行多模态镜头理解…`,
         );
+        await understandMedia(imported.id);
       } catch (analysisError) {
         setMediaMessage(
           `素材已安全下载并入库，但自动探测/镜头切分未完成：${analysisError instanceof Error ? analysisError.message : "未知错误"}。可在素材区重试分析。`,
@@ -548,7 +549,8 @@ export function ProjectWorkspace({
     );
 
     try {
-      let asset = mediaAssets.find((item) => item.id === mediaId);
+      let asset = mediaAssets.find((item) => item.id === mediaId)
+        ?? (await listProjectMedia(project.id)).find((item) => item.id === mediaId);
       if (!asset || asset.kind !== "video" || asset.availability !== "available") {
         throw new Error("请先选择一个可用的视频素材。");
       }
