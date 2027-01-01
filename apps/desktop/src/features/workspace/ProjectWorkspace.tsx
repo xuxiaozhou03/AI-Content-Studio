@@ -1122,6 +1122,9 @@ export function ProjectWorkspace({
                     <strong>Agent 剪辑建议 · {shotDecisionProposals.get(request.shotId)!.status === "recommend" ? "建议人工审核" : shotDecisionProposals.get(request.shotId)!.status === "locked" ? "尊重锁定" : "证据不足"}</strong>
                     <small>叙事功能：{shotDecisionProposals.get(request.shotId)!.continuityRole} · 置信参考 {Math.round(shotDecisionProposals.get(request.shotId)!.confidence * 100)}%（不是审美评分）</small>
                     {shotDecisionProposals.get(request.shotId)!.reasons.map((reason) => <small key={reason}>{reason}</small>)}
+                    {shotDecisionProposals.get(request.shotId)!.continuityNotes.map((note) => (
+                      <small key={`continuity-${note}`}>衔接：{note}</small>
+                    ))}
                     {shotDecisionProposals.get(request.shotId)!.caveats.map((caveat) => <small key={caveat}>检查：{caveat}</small>)}
                     {shotDecisionProposals.get(request.shotId)!.sourceRangeMs && (
                       <small>建议源区间：{formatMediaDuration(shotDecisionProposals.get(request.shotId)!.sourceRangeMs!.startMs)}–{formatMediaDuration(shotDecisionProposals.get(request.shotId)!.sourceRangeMs!.endMs)}</small>
