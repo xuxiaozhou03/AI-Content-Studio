@@ -1172,6 +1172,20 @@ export function ProjectWorkspace({
                     <small>
                       {asset.probe ? describeMediaProbe(asset.probe) : "媒体信息尚未解析"}
                     </small>
+                    {asset.source && (
+                      <div className="project-media-online-provenance">
+                        <strong>在线素材来源 · {asset.source.provider.toUpperCase()}</strong>
+                        <span>
+                          <a href={asset.source.sourcePageUrl} target="_blank" rel="noreferrer">原始素材页面</a>
+                          {asset.source.creatorName && (
+                            <> · 作者：<a href={asset.source.creatorUrl ?? asset.source.sourcePageUrl} target="_blank" rel="noreferrer">{asset.source.creatorName}</a></>
+                          )}
+                          {" · "}
+                          <a href={asset.source.licenseUrl} target="_blank" rel="noreferrer">{asset.source.licenseName}</a>
+                        </span>
+                        <small>搜索词：{asset.source.searchQuery} · 下载于 {new Date(asset.source.downloadedAtMs).toLocaleString()}</small>
+                      </div>
+                    )}
                     {asset.shotUnderstanding && (
                       <div className="project-media-audio-analysis">
                         <div className="project-media-audio-summary">
