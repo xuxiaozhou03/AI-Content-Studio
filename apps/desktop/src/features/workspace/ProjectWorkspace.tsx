@@ -2253,6 +2253,11 @@ export function ProjectWorkspace({
                   <small>
                     时间线已按 Shot 顺序展开为四条制作维度；“结构完整”仅表示当前 Composition 没有待匹配源和已知结构阻断项，不代表素材路径、编码参数或最终渲染已验证。
                   </small>
+                  {editSequencePlan.continuityReviews.map((review) => (
+                    <small key={`continuity-review-${review.shotId}-${review.notes.join("|")}`}>
+                      连续性审片 · {review.title}：{review.notes.join("；")}
+                    </small>
+                  ))}
                   {editSequencePlan.shots.map((shot) => (
                     <small key={shot.shotId}>
                       {shot.title} · {formatMediaDuration(shot.timelineStartMs)}–{formatMediaDuration(shot.timelineStartMs + shot.durationMs)} ·
