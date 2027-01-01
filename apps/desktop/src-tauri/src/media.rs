@@ -223,6 +223,9 @@ fn valid_temporal_segments(
                     && *timestamp <= segment.end_ms
                     && frame_timestamps_ms.contains(timestamp)
             })
+            && segment.evidence_timestamps_ms.iter().enumerate().all(|(index, timestamp)| {
+                !segment.evidence_timestamps_ms[..index].contains(timestamp)
+            })
             && segment.why_useful.len() <= 240
             && !segment.why_useful.trim().is_empty()
     })
