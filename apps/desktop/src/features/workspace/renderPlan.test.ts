@@ -7,7 +7,7 @@ import { compileRenderPlan } from "./renderPlan";
 function resolvedShot(): ScriptShot {
   const composition = createShotCompositionPlan({
     shotId: "shot-1", script: "旁白", visualSearchIntent: "城市街道",
-    audioDescription: "", subtitleText: "字幕", durationMs: 4000,
+    audioDescription: "", subtitleText: "", durationMs: 4000,
   });
   composition.visual[0]!.source = {
     kind: "media", mediaId: "video-1", mediaKind: "video",
@@ -47,7 +47,7 @@ describe("Composition to engine-neutral render plan", () => {
     expect(result.plan.audio[0]).toMatchObject({
       mediaId: "voice-1", kind: "voiceover", durationMs: 4000,
     });
-    expect(result.plan.subtitles[0]?.text).toBe("字幕");
+    expect(result.plan.subtitles).toEqual([]);
   });
   it("blocks unresolved sources instead of emitting a partial plan", () => {
     const shot = resolvedShot();
@@ -67,5 +67,25 @@ describe("Composition to engine-neutral render plan", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.issues.join(" ")).toContain("源时长与时间线时长/播放速度不一致");
+  });
+  it("blocks subtitle burning until the FFmpeg subtitle adapter is implemented", () => {
+    const shot = resolvedShot();
+    shot.composition!.subtitle.push({
+      id: "subtitle-extra", text: "需要烧录", kind: "dialogue",
+      startMs: 0, endMs: 1000, style: { emphasis: false },
+    });
+    const result = compileRenderPlan(documentWith(shot));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues.join(" ")).toContain("Subtitle 烧录");
+  });
+
+  it("blocks visual timeline gaps instead of silently inserting black frames", () => {
+    const shot = resolvedShot();
+    shot.composition!.visual[0]!.timelineStartMs = 500;
+    const result = compileRenderPlan(documentWith(shot));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues.join(" ")).toContain("存在空隙或重叠");
   });
 });

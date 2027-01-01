@@ -550,8 +550,8 @@ pub fn render_prepare_job(
 #[cfg(test)]
 mod tests {
     use super::{
-        validate_output_file_name, validate_render_plan, validate_request,
-        PrepareRenderJobRequest,
+        build_ffmpeg_filter_graph, validate_output_file_name, validate_render_plan,
+        validate_request, PrepareRenderJobRequest,
     };
     use serde_json::json;
 
@@ -595,7 +595,7 @@ mod tests {
         }
     }
 
-    fn test_input(id: &str, kind: &str) -> media::RenderInputAsset {
+    fn test_input(id: &str, kind: &str) -> crate::media::RenderInputAsset {
         media::RenderInputAsset {
             id: id.into(), name: format!("{id}.media"),
             path: std::path::PathBuf::from(format!("/{id}.media")),
