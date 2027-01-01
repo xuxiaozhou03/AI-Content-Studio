@@ -63,6 +63,20 @@ def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
 
 
 def _system_instruction(context: str) -> str:
+    if context.startswith("[FINAL_RENDER_REVIEW]"):
+        context = context.removeprefix("[FINAL_RENDER_REVIEW]").strip()
+        return (
+            "你正在执行最终渲染成片的视觉审查。输入帧来自已经导出的最终视频，按时间码排序，但只是稀疏抽样。"
+            "请结合项目脚本上下文，检查可见画面是否大体对应镜头意图、叙事顺序是否存在明显错配、构图与视觉连续性是否有值得人工复核的问题。"
+            "严格区分证据等级：evidence 每条以 [confirmed]、[possible] 或 [unknown] 开头，并引用实际输入时间码。"
+            "[confirmed] 仅用于单张或多张抽样帧直接证明的事实；[possible] 用于合理但仍需播放确认的疑点；[unknown] 用于当前抽样无法判断的事项。"
+            "不得根据稀疏静帧断言帧间运动、精确剪辑点、节奏、音画同步、声音质量、转场是否流畅或未提供的字幕内容。"
+            "不得虚构时间范围、镜头编号或帧间动作；不要把抽样帧当作连续视频观看。"
+            "shotSummary 给出总体审查结论；subjects/actions/visualDetails 只记录可见内容；narrativeRoles 可标注叙事用途；"
+            "confidence 表示视觉观察把握；shotLanguage 不确定时使用 unknown；temporalSegments 必须为空数组。"
+            "在 visualDetails 或 evidence 中给出可执行但不自动应用的最小修改建议，并指出建议所依据的时间码。"
+            "输出与标准镜头理解相同的 JSON 字段结构。项目与脚本上下文：" + context
+        )
     if context.startswith("[TEMPORAL_SEGMENT_REVIEW]"):
         context = context.removeprefix("[TEMPORAL_SEGMENT_REVIEW]").strip()
         return (
