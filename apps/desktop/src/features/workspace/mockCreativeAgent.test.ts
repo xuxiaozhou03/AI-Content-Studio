@@ -76,16 +76,84 @@ describe("mock creative suggestion builder", () => {
       "第二个 Shot 的原始脚本",
     );
     expect(suggestion.proposedDocument.segments[1]!.shots[0]!.composition).toMatchObject({
-      schemaVersion: 1,
-      visual: [{ source: { kind: "unresolved" } }],
-      audio: [
-        { kind: "voiceover", source: { kind: "pending-generation" } },
-        { kind: "sound-effect", source: { kind: "unresolved" } },
-        { kind: "music", source: { kind: "unresolved" } },
+      schemaVersion: 2,
+      durationMs: 30_000,
+      visual: [
+        { source: { kind: "unresolved" }, timelineStartMs: 0 },
+        { source: { kind: "unresolved" }, timelineStartMs: 16_500 },
       ],
-      subtitle: [{ text: "忙了一整天，重要的事却没推进？" }],
+      audio: [
+        {
+          kind: "voiceover",
+          source: { kind: "pending-generation" },
+          scriptLineIds: [expect.any(String)],
+        },
+        {
+          kind: "voiceover",
+          source: { kind: "pending-generation" },
+          scriptLineIds: [expect.any(String)],
+        },
+        { kind: "sound-effect", source: { kind: "unresolved" }, scriptLineIds: [] },
+        { kind: "music", source: { kind: "unresolved" }, scriptLineIds: [] },
+      ],
+      subtitle: [
+        { text: "忙了一整天", kind: "emphasis" },
+        { text: "重要的事却没推进？", kind: "dialogue" },
+      ],
     });
+    expect(suggestion.proposedDocument.segments[1]!.shots[0]!.composition?.visual).toHaveLength(2);
     expect(current.segments[1]!.shots[0]!.visual).not.toContain("消息提示");
+  });
+
+  it("upgrades legacy Shot fields to a structured composition without mutating the source", () => {
+    const current = createDocument();
+    const legacyShot = current.segments[0]!.shots[0]!;
+    legacyShot.script = "保留旧脚本内容。";
+    legacyShot.visual = "保留旧画面意图";
+    delete legacyShot.composition;
+
+    const suggestion = createMockCreativeSuggestion(
+      current,
+      {
+        label: "观点阶段",
+        text: "",
+        projectTitle: current.brief.title,
+        stage: "thesis",
+      },
+      "完善观点",
+    );
+
+    const upgradedShot = suggestion.proposedDocument.segments[0]!.shots[0]!;
+    expect(upgradedShot.composition?.schemaVersion).toBe(2);
+    expect(upgradedShot.composition?.script[0]?.text).toBe("保留旧脚本内容。");
+    expect(upgradedShot.composition?.visual[0]?.source).toMatchObject({
+      kind: "unresolved",
+      searchIntent: "保留旧画面意图",
+    });
+    expect(current.segments[0]!.shots[0]!.composition).toBeUndefined();
+  });
+
+  it("deep-clones nested Shot composition before preparing a proposal", () => {
+    const current = createDocument();
+    const originalShot = current.segments[0]!.shots[0]!;
+    const originalComposition = originalShot.composition!;
+    const originalVisual = originalComposition.visual[0]!;
+
+    const suggestion = createMockCreativeSuggestion(
+      current,
+      {
+        label: "观点阶段",
+        text: "",
+        projectTitle: current.brief.title,
+        stage: "thesis",
+      },
+      "完善观点",
+    );
+    const proposedShot = suggestion.proposedDocument.segments[0]!.shots[0]!;
+
+    expect(proposedShot.composition).not.toBe(originalComposition);
+    expect(proposedShot.composition?.visual[0]).not.toBe(originalVisual);
+    expect(proposedShot.composition?.visual[0]?.crop).not.toBe(originalVisual.crop);
   });
 
   it("does not fall back to another Shot when an explicit target id is missing", () => {

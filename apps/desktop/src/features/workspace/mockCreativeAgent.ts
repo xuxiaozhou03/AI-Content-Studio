@@ -4,6 +4,7 @@ import {
   createThesisPlan,
   initialBrief,
   initialProjectDirection,
+  resolveShotComposition,
   type ScriptDocument,
   type ScriptStage,
 } from "../script-studio/model";
@@ -80,10 +81,19 @@ export function createMockCreativeSuggestion(
     thesis: { ...base.thesis, arguments: base.thesis.arguments.map((item) => ({ ...item })) },
     beats: base.beats.map((item) => ({ ...item })),
     direction: { ...base.direction },
-    segments: base.segments.map((segment) => ({
-      ...segment,
-      shots: segment.shots.map((shot) => ({ ...shot })),
-    })),
+    segments: base.segments.map((segment) => {
+      const shotDurationMs = Math.max(
+        1,
+        Math.round((segment.durationSeconds * 1000) / Math.max(1, segment.shots.length)),
+      );
+      return {
+        ...segment,
+        shots: segment.shots.map((shot) => ({
+          ...shot,
+          composition: resolveShotComposition(shot, shotDurationMs),
+        })),
+      };
+    }),
   };
   const changes: MockCreativeChange[] = [];
   let canApply = true;
@@ -225,35 +235,114 @@ export function createMockCreativeSuggestion(
       Object.assign(targetShot, nextValues);
       targetShot.assetRequest = nextValues.visual;
       const previousComposition = targetShot.composition;
+      const durationMs = Math.max(
+        1,
+        Math.round(
+          ((targetSegment?.durationSeconds ?? 8) * 1000) /
+            Math.max(1, targetSegment?.shots.length ?? 1),
+        ),
+      );
+      const firstBeatEndMs = Math.round(durationMs * 0.55);
       const composition = createShotCompositionPlan({
         shotId: targetShot.id,
         script: nextValues.script,
+        scriptLines: [
+          {
+            kind: "voiceover",
+            text: "你有没有发现，有时候一天从早忙到晚，",
+            startMs: 0,
+            endMs: firstBeatEndMs,
+          },
+          {
+            kind: "voiceover",
+            text: "真正重要的事情却一件也没推进？",
+            startMs: firstBeatEndMs,
+            endMs: durationMs,
+          },
+        ],
         visualSearchIntent: nextValues.visual,
+        visualClips: [
+          {
+            searchIntent: "消息提示亮起，人物停下手中动作的中近景。",
+            timelineStartMs: 0,
+            durationMs: firstBeatEndMs,
+          },
+          {
+            searchIntent: "桌面多个窗口快速切换，突出注意力被打断的特写。",
+            timelineStartMs: firstBeatEndMs,
+            durationMs: durationMs - firstBeatEndMs,
+          },
+        ],
         audioDescription: "",
         audioLayers: [
           {
             kind: "sound-effect",
             searchIntent: "近距离键盘声与消息提示音逐渐叠加。",
+            timelineStartMs: 0,
+            durationMs: durationMs,
+            gainDb: -8,
+            fadeInMs: 120,
+            fadeOutMs: 240,
           },
           {
             kind: "music",
             searchIntent: "克制的背景音乐，旁白进入后降低音量。",
+            timelineStartMs: 0,
+            durationMs: durationMs,
+            gainDb: -20,
+            fadeInMs: 800,
+            fadeOutMs: 1000,
           },
         ],
         subtitleText: nextValues.subtitle,
-        durationMs:
-          ((targetSegment?.durationSeconds ?? 8) * 1000) /
-          Math.max(1, targetSegment?.shots.length ?? 1),
+        subtitleCues: [
+          {
+            text: "忙了一整天",
+            kind: "emphasis",
+            startMs: 0,
+            endMs: firstBeatEndMs,
+            style: { emphasis: true },
+          },
+          {
+            text: "重要的事却没推进？",
+            kind: "dialogue",
+            startMs: firstBeatEndMs,
+            endMs: durationMs,
+          },
+        ],
+        durationMs,
       });
       changes.push({
         id: "shot-composition",
         label: "Shot Composition · 结构化制作计划",
         before: previousComposition
-          ? `画面 ${previousComposition.visual.length} 段 · 声音 ${previousComposition.audio.length} 段 · 字幕 ${previousComposition.subtitle.length} 条`
+          ? [
+              `画面 ${previousComposition.visual.length} 段`,
+              `声音 ${previousComposition.audio.length} 段`,
+              `字幕 ${previousComposition.subtitle.length} 条`,
+            ].join(" · ")
           : "尚未建立结构化制作计划",
-        after: `画面 ${composition.visual.length} 段（待素材匹配）· 声音 ${composition.audio.length} 段（配音待生成 / 音效与音乐待匹配）· 字幕 ${composition.subtitle.length} 条`,
+        after: [
+          `画面 ${composition.visual.length} 段（待素材匹配）`,
+          `声音 ${composition.audio.length} 段（配音待生成 / 音效与音乐待匹配）`,
+          `字幕 ${composition.subtitle.length} 条`,
+        ].join(" · "),
       });
       targetShot.composition = composition;
+      targetShot.script = composition.script.map((line) => line.text).join("\n");
+      targetShot.visual = composition.visual
+        .map((clip) =>
+          clip.source.kind === "media" ? clip.source.mediaId : clip.source.searchIntent,
+        )
+        .join("\n");
+      targetShot.audio = composition.audio
+        .filter((clip) => clip.kind !== "voiceover" && clip.kind !== "dialogue")
+        .map((clip) =>
+          clip.source.kind === "media" ? clip.source.mediaId : clip.source.searchIntent,
+        )
+        .join("\n");
+      targetShot.subtitle = composition.subtitle.map((cue) => cue.text).join("\n");
+      targetShot.assetRequest = targetShot.visual;
       if (targetSegment) {
         targetSegment.narration = targetSegment.shots.map((shot) => shot.script).join("\n");
       }

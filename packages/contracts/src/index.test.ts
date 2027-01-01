@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CONTRACT_VERSION, isRuntimeHealth } from "./index";
+import {
+  CONTRACT_VERSION,
+  SHOT_COMPOSITION_SCHEMA_VERSION,
+  isRuntimeHealth,
+  type ShotComposition,
+} from "./index";
 describe("runtime contract", () => {
   it("accepts v1 health response", () =>
     expect(
@@ -49,5 +54,38 @@ describe("Agent runtime contract", () => {
 
     expect(response.applied).toBe(false);
     expect(response.status).toBe("completed");
+  });
+});
+
+describe("Shot composition contract", () => {
+  it("exposes the versioned four-dimension composition shape", () => {
+    const composition: ShotComposition = {
+      schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
+      durationMs: 5_000,
+      script: [],
+      visual: [],
+      audio: [],
+      subtitle: [],
+    };
+
+    const imageComposition: ShotComposition = {
+      ...composition,
+      visual: [
+        {
+          id: "visual-image",
+          source: { kind: "media", mediaId: "image-1", mediaKind: "image" },
+          timelineStartMs: 0,
+          durationMs: 5_000,
+          playbackRate: 1,
+          crop: { x: 0, y: 0, width: 1, height: 1 },
+        },
+      ],
+    };
+
+    expect(SHOT_COMPOSITION_SCHEMA_VERSION).toBe(2);
+    expect(composition.durationMs).toBe(5_000);
+    expect(composition.audio).toEqual([]);
+    expect(composition.subtitle).toEqual([]);
+    expect(imageComposition.visual[0]?.source.kind).toBe("media");
   });
 });

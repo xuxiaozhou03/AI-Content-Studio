@@ -1,4 +1,9 @@
-import { createShotCompositionPlan, type ShotComposition } from "./shot-composition";
+import {
+  createShotCompositionPlan,
+  migrateShotComposition,
+  type ShotComposition,
+  type StoredShotComposition,
+} from "./shot-composition";
 
 export type ScriptStage = "brief" | "thesis" | "narrative" | "script";
 
@@ -33,17 +38,39 @@ export interface NarrativeBeat {
   shotRequest: string;
 }
 
-export interface ScriptShot {
+export interface Shot {
   id: string;
   title: string;
   shotRequest: string;
+  /** Legacy display projections; structured composition is authoritative when present. */
   script: string;
   visual: string;
   audio: string;
   subtitle: string;
   assetRequest: string;
-  /** Structured production data; legacy text fields remain readable for older saved projects. */
-  composition?: ShotComposition;
+  composition?: StoredShotComposition;
+}
+
+export type ScriptShot = Shot;
+
+export function resolveShotComposition(shot: Shot, durationMs: number): ShotComposition {
+  if (shot.composition) {
+    return migrateShotComposition(shot.composition, durationMs);
+  }
+
+  const visualIntent =
+    (shot.visual ?? "").trim() ||
+    (shot.assetRequest ?? "").trim() ||
+    (shot.shotRequest ?? "").trim() ||
+    "待补充画面意图";
+  return createShotCompositionPlan({
+    shotId: shot.id,
+    script: shot.script ?? "",
+    visualSearchIntent: visualIntent,
+    audioDescription: shot.audio ?? "",
+    subtitleText: shot.subtitle ?? "",
+    durationMs,
+  });
 }
 
 export type VisualTransitionType = "cut" | "dissolve" | "fade" | "match-cut";
@@ -63,11 +90,11 @@ export interface ScriptSegment {
   id: string;
   beatId: string;
   title: string;
-  /** Aggregate projection retained for existing scene-analysis adapters; Shot.script is authoritative. */
+  /** Aggregate legacy projection; each Shot composition.script is authoritative. */
   narration: string;
   durationSeconds: number;
   shotRequest: string;
-  shots: ScriptShot[];
+  shots: Shot[];
 }
 
 export interface ProjectDirection {
