@@ -143,6 +143,7 @@ describe("script-to-media shot retrieval", () => {
     expect(candidate.shotId).toBe("shot-4000-8000");
     expect(candidate.sourceStartMs).toBe(4_000);
     expect(candidate.sourceEndMs).toBe(8_000);
+    expect(candidate.durationFitScore).toBe(80);
     expect(candidate.editorialAssessment.readinessScore).toBeGreaterThan(0);
     expect(candidate.editorialAssessment.actionEvidence).toBeGreaterThan(0);
     expect(candidate.editorialAssessment.visualSpecificity).toBeGreaterThan(0);
@@ -200,6 +201,7 @@ describe("script-to-media shot retrieval", () => {
     expect(actionCandidate).toBeDefined();
     expect(actionCandidate!.sourceStartMs).toBe(5_500);
     expect(actionCandidate!.sourceEndMs).toBe(7_000);
+    expect(actionCandidate!.durationFitScore).toBe(30);
     expect(actionCandidate!.frameTimestampsMs).toEqual([6_000, 6_500]);
     expect(actionCandidate!.reasons.join("；")).toContain("已人工确认动作片段");
     expect(actionCandidate!.editorialAssessment.reasons.join("；")).toContain("动作区间已通过");
@@ -210,6 +212,37 @@ describe("script-to-media shot retrieval", () => {
       sourceStartMs: 5_500,
       sourceEndMs: 7_000,
     });
+  });
+
+
+  it("penalizes candidates too short to fill the requested timeline duration", () => {
+    const media = asset({
+      shotUnderstanding: null,
+      shots: [{
+        shotId: "short-shot",
+        startMs: 0,
+        endMs: 2_000,
+        boundarySource: "scene-detection",
+        provider: "openai",
+        model: "vision-model",
+        promptVersion: "shot-understanding-v4",
+        frameTimestampsMs: [500, 1500],
+        analyzedAtMs: 1_800_000_000_000,
+        analysis: {
+          shotSummary: "一名行人在斑马线上穿过街道。",
+          subjects: ["行人", "斑马线"],
+          actions: ["穿过街道"],
+          visualDetails: ["城市街道"],
+          narrativeRoles: ["opening"],
+          confidence: 0.95,
+          evidence: ["画面中可见行人穿过街道。"],
+        },
+      }],
+    });
+    const request = buildShotMatchRequests(document)[0]!;
+    const candidate = matchShotRequestsToMedia([request], [media])[0]!.candidates[0]!;
+    expect(candidate.durationFitScore).toBe(40);
+    expect(candidate.reasons.join("；")).toContain("时长适配 40/100");
   });
 
   it("keeps editorial readiness separate from semantic retrieval score", () => {
