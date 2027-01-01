@@ -74,6 +74,8 @@ fn snapshot_render_file(path: &PathBuf) -> Result<RenderFileSnapshot, String> {
     })
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RenderJobManifest {
     schema_version: u32,
     job_id: String,
