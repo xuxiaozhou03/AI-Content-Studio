@@ -5500,3 +5500,41 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+
+.project-media-review-findings {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.project-media-review-finding {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #393541;
+  border-radius: 7px;
+  background: #19171f;
+}
+.project-media-review-finding-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: #d8d0e4;
+  font-size: 11px;
+}
+.project-media-review-finding-heading > span {
+  color: #c8a8e9;
+  font-weight: 650;
+}
+.project-media-review-finding-heading > small {
+  color: #a59baa;
+}
+.project-media-review-finding > p {
+  margin: 0;
+}
+.project-media-review-finding > small {
+  color: #aaa2b2;
+  overflow-wrap: anywhere;
+}
