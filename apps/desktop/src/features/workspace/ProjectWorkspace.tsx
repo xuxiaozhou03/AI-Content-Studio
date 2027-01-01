@@ -13,9 +13,10 @@ import type {
   MediaUnderstandingAnalysis,
   PreparedRenderJob,
   RenderExecutionResult,
+  OnlineVideoAssetSearchResponse,
 } from "@studio/contracts";
 import type { ScriptDocument } from "../script-studio/model";
-import { getAgentProviders, understandMediaFrames } from "../../services/runtime";
+import { getAgentProviders, understandMediaFrames, searchOnlineVideoAssets } from "../../services/runtime";
 import {
   analyzeProjectMediaAudio,
   analyzeProjectMediaQuality,
@@ -138,6 +139,8 @@ export function ProjectWorkspace({
   const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
   const [mediaAssets, setMediaAssets] = useState<MediaAssetSummary[]>([]);
+  const [onlineSearchResultsByShot, setOnlineSearchResultsByShot] = useState<Record<string, OnlineVideoAssetSearchResponse>>({});
+  const [onlineSearchingIds, setOnlineSearchingIds] = useState<string[]>([]);
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
@@ -175,7 +178,8 @@ export function ProjectWorkspace({
     shotUnderstandingIds.length > 0 ||
     transcribingIds.length > 0 ||
     thumbnailLoadingIds.length > 0 ||
-    thumbnailGeneratingIds.length > 0;
+    thumbnailGeneratingIds.length > 0 ||
+    onlineSearchingIds.length > 0;
   const mediaAudioAnalysisAvailable = isMediaAudioAnalysisAvailable();
   const mediaQualityAnalysisAvailable = isMediaQualityAnalysisAvailable();
   const mediaImportAvailable = isMediaImportAvailable();
@@ -261,6 +265,28 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "读取候选关键帧失败。");
     } finally {
       setThumbnailLoadingIds((current) => current.filter((id) => id !== previewKey));
+    }
+  }
+
+  async function searchOnlineAssetsForShot(request: (typeof shotMatchResults)[number]["request"]) {
+    if (!request.intent.trim() || onlineSearchingIds.includes(request.shotId)) return;
+    setOnlineSearchingIds((current) => [...current, request.shotId]);
+    setMediaError(null);
+    try {
+      const result = await searchOnlineVideoAssets({
+        query: request.intent.slice(0, 180),
+        searchTerms: [request.shotTitle, request.beatTitle]
+          .map((value) => value.trim())
+          .filter((value) => value.length > 0 && value.length <= 180),
+        orientation: "landscape",
+        perPage: 6,
+      });
+      setOnlineSearchResultsByShot((current) => ({ ...current, [request.shotId]: result }));
+      setMediaMessage(`已在 ${result.queries.length} 组搜索词中找到 ${result.totalResults} 个在线候选。候选尚未下载、分析或应用。`);
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "在线素材搜索失败。");
+    } finally {
+      setOnlineSearchingIds((current) => current.filter((id) => id !== request.shotId));
     }
   }
 
@@ -1758,6 +1784,47 @@ export function ProjectWorkspace({
                       <small>建议源区间：{formatMediaDuration(shotDecisionProposals.get(request.shotId)!.sourceRangeMs!.startMs)}–{formatMediaDuration(shotDecisionProposals.get(request.shotId)!.sourceRangeMs!.endMs)}</small>
                     )}
                     <small>该建议不会自动写入项目，必须由创作者预览并确认。</small>
+                  </div>
+                  <div className="project-media-online-search">
+                    <button
+                      type="button"
+                      className="project-media-probe-button"
+                      disabled={onlineSearchingIds.includes(request.shotId) || !request.intent.trim()}
+                      onClick={() => void searchOnlineAssetsForShot(request)}
+                    >
+                      {onlineSearchingIds.includes(request.shotId) ? "正在搜索在线素材…" : "从在线素材网站搜索"}
+                    </button>
+                    {onlineSearchResultsByShot[request.shotId] && (
+                      <div className="project-media-online-results">
+                        <div className="project-media-online-source">
+                          <strong>在线候选 · Pexels · {onlineSearchResultsByShot[request.shotId].totalResults} 个结果</strong>
+                          <a href="https://www.pexels.com/" target="_blank" rel="noreferrer">Pexels 素材来源</a>
+                        </div>
+                        {onlineSearchResultsByShot[request.shotId].queries.map((query) => (
+                          <small key={query}>搜索词：{query}</small>
+                        ))}
+                        {onlineSearchResultsByShot[request.shotId].results.map((asset) => (
+                          <div className="project-media-online-result" key={asset.id}>
+                            {asset.previewImageUrl && (
+                              <img src={asset.previewImageUrl} alt={asset.title} loading="lazy" />
+                            )}
+                            <div>
+                              <strong>{asset.title}</strong>
+                              <small>{asset.durationSeconds ?? "时长未知"} 秒 · {asset.width ?? "?"}×{asset.height ?? "?"} · {asset.creatorName ?? "作者未标注"}</small>
+                              <small>搜索命中：{asset.searchQuery}</small>
+                              <a href={asset.pageUrl} target="_blank" rel="noreferrer">查看原始素材与授权信息</a>
+                              {asset.downloadUrl && (
+                                <a href={asset.downloadUrl} target="_blank" rel="noreferrer">打开视频文件（尚未导入）</a>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        <small>
+                          许可参考：<a href={onlineSearchResultsByShot[request.shotId].licenseUrl} target="_blank" rel="noreferrer">Pexels License</a>。
+                          当前只完成发现，不代表已确认具体用途授权；下载和入库尚未执行。
+                        </small>
+                      </div>
+                    )}
                   </div>
                   {request.selectionLocked ? (
                     <small>当前选择已锁定，候选替换已暂停。</small>
