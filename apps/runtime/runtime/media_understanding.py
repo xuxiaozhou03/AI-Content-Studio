@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+import uuid
+from typing import Any
+
+from .agent import AgentError, _AUTHENTICATED_PROVIDERS, REQUEST_TIMEOUT_SECONDS
+
+MAX_FRAMES = 6
+MAX_FRAME_BYTES = 750_000
+MAX_CONTEXT_LENGTH = 5_000
+ROLES = {"opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"}
+
+
+def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
+    if not isinstance(payload, dict):
+        raise AgentError("invalid_request", "镜头理解请求必须是 JSON 对象。")
+    provider = payload.get("provider") or os.environ.get("AI_CONTENT_STUDIO_PROVIDER", "")
+    if provider not in {"anthropic", "openai"}:
+        raise AgentError("provider_required", "请先配置 Anthropic 或 OpenAI Provider。", 409)
+    context = payload.get("context", "")
+    if not isinstance(context, str) or len(context) > MAX_CONTEXT_LENGTH:
+        raise AgentError("invalid_context", "镜头理解上下文无效或过长。")
+    frames = payload.get("frames")
+    if not isinstance(frames, list) or not 1 <= len(frames) <= MAX_FRAMES:
+        raise AgentError("invalid_frames", "镜头理解需要提供 1 到 6 张关键帧。")
+    validated = []
+    for frame in frames:
+        if not isinstance(frame, dict):
+            raise AgentError("invalid_frame", "关键帧数据结构无效。")
+        timestamp, data_url = frame.get("timestampMs"), frame.get("dataUrl")
+        if not isinstance(timestamp, int) or isinstance(timestamp, bool) or timestamp < 0:
+            raise AgentError("invalid_frame_timestamp", "关键帧时间码无效。")
+        if not isinstance(data_url, str) or len(data_url) > 1_100_000:
+            raise AgentError("invalid_frame_image", "关键帧图像缺失或过大。")
+        match = re.fullmatch(r"data:(image/jpeg|image/png);base64,([A-Za-z0-9+/=]+)", data_url)
+        if not match:
+            raise AgentError("invalid_frame_image", "关键帧仅支持 JPEG 或 PNG Base64 图片。")
+        try:
+            image = base64.b64decode(match.group(2), validate=True)
+        except (ValueError, base64.binascii.Error):
+            raise AgentError("invalid_frame_image", "关键帧图片编码无效。") from None
+        if not image or len(image) > MAX_FRAME_BYTES:
+            raise AgentError("invalid_frame_image", "单张关键帧不能超过 750 KB。")
+        validated.append({"timestampMs": timestamp, "mediaType": match.group(1), "imageData": match.group(2)})
+    return provider, context.strip(), validated
+
+
+def _system_instruction(context: str) -> str:
+    return (
+        "你是视频素材理解分析器。按关键帧时间码顺序分析，只依据可见证据，"
+        "区分事实与推断，不猜测人物身份、地点或画外事实。只返回 JSON 对象，字段为 "
+        "shotSummary(字符串)、subjects(字符串数组)、actions(字符串数组)、"
+        "visualDetails(字符串数组)、narrativeRoles(字符串数组，只能使用 "
+        "opening/evidence/emotion/transition/ending/atmosphere/unknown)、"
+        "confidence(0到1数字)、evidence(字符串数组)。不确定时明确写 unknown。"
+        + (" 项目上下文：" + context if context else "")
+    )
+
+
+def _call_openai(context: str, frames: list[dict[str, Any]]) -> tuple[str, str]:
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise AgentError("provider_not_configured", "OpenAI API Key 尚未配置。", 409)
+    model = os.environ.get("AI_CONTENT_STUDIO_OPENAI_MODEL", "gpt-6.2-sol")
+    content: list[dict[str, Any]] = [{"type": "text", "text": _system_instruction(context)}]
+    for frame in frames:
+        content.extend([
+            {"type": "text", "text": f"关键帧时间码：{frame['timestampMs']} ms"},
+            {"type": "image_url", "image_url": {
+                "url": f"data:{frame['mediaType']};base64,{frame['imageData']}", "detail": "low"
+            }},
+        ])
+    body = json.dumps({
+        "model": model, "temperature": 0.1,
+        "messages": [
+            {"role": "system", "content": "只根据输入关键帧做谨慎的镜头分析。"},
+            {"role": "user", "content": content},
+        ],
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "https://api.openai.com/v1/chat/completions", data=body,
+        headers={"content-type": "application/json", "authorization": "Bearer " + key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code in {401, 403}:
+            raise AgentError("provider_auth_failed", "OpenAI Provider 认证失败。", 401) from error
+        if error.code == 429:
+            raise AgentError("provider_rate_limited", "OpenAI 请求频率受限，请稍后重试。", 429) from error
+        raise AgentError("provider_request_failed", "OpenAI 镜头理解请求失败。", 502) from error
+    except (urllib.error.URLError, TimeoutError):
+        raise AgentError("provider_unreachable", "无法连接 OpenAI 服务。", 502) from None
+    choices = result.get("choices", [])
+    message = choices[0].get("message", {}) if choices else {}
+    text = message.get("content", "") if isinstance(message, dict) else ""
+    if not isinstance(text, str) or not text.strip():
+        raise AgentError("empty_provider_response", "模型没有返回镜头理解结果。", 502)
+    return model, text.strip()
+
+
+def _call_anthropic(context: str, frames: list[dict[str, Any]]) -> tuple[str, str]:
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise AgentError("provider_not_configured", "Anthropic API Key 尚未配置。", 409)
+    model = os.environ.get("AI_CONTENT_STUDIO_ANTHROPIC_MODEL", "claude-sonnet-5-5")
+    content: list[dict[str, Any]] = [{"type": "text", "text": _system_instruction(context)}]
+    for frame in frames:
+        content.extend([
+            {"type": "text", "text": f"关键帧时间码：{frame['timestampMs']} ms"},
+            {"type": "image", "source": {
+                "type": "base64", "media_type": frame["mediaType"], "data": frame["imageData"]
+            }},
+        ])
+    body = json.dumps({
+        "model": model, "max_tokens": 1200, "temperature": 0.1,
+        "messages": [{"role": "user", "content": content}],
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages", data=body,
+        headers={"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code in {401, 403}:
+            raise AgentError("provider_auth_failed", "Anthropic Provider 认证失败。", 401) from error
+        if error.code == 429:
+            raise AgentError("provider_rate_limited", "Anthropic 请求频率受限，请稍后重试。", 429) from error
+        raise AgentError("provider_request_failed", "Anthropic 镜头理解请求失败。", 502) from error
+    except (urllib.error.URLError, TimeoutError):
+        raise AgentError("provider_unreachable", "无法连接 Anthropic 服务。", 502) from None
+    text = "\\n".join(
+        block.get("text", "") for block in result.get("content", [])
+        if isinstance(block, dict) and block.get("type") == "text"
+    ).strip()
+    if not text:
+        raise AgentError("empty_provider_response", "模型没有返回镜头理解结果。", 502)
+    return model, text
+
+
+def run_media_understanding(payload: Any) -> dict[str, Any]:
+    provider, context, frames = _validate(payload)
+    model, raw = _call_openai(context, frames) if provider == "openai" else _call_anthropic(context, frames)
+    try:
+        analysis = json.loads(raw)
+    except json.JSONDecodeError:
+        raise AgentError("invalid_analysis_json", "模型返回的镜头理解结果不是有效 JSON。", 502) from None
+    required = ("shotSummary", "subjects", "actions", "visualDetails", "narrativeRoles", "confidence", "evidence")
+    if not isinstance(analysis, dict) or any(key not in analysis for key in required):
+        raise AgentError("incomplete_analysis", "镜头理解结果缺少必要字段。", 502)
+    string_lists = ("subjects", "actions", "visualDetails", "narrativeRoles", "evidence")
+    if not isinstance(analysis["shotSummary"], str) or any(
+        not isinstance(analysis[key], list) or not all(isinstance(item, str) for item in analysis[key])
+        for key in string_lists
+    ):
+        raise AgentError("invalid_analysis_shape", "镜头理解结果字段类型无效。", 502)
+    if any(role not in ROLES for role in analysis["narrativeRoles"]):
+        raise AgentError("invalid_analysis_role", "镜头理解包含未知叙事用途标签。", 502)
+    confidence = analysis["confidence"]
+    if not isinstance(confidence, (int, float)) or isinstance(confidence, bool) or not 0 <= confidence <= 1:
+        raise AgentError("invalid_analysis_confidence", "镜头理解置信度无效。", 502)
+    _AUTHENTICATED_PROVIDERS.add(provider)
+    return {
+        "requestId": str(uuid.uuid4()), "status": "completed", "provider": provider,
+        "model": model, "frameTimestampsMs": [frame["timestampMs"] for frame in frames],
+        "analysis": analysis, "applied": False,
+    }
