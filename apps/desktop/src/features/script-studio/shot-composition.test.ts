@@ -118,6 +118,25 @@ describe("Shot composition", () => {
     expect(composition.subtitle[0]?.text).toBe("留意力被打断");
   });
 
+
+  it("supports still-image Visual sources without video source timestamps", () => {
+    const composition = createShotCompositionPlan({
+      shotId: "shot-image",
+      script: "",
+      visualSearchIntent: "产品静物图",
+      audioDescription: "",
+      subtitleText: "",
+      durationMs: 5_000,
+    });
+    composition.visual[0]!.source = {
+      kind: "media",
+      mediaId: "image-asset-1",
+      mediaKind: "image",
+    };
+
+    expect(getShotCompositionIssues(composition)).toEqual([]);
+  });
+
   it("migrates saved version-one compositions without losing any dimension", () => {
     const legacy = {
       schemaVersion: 1 as const,
