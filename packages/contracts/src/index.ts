@@ -76,7 +76,7 @@ export type OnlineAssetOrientation = "landscape" | "portrait" | "square";
 
 export interface OnlineVideoAsset {
   id: string;
-  provider: "pexels";
+  provider: "pexels" | "pixabay";
   title: string;
   pageUrl: string;
   previewImageUrl: string | null;
@@ -102,8 +102,9 @@ export interface OnlineVideoAssetSearchRequest {
 }
 
 export interface OnlineVideoAssetSearchResponse {
-  provider: "pexels";
+  provider: "multi";
   providerName: string;
+  providers: Array<"pexels" | "pixabay">;
   providerUrl: string;
   licenseUrl: string;
   queries: string[];
