@@ -65,8 +65,8 @@ export function parseReviewEditProposal(
       shot.selectionLocked ||
       !asset ||
       !Number.isFinite(asset.durationMs) ||
-      !Number.isFinite(sourceStartMs) ||
-      !Number.isFinite(sourceEndMs) ||
+      !Number.isSafeInteger(sourceStartMs) ||
+      !Number.isSafeInteger(sourceEndMs) ||
       (sourceStartMs as number) < 0 ||
       (sourceEndMs as number) <= (sourceStartMs as number) ||
       (sourceEndMs as number) > (asset.durationMs as number) ||
