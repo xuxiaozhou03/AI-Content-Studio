@@ -922,6 +922,20 @@ export function ProjectWorkspace({
                         {asset.shotUnderstanding.analysis.evidence.length > 0 && (
                           <small>模型证据：{asset.shotUnderstanding.analysis.evidence.join("；")}</small>
                         )}
+                        {(asset.shotUnderstanding.analysis.temporalSegments?.length ?? 0) > 0 && (
+                          <div className="project-media-temporal-segments">
+                            <strong>动作片段候选（模型估计，需预览确认）</strong>
+                            {asset.shotUnderstanding.analysis.temporalSegments?.map((segment, index) => (
+                              <small key={`${segment.startMs}-${segment.endMs}-${index}`}>
+                                {(segment.startMs / 1000).toFixed(2)}s–{(segment.endMs / 1000).toFixed(2)}s ·
+                                {segment.action} · {segment.actionPhase} ·
+                                置信度 {(segment.confidence * 100).toFixed(0)}% ·
+                                证据帧 {segment.evidenceTimestampsMs.map((timestamp) => `${(timestamp / 1000).toFixed(2)}s`).join("、")}
+                                {segment.whyUseful ? ` · ${segment.whyUseful}` : ""}
+                              </small>
+                            ))}
+                          </div>
+                        )}
                         <div className="project-media-shot-review">
                           <strong>
                             {asset.shotUnderstanding.humanReview ? "人工确认版本" : "人工校对"}
