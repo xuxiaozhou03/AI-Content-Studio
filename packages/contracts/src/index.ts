@@ -216,3 +216,88 @@ export interface ShotComposition extends ShotCompositionDimensions {
 }
 
 export type StoredShotComposition = ShotComposition | LegacyShotCompositionV1;
+
+
+export interface RenderPlanVideoClip {
+  id: string;
+  shotId: string;
+  mediaId: string;
+  sourceStartMs: number;
+  sourceEndMs: number;
+  timelineStartMs: number;
+  durationMs: number;
+  playbackRate: number;
+  crop: CropRect;
+}
+
+export interface RenderPlanAudioClip {
+  id: string;
+  shotId: string;
+  mediaId: string;
+  kind: AudioClipKind;
+  sourceStartMs: number;
+  sourceEndMs: number;
+  timelineStartMs: number;
+  durationMs: number;
+  gainDb: number;
+  fadeInMs: number;
+  fadeOutMs: number;
+  scriptLineIds: string[];
+}
+
+export interface RenderPlanScriptLine extends ShotScriptLine {
+  shotId: string;
+}
+
+export interface RenderPlanSubtitle {
+  id: string;
+  shotId: string;
+  text: string;
+  kind: SubtitleKind;
+  startMs: number;
+  endMs: number;
+  emphasis: boolean;
+}
+
+export interface RenderPlanTransition {
+  id: string;
+  fromShotId: string;
+  toShotId: string;
+  visualType: "cut" | "dissolve" | "fade" | "match-cut";
+  durationMs: number;
+  audioType: "continuous" | "crossfade" | "hard-cut" | "silence";
+}
+
+/** Engine-neutral, absolute-time render input shared by the frontend and desktop host. */
+export interface RenderPlan {
+  schemaVersion: 1;
+  compositionSchemaVersion: typeof SHOT_COMPOSITION_SCHEMA_VERSION;
+  durationMs: number;
+  mediaIds: string[];
+  shots: Array<{ shotId: string; timelineStartMs: number; durationMs: number }>;
+  script: RenderPlanScriptLine[];
+  video: RenderPlanVideoClip[];
+  audio: RenderPlanAudioClip[];
+  subtitles: RenderPlanSubtitle[];
+  transitions: RenderPlanTransition[];
+}
+
+export interface PreparedRenderInput {
+  mediaId: string;
+  name: string;
+  durationMs: number | null;
+  kind: "video" | "audio";
+}
+
+export interface PreparedRenderJob {
+  schemaVersion: 1;
+  jobId: string;
+  projectId: string;
+  status: "prepared";
+  createdAtMs: number;
+  ffmpegVersion: string;
+  outputPath: string;
+  durationMs: number;
+  inputs: PreparedRenderInput[];
+  limitations: string[];
+}

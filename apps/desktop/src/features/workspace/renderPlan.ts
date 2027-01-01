@@ -3,43 +3,9 @@ import type { ScriptDocument } from "../script-studio/model";
 import type { AudioClipKind, ScriptLineKind, SubtitleKind } from "../script-studio/shot-composition";
 import { buildEditSequencePlan } from "./editSequencePlan";
 
-export interface RenderPlanVideoClip {
-  id: string; shotId: string; mediaId: string;
-  sourceStartMs: number; sourceEndMs: number;
-  timelineStartMs: number; durationMs: number; playbackRate: number;
-  crop: { x: number; y: number; width: number; height: number };
-}
-export interface RenderPlanAudioClip {
-  id: string; shotId: string; mediaId: string; kind: AudioClipKind;
-  sourceStartMs: number; sourceEndMs: number; timelineStartMs: number; durationMs: number;
-  gainDb: number; fadeInMs: number; fadeOutMs: number; scriptLineIds: string[];
-}
-export interface RenderPlanScriptLine {
-  id: string; shotId: string; kind: ScriptLineKind; text: string;
-  speaker?: string; startMs?: number; endMs?: number;
-}
-export interface RenderPlanSubtitle {
-  id: string; shotId: string; text: string; kind: SubtitleKind;
-  startMs: number; endMs: number; emphasis: boolean;
-}
-export interface RenderPlanTransition {
-  id: string; fromShotId: string; toShotId: string;
-  visualType: "cut" | "dissolve" | "fade" | "match-cut";
-  durationMs: number;
-  audioType: "continuous" | "crossfade" | "hard-cut" | "silence";
-}
-export interface RenderPlan {
-  schemaVersion: 1;
-  compositionSchemaVersion: 2;
-  durationMs: number;
-  mediaIds: string[];
-  shots: Array<{ shotId: string; timelineStartMs: number; durationMs: number }>;
-  script: RenderPlanScriptLine[];
-  video: RenderPlanVideoClip[];
-  audio: RenderPlanAudioClip[];
-  subtitles: RenderPlanSubtitle[];
-  transitions: RenderPlanTransition[];
-}
+import type { RenderPlan } from "@studio/contracts";
+export type { RenderPlan } from "@studio/contracts";
+
 export type RenderPlanCompilation =
   | { ok: true; plan: RenderPlan }
   | { ok: false; issues: string[] };

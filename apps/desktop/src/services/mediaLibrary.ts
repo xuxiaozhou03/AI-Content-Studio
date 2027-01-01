@@ -1,5 +1,10 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { MediaUnderstandingAnalysis, MediaUnderstandingResponse } from "@studio/contracts";
+import type {
+  MediaUnderstandingAnalysis,
+  MediaUnderstandingResponse,
+  PreparedRenderJob,
+  RenderPlan,
+} from "@studio/contracts";
 
 export type MediaAssetKind = "video" | "audio" | "image";
 export type MediaAvailability = "available" | "missing";
@@ -270,29 +275,9 @@ export async function importProjectMedia(projectId: string): Promise<MediaImport
 }
 
 
-export interface PreparedRenderInput {
-  mediaId: string;
-  name: string;
-  durationMs: number | null;
-  kind: "video" | "audio";
-}
-
-export interface PreparedRenderJob {
-  schemaVersion: number;
-  jobId: string;
-  projectId: string;
-  status: "prepared";
-  createdAtMs: number;
-  ffmpegVersion: string;
-  outputPath: string;
-  durationMs: number;
-  inputs: PreparedRenderInput[];
-  limitations: string[];
-}
-
 export async function prepareProjectRenderJob(
   projectId: string,
-  renderPlan: unknown,
+  renderPlan: RenderPlan,
   outputFileName: string,
 ): Promise<PreparedRenderJob> {
   if (!isTauri()) {
