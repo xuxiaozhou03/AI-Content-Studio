@@ -152,7 +152,7 @@ describe("Shot composition", () => {
       script: "",
       visualSearchIntent: "桌面特写",
       visualClips: [
-        { searchIntent: "桌面特写", timelineStartMs: 3000, durationMs: 2000 },
+        { searchIntent: "桌面特写", timelineStartMs: 3000, durationMs: 2500 },
       ],
       audioDescription: "",
       subtitleText: "",
