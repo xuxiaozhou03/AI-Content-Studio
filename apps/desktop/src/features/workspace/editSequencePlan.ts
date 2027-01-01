@@ -1,4 +1,4 @@
-import type { ScriptDocument, ScriptShot, ShotTransition } from "../script-studio/model";
+import { resolveShotComposition, type ScriptDocument, type ScriptShot, type ShotTransition } from "../script-studio/model";
 import type {
   AudioClip,
   ShotComposition,
@@ -168,7 +168,9 @@ export function buildEditSequencePlan(
 
   for (const segment of document.segments) {
     for (const shot of segment.shots) {
-      const composition = shot.composition;
+      const composition = shot.composition
+        ? resolveShotComposition(shot, Math.max(1, Math.round(segment.durationSeconds * 1000)))
+        : undefined;
       if (!composition) {
         const warning = `镜头「${shot.title}」缺少结构化 Composition，无法安全生成时间线。`;
         warnings.push(warning);

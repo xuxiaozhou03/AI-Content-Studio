@@ -110,3 +110,109 @@ export interface MediaUnderstandingResponse {
   analysis: MediaUnderstandingAnalysis;
   applied: false;
 }
+
+
+export const SHOT_COMPOSITION_SCHEMA_VERSION = 2 as const;
+
+export type ScriptLineKind = "voiceover" | "dialogue";
+
+export interface ShotScriptLine {
+  id: string;
+  kind: ScriptLineKind;
+  text: string;
+  speaker?: string;
+  startMs?: number;
+  endMs?: number;
+}
+
+export type VisualSource =
+  | {
+      kind: "unresolved";
+      searchIntent: string;
+    }
+  | {
+      kind: "media";
+      mediaId: string;
+      mediaKind?: "video" | "image";
+      sourceStartMs?: number;
+      sourceEndMs?: number;
+    };
+
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface VisualClip {
+  id: string;
+  source: VisualSource;
+  timelineStartMs: number;
+  durationMs: number;
+  playbackRate: number;
+  crop: CropRect;
+}
+
+export type AudioClipKind = "voiceover" | "dialogue" | "music" | "ambience" | "sound-effect";
+
+export type AudioSource =
+  | {
+      kind: "pending-generation";
+      instruction: string;
+    }
+  | {
+      kind: "unresolved";
+      searchIntent: string;
+    }
+  | {
+      kind: "media";
+      mediaId: string;
+      sourceStartMs: number;
+      sourceEndMs: number;
+    };
+
+export interface AudioClip {
+  id: string;
+  kind: AudioClipKind;
+  source: AudioSource;
+  /** Script line IDs that this voice or dialogue recording represents. */
+  scriptLineIds?: string[];
+  timelineStartMs: number;
+  durationMs: number;
+  gainDb: number;
+  fadeInMs: number;
+  fadeOutMs: number;
+}
+
+export type SubtitleKind = "dialogue" | "emphasis" | "title" | "annotation";
+
+export interface SubtitleCue {
+  id: string;
+  text: string;
+  kind: SubtitleKind;
+  startMs: number;
+  endMs: number;
+  style: {
+    emphasis: boolean;
+  };
+}
+
+export interface ShotCompositionDimensions {
+  script: ShotScriptLine[];
+  visual: VisualClip[];
+  audio: AudioClip[];
+  subtitle: SubtitleCue[];
+}
+
+/** Previous saved shape; upgraded in memory when a Shot is read. */
+export interface LegacyShotCompositionV1 extends ShotCompositionDimensions {
+  schemaVersion: 1;
+}
+
+export interface ShotComposition extends ShotCompositionDimensions {
+  schemaVersion: typeof SHOT_COMPOSITION_SCHEMA_VERSION;
+  durationMs: number;
+}
+
+export type StoredShotComposition = ShotComposition | LegacyShotCompositionV1;
