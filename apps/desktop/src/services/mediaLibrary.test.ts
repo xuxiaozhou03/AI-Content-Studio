@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  analyzeProjectMediaAudio,
   detectProjectMediaScenes,
   extractProjectMediaThumbnails,
   importProjectMedia,
+  isMediaAudioAnalysisAvailable,
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
@@ -31,6 +33,10 @@ describe("local media library service", () => {
 
   it("keeps browser preview read-only and reports import as unavailable", async () => {
     expect(isMediaImportAvailable()).toBe(false);
+    expect(isMediaAudioAnalysisAvailable()).toBe(false);
+    await expect(analyzeProjectMediaAudio("project-1", "media-1")).rejects.toThrow(
+      "本地音频分析仅在桌面应用中可用",
+    );
     await expect(listProjectMedia("project-1")).resolves.toEqual([]);
     await expect(importProjectMedia("project-1")).rejects.toThrow(
       "本地素材导入当前仅支持 macOS 桌面应用",
@@ -148,6 +154,51 @@ describe("local media library service", () => {
     expect(invoke).toHaveBeenCalledWith("media_detect_scenes", {
       projectId: "project-1",
       mediaId: "media-4",
+    });
+  });
+
+
+  it("analyzes local audio through the native media command", async () => {
+    isTauri.mockReturnValue(true);
+    const asset = {
+      id: "media-audio-1",
+      projectId: "project-1",
+      name: "voiceover.wav",
+      kind: "audio" as const,
+      extension: "wav",
+      sizeBytes: 8_192,
+      importedAtMs: 1_800_000_000_000,
+      availability: "available" as const,
+      probe: {
+        durationMs: 10_000,
+        width: null,
+        height: null,
+        frameRate: null,
+        videoCodec: null,
+        audioCodec: "pcm_s16le",
+        sampleRate: 48_000,
+        channels: 2,
+        hasVideo: false,
+        hasAudio: true,
+        formatName: "wav",
+        probedAtMs: 1_800_000_000_500,
+      },
+      audioAnalysis: {
+        silenceThresholdDb: -45,
+        minimumSilenceMs: 500,
+        silenceSegments: [{ startMs: 1_000, endMs: 2_500 }],
+        meanVolumeDb: -22.4,
+        maxVolumeDb: -1.8,
+        analyzedAtMs: 1_800_000_001_000,
+      },
+    };
+    invoke.mockResolvedValueOnce(asset);
+
+    expect(isMediaAudioAnalysisAvailable()).toBe(true);
+    await expect(analyzeProjectMediaAudio("project-1", "media-audio-1")).resolves.toEqual(asset);
+    expect(invoke).toHaveBeenCalledWith("media_analyze_audio", {
+      projectId: "project-1",
+      mediaId: "media-audio-1",
     });
   });
 
