@@ -512,7 +512,7 @@ export function ProjectWorkspace({
       );
       const result = await understandMediaFrames({
         provider,
-        context: `项目：${project.title}。当前只分析源视频中的 Shot ${range.index}，范围为 ${range.startMs}ms 至 ${range.endMs}ms。请只描述该区间内有画面证据支持的主体、动作、景别、运镜和叙事用途。不要推断区间外的内容；证据不足时明确标记 unknown。时间动作片段必须严格位于该 Shot 范围内。`,
+        context: `项目：${project.title}。当前只分析源视频中的 Shot ${range.index}，范围为 ${range.startMs}ms 至 ${range.endMs}ms。请只描述该区间内有画面证据支持的主体、动作、景别、运镜和叙事用途。不要推断区间外的内容；证据不足时明确标记 unknown。时间动作片段必须位于本次输入帧的最早与最晚时间戳之间。`,
         frames: frames.map((frame) => ({ timestampMs: frame.timestampMs, dataUrl: frame.dataUrl })),
       });
       if ("error" in result) throw new Error(result.error.message);
@@ -529,6 +529,22 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "Shot 独立理解失败。");
     } finally {
       setShotUnderstandingIds((current) => current.filter((id) => id !== operationId));
+    }
+  }
+
+  async function confirmShotRecord(mediaId: string, shotId: string) {
+    const asset = mediaAssets.find((item) => item.id === mediaId);
+    const shot = asset?.shots?.find((item) => item.shotId === shotId);
+    if (!shot || shot.humanReview) return;
+    setMediaError(null);
+    try {
+      const updatedAsset = await confirmProjectMediaShotRecord(
+        project.id, mediaId, shotId, shot.analysis,
+      );
+      setMediaAssets((current) => current.map((item) => item.id === mediaId ? updatedAsset : item));
+      setMediaMessage("该 Shot 的理解结果已人工确认；原始模型结果和来源信息均保留。");
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "确认 Shot 理解失败。");
     }
   }
 
@@ -1305,7 +1321,6 @@ export function ProjectWorkspace({
                       } 段</strong>
                       <div className="project-media-shot-range-list">
                         {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs)
-                          .slice(0, 8)
                           .map((range) => {
                             const shotId = `shot-${range.startMs}-${range.endMs}`;
                             const storedShot = asset.shots?.find((shot) => shot.shotId === shotId);
@@ -1327,16 +1342,25 @@ export function ProjectWorkspace({
                                   {isAnalyzing ? "分析中…" : storedShot ? "重新理解" : "理解此 Shot"}
                                 </button>
                                 {storedShot && (
-                                  <small>
-                                    {storedShot.humanReview ? "已人工确认" : "模型待审核"} · {storedShot.analysis.shotSummary}
-                                  </small>
+                                  <>
+                                    <small>
+                                      {storedShot.humanReview ? "已人工确认" : "模型待审核"} · {storedShot.analysis.shotSummary}
+                                    </small>
+                                    {!storedShot.humanReview && (
+                                      <button
+                                        className="project-media-probe-button"
+                                        type="button"
+                                        disabled={mediaOperationInProgress}
+                                        onClick={() => void confirmShotRecord(asset.id, shotId)}
+                                      >
+                                        确认此 Shot
+                                      </button>
+                                    )}
+                                  </>
                                 )}
                               </div>
                             );
                           })}
-                        {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs).length > 8 && (
-                          <small>另有 {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs).length - 8} 段未展开</small>
-                        )}
                       </div>
                       <small>由场景变化时间码推导的候选边界，尚未逐段进行内容理解；切点需结合画面预览校正。</small>
                     </div>
