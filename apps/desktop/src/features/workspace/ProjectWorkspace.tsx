@@ -36,6 +36,7 @@ import {
   listProjectMediaSceneThumbnails,
   sampleProjectMediaTemporalFrames,
   saveProjectMediaTemporalReview,
+  confirmProjectMediaTemporalReview,
   probeProjectMedia,
   type MediaAssetSummary,
   type MediaProbeSummary,
@@ -631,6 +632,28 @@ export function ProjectWorkspace({
         : "局部复核完成并已保存：当前密集采样帧不足以支持原动作候选，未生成确认片段。");
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "动作片段局部复核失败。");
+    } finally {
+      setThumbnailLoadingIds((current) => current.filter((id) => id !== operationId));
+    }
+  }
+
+  async function confirmTemporalReviewSegment(
+    mediaId: string,
+    shotId: string,
+    reviewId: string,
+    verifiedSegmentIndex: number,
+  ) {
+    const operationId = `${mediaId}:${shotId}:confirm-${reviewId}-${verifiedSegmentIndex}`;
+    setMediaError(null);
+    setThumbnailLoadingIds((current) => current.includes(operationId) ? current : [...current, operationId]);
+    try {
+      const updatedAsset = await confirmProjectMediaTemporalReview(
+        project.id, mediaId, shotId, reviewId, verifiedSegmentIndex,
+      );
+      setMediaAssets((current) => current.map((item) => item.id === mediaId ? updatedAsset : item));
+      setMediaMessage("动作片段已人工确认，并作为独立片段资产保存在所属 Shot 中。");
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "人工确认动作片段失败。");
     } finally {
       setThumbnailLoadingIds((current) => current.filter((id) => id !== operationId));
     }
@@ -1493,13 +1516,32 @@ export function ProjectWorkspace({
                                                   <strong>二阶段复核 · {review.analysis.temporalSegments?.length ? "有证据支持" : "证据不足"}</strong>
                                                   <small>{review.analysis.shotSummary}</small>
                                                   <small>复核置信度 {(review.analysis.confidence * 100).toFixed(0)}% · {review.frameTimestampsMs.length} 帧 · {review.model}</small>
-                                                  {review.analysis.temporalSegments?.map((verified, verifiedIndex) => (
-                                                    <small key={verifiedIndex}>
-                                                      复核范围 {formatMediaDuration(verified.startMs)}–{formatMediaDuration(verified.endMs)} ·
-                                                      {verified.action} · {verified.actionPhase} ·
-                                                      证据 {verified.evidenceTimestampsMs.map(formatMediaDuration).join("、")}
-                                                    </small>
-                                                  ))}
+                                                  {review.analysis.temporalSegments?.map((verified, verifiedIndex) => {
+                                                    const confirmed = storedShot.confirmedActionSegments?.some((item) =>
+                                                      item.sourceReviewId === review.reviewId && item.segmentIndex === verifiedIndex,
+                                                    );
+                                                    const confirmId = `${asset.id}:${shotId}:confirm-${review.reviewId}-${verifiedIndex}`;
+                                                    return (
+                                                      <div className="project-media-temporal-review-segment" key={verifiedIndex}>
+                                                        <small>
+                                                          复核范围 {formatMediaDuration(verified.startMs)}–{formatMediaDuration(verified.endMs)} ·
+                                                          {verified.action} · {verified.actionPhase} ·
+                                                          证据 {verified.evidenceTimestampsMs.map(formatMediaDuration).join("、")}
+                                                        </small>
+                                                        <button
+                                                          className="project-media-probe-button"
+                                                          type="button"
+                                                          disabled={mediaOperationInProgress || confirmed}
+                                                          onClick={() => void confirmTemporalReviewSegment(
+                                                            asset.id, shotId, review.reviewId, verifiedIndex,
+                                                          )}
+                                                        >
+                                                          {confirmed ? "已人工确认 · 已加入片段库" :
+                                                            thumbnailLoadingIds.includes(confirmId) ? "保存确认中…" : "人工确认并加入片段库"}
+                                                        </button>
+                                                      </div>
+                                                    );
+                                                  })}
                                                 </div>
                                               ))}
                                               {frames.length > 0 && (
