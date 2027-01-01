@@ -578,6 +578,31 @@ pub(crate) fn verify_render_output_decodable(path: &PathBuf) -> Result<(), Strin
     }
 }
 
+fn has_quarter_turn_rotation(stream: &serde_json::Value) -> Result<bool, String> {
+    let side_data_rotation = stream
+        .get("side_data_list")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| items.iter().find_map(|item| item.get("rotation").and_then(serde_json::Value::as_f64)));
+    let legacy_rotation = stream
+        .get("tags")
+        .and_then(|tags| tags.get("rotate"))
+        .and_then(|value| value.as_str().and_then(|text| text.parse::<f64>().ok()).or_else(|| value.as_f64()));
+    let Some(rotation) = side_data_rotation.or(legacy_rotation) else {
+        return Ok(false);
+    };
+    if !rotation.is_finite() {
+        return Err("视频旋转元数据无效，无法安全计算画面裁切尺寸。".into());
+    }
+    let normalized = rotation.rem_euclid(360.0);
+    let quarter_turns = (normalized / 90.0).round();
+    let nearest_right_angle = quarter_turns * 90.0;
+    let angular_error = (normalized - nearest_right_angle).abs().min((normalized - nearest_right_angle + 360.0).abs());
+    if angular_error > 1.0 {
+        return Err(format!("暂不支持非 90 度倍数的视频旋转元数据（{rotation:.2}°）；请先在外部将素材方向归一化。"));
+    }
+    Ok((quarter_turns as i32).rem_euclid(2) == 1)
+}
+
 fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSummary, String> {
     let output = Command::new(ffprobe)
         .args([
@@ -619,12 +644,23 @@ fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSumma
         .filter_map(|stream| parse_seconds_ms(stream.get("duration")))
         .max();
     let format = result.get("format");
+    let (width, height) = if let Some(video_stream) = video {
+        let width = parse_u32(video_stream.get("width"));
+        let height = parse_u32(video_stream.get("height"));
+        if has_quarter_turn_rotation(video_stream)? {
+            (height, width)
+        } else {
+            (width, height)
+        }
+    } else {
+        (None, None)
+    };
 
     Ok(MediaProbeSummary {
         duration_ms: parse_seconds_ms(format.and_then(|value| value.get("duration")))
             .or(stream_duration),
-        width: video.and_then(|stream| parse_u32(stream.get("width"))),
-        height: video.and_then(|stream| parse_u32(stream.get("height"))),
+        width,
+        height,
         frame_rate: video
             .and_then(|stream| parse_rational(stream.get("avg_frame_rate")))
             .or_else(|| video.and_then(|stream| parse_rational(stream.get("r_frame_rate")))),
