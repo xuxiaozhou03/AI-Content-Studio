@@ -9,6 +9,8 @@ export interface ShotMatchRequest {
   beatTitle: string;
   intent: string;
   desiredDurationMs: number | null;
+  currentMediaIds: string[];
+  selectionLocked: boolean;
 }
 
 export interface ShotMatchCandidate {
@@ -82,13 +84,13 @@ export function buildShotMatchRequests(document: ScriptDocument): ShotMatchReque
   return document.segments.flatMap((segment) =>
     segment.shots.flatMap((shot) => {
       const visualClips = shot.composition?.visual ?? [];
-      if (visualClips.length > 0 && visualClips.every((clip) => clip.source.kind === "media")) {
-        return [];
-      }
       const beat = beats.get(segment.beatId);
-      const unresolvedDurations = shot.composition?.visual
+      const unresolvedDurations = visualClips
         .filter((clip) => clip.source.kind === "unresolved")
-        .map((clip) => clip.durationMs) ?? [];
+        .map((clip) => clip.durationMs);
+      const visualDurations = unresolvedDurations.length
+        ? unresolvedDurations
+        : visualClips.map((clip) => clip.durationMs);
       return [{
         shotId: shot.id,
         shotTitle: shot.title,
@@ -100,9 +102,13 @@ export function buildShotMatchRequests(document: ScriptDocument): ShotMatchReque
           beat?.emotion ?? "",
           beat?.shotRequest ?? "",
         ].filter(Boolean).join("。"),
-        desiredDurationMs: unresolvedDurations.length
-          ? unresolvedDurations.reduce((sum, duration) => sum + duration, 0)
+        desiredDurationMs: visualDurations.length
+          ? visualDurations.reduce((sum, duration) => sum + duration, 0)
           : Math.round(segment.durationSeconds * 1000),
+        currentMediaIds: visualClips.flatMap((clip) =>
+          clip.source.kind === "media" ? [clip.source.mediaId] : [],
+        ),
+        selectionLocked: shot.selectionLocked ?? false,
       }];
     }),
   );
@@ -207,7 +213,7 @@ export function matchShotRequestsToMedia(
 ): ShotMatchResult[] {
   return requests.map((request) => ({
     request,
-    candidates: assets
+    candidates: (request.selectionLocked ? [] : assets)
       .map((asset) => scoreCandidate(request, asset))
       .filter((candidate): candidate is ShotMatchCandidate => candidate !== null)
       .sort((left, right) => right.score - left.score || left.assetName.localeCompare(right.assetName))
@@ -240,7 +246,11 @@ export function applyShotMatchCandidate(
           subtitleText: shot.subtitle,
           durationMs: Math.max(1, Math.round(segment.durationSeconds * 1000)),
         });
-        const targetIndex = composition.visual.findIndex((clip) => clip.source.kind === "unresolved");
+        if (shot.selectionLocked) return shot;
+        const unresolvedIndex = composition.visual.findIndex((clip) => clip.source.kind === "unresolved");
+        const targetIndex = unresolvedIndex >= 0
+          ? unresolvedIndex
+          : composition.visual.findIndex((clip) => clip.source.kind === "media");
         if (targetIndex < 0) return shot;
         const target = composition.visual[targetIndex];
         const desiredDuration = Math.max(1, Math.round(target.durationMs * target.playbackRate));
@@ -265,9 +275,75 @@ export function applyShotMatchCandidate(
         return {
           ...shot,
           composition: { ...composition, visual },
+          matchFeedback: [
+            ...(shot.matchFeedback ?? []),
+            {
+              mediaId: candidate.assetId,
+              decision: "accepted",
+              reason: "创作者确认应用到 Visual",
+              score: candidate.score,
+              matchedSignals: candidate.matchedSignals,
+              recordedAtMs: Date.now(),
+            },
+          ],
         };
       }),
     })),
   };
   return applied ? nextDocument : null;
+}
+
+
+export function recordShotMatchRejection(
+  document: ScriptDocument,
+  shotId: string,
+  candidate: ShotMatchCandidate,
+  reason: string,
+): ScriptDocument | null {
+  let recorded = false;
+  const nextDocument: ScriptDocument = {
+    ...document,
+    segments: document.segments.map((segment) => ({
+      ...segment,
+      shots: segment.shots.map((shot) => {
+        if (shot.id !== shotId || recorded || shot.selectionLocked) return shot;
+        recorded = true;
+        return {
+          ...shot,
+          matchFeedback: [
+            ...(shot.matchFeedback ?? []),
+            {
+              mediaId: candidate.assetId,
+              decision: "rejected",
+              reason,
+              score: candidate.score,
+              matchedSignals: candidate.matchedSignals,
+              recordedAtMs: Date.now(),
+            },
+          ],
+        };
+      }),
+    })),
+  };
+  return recorded ? nextDocument : null;
+}
+
+export function setShotSelectionLocked(
+  document: ScriptDocument,
+  shotId: string,
+  locked: boolean,
+): ScriptDocument | null {
+  let updated = false;
+  const nextDocument: ScriptDocument = {
+    ...document,
+    segments: document.segments.map((segment) => ({
+      ...segment,
+      shots: segment.shots.map((shot) => {
+        if (shot.id !== shotId || updated) return shot;
+        updated = true;
+        return { ...shot, selectionLocked: locked };
+      }),
+    })),
+  };
+  return updated ? nextDocument : null;
 }
