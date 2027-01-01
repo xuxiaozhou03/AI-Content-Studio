@@ -268,3 +268,35 @@ export async function importProjectMedia(projectId: string): Promise<MediaImport
   }
   return invoke<MediaImportResult>("media_import_files", { projectId });
 }
+
+
+export interface PreparedRenderInput {
+  mediaId: string;
+  name: string;
+  durationMs: number | null;
+}
+
+export interface PreparedRenderJob {
+  schemaVersion: number;
+  jobId: string;
+  projectId: string;
+  status: "prepared";
+  createdAtMs: number;
+  ffmpegVersion: string;
+  outputPath: string;
+  inputs: PreparedRenderInput[];
+  limitations: string[];
+}
+
+export async function prepareProjectRenderJob(
+  projectId: string,
+  mediaIds: string[],
+  outputFileName: string,
+): Promise<PreparedRenderJob> {
+  if (!isTauri()) {
+    throw new Error("渲染任务准备仅在桌面应用中可用。");
+  }
+  return invoke<PreparedRenderJob>("render_prepare_job", {
+    request: { projectId, mediaIds, outputFileName },
+  });
+}

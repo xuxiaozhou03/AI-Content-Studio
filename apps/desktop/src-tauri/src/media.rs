@@ -511,7 +511,7 @@ const MAX_FFMPEG_LOG_BYTES: usize = 4 * 1024 * 1024;
 const MAX_SCENE_CHANGES: usize = 200;
 const SCENE_DETECTION_THRESHOLD: f64 = 0.35;
 
-fn find_ffmpeg() -> Result<PathBuf, String> {
+pub(crate) fn find_ffmpeg() -> Result<PathBuf, String> {
     if let Some(configured) = env::var_os("AI_CONTENT_STUDIO_FFMPEG") {
         let path = PathBuf::from(configured);
         if path.is_file() {
@@ -1637,6 +1637,48 @@ pub fn media_import_files(
         skipped_count,
         cancelled,
     })
+}
+
+
+#[derive(Clone)]
+pub(crate) struct RenderInputAsset {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) path: PathBuf,
+    pub(crate) duration_ms: Option<u64>,
+}
+
+pub(crate) fn resolve_render_inputs(
+    app: &tauri::AppHandle,
+    project_id: &str,
+    media_ids: &[String],
+) -> Result<Vec<RenderInputAsset>, String> {
+    let snapshot = load_media_library(app)?;
+    let mut inputs = Vec::with_capacity(media_ids.len());
+    for media_id in media_ids {
+        let record = snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.project_id == project_id && asset.id == *media_id)
+            .ok_or_else(|| format!("素材 {media_id} 不属于当前项目或已被移除。"))?;
+        if record.kind != "video" {
+            return Err(format!("素材「{}」不是视频，当前渲染切片只接受视频源。", record.name));
+        }
+        let canonical_path = record
+            .path
+            .canonicalize()
+            .map_err(|error| format!("无法定位素材「{}」：{error}", record.name))?;
+        if !canonical_path.is_file() {
+            return Err(format!("素材「{}」不是可读取的文件。", record.name));
+        }
+        inputs.push(RenderInputAsset {
+            id: record.id.clone(),
+            name: record.name.clone(),
+            path: canonical_path,
+            duration_ms: record.probe.as_ref().and_then(|probe| probe.duration_ms),
+        });
+    }
+    Ok(inputs)
 }
 
 #[cfg(test)]
