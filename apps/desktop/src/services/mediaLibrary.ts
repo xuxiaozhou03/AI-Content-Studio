@@ -422,7 +422,7 @@ export async function downloadAndImportOnlineVideo(
   projectId: string,
   asset: {
     id: string;
-    downloadUrl: string;
+    downloadUrl: string | null;
     pageUrl: string;
     creatorName: string | null;
     creatorUrl: string | null;
@@ -433,6 +433,9 @@ export async function downloadAndImportOnlineVideo(
 ): Promise<MediaAssetSummary> {
   if (!isTauri()) {
     throw new Error("在线素材下载与入库仅在桌面应用中可用。");
+  }
+  if (!asset.downloadUrl) {
+    throw new Error("该候选没有可用的 MP4 下载文件。");
   }
   return invoke<MediaAssetSummary>("runtime_download_and_import_online_video", {
     request: {
