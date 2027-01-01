@@ -11,6 +11,7 @@ export interface ShotDecisionProposal {
   sourceRangeMs: { startMs: number; endMs: number } | null;
   anchorTimestampMs: number | null;
   reasons: string[];
+  continuityNotes: string[];
   caveats: string[];
   requiresHumanConfirmation: true;
 }
@@ -26,6 +27,37 @@ function inferContinuityRole(request: ShotMatchRequest): ShotDecisionProposal["c
   return "general";
 }
 
+function buildContinuityNotes(
+  request: ShotMatchRequest,
+  candidate: ShotMatchCandidate | null,
+): string[] {
+  const notes: string[] = [];
+  if (request.previousShotTitle) {
+    notes.push(
+      `前接镜头「${request.previousShotTitle}」${request.previousTransitionType ? `通过 ${request.previousTransitionType} 衔接` : "尚未指定转场"}。`,
+    );
+  } else {
+    notes.push("该镜头位于当前序列开头，没有前序镜头。");
+  }
+  if (request.nextShotTitle) {
+    notes.push(
+      `后接镜头「${request.nextShotTitle}」${request.nextTransitionType ? `通过 ${request.nextTransitionType} 衔接` : "尚未指定转场"}。`,
+    );
+  } else {
+    notes.push("该镜头位于当前序列末尾，没有后续镜头。");
+  }
+  if (candidate && request.previousMediaIds.includes(candidate.assetId)) {
+    notes.push("候选与前一镜头复用同一素材，需确认重复使用是否服务于叙事。");
+  }
+  if (candidate && request.nextMediaIds.includes(candidate.assetId)) {
+    notes.push("候选与后一镜头复用同一素材，需确认是否需要不同景别或时间区间。");
+  }
+  if (request.previousTransitionType === "match-cut" || request.nextTransitionType === "match-cut") {
+    notes.push("相邻转场要求 Match Cut，预览时需核对主体位置、运动方向或形状关系。");
+  }
+  return notes;
+}
+
 /**
  * Turns retrieval evidence into a reviewable edit proposal.
  * This deliberately does not claim aesthetic quality and never mutates a Shot.
@@ -35,6 +67,7 @@ export function createShotDecisionProposal(
   candidates: ShotMatchCandidate[],
 ): ShotDecisionProposal {
   const continuityRole = inferContinuityRole(request);
+  const continuityNotes = buildContinuityNotes(request, null);
   if (request.selectionLocked) {
     return {
       shotId: request.shotId,
@@ -45,6 +78,7 @@ export function createShotDecisionProposal(
       sourceRangeMs: null,
       anchorTimestampMs: null,
       reasons: ["当前 Visual 选择已由创作者锁定，Agent 不提出替换。"],
+      continuityNotes,
       caveats: [],
       requiresHumanConfirmation: true,
     };
@@ -61,6 +95,7 @@ export function createShotDecisionProposal(
       sourceRangeMs: null,
       anchorTimestampMs: null,
       reasons: ["缺少可用关键帧或已理解素材，暂不生成剪辑决策。"],
+      continuityNotes,
       caveats: ["需要先完成素材理解，或补充符合该 Shot 意图的素材。"],
       requiresHumanConfirmation: true,
     };
@@ -77,6 +112,7 @@ export function createShotDecisionProposal(
       sourceRangeMs: null,
       anchorTimestampMs: null,
       reasons: ["候选素材时长无效，无法安全规划源区间。"],
+      continuityNotes,
       caveats: ["请重新解析素材信息。"],
       requiresHumanConfirmation: true,
     };
@@ -98,6 +134,7 @@ export function createShotDecisionProposal(
       sourceRangeMs: null,
       anchorTimestampMs: null,
       reasons: ["候选素材缺少有效时长或有效关键帧时间码。"],
+      continuityNotes,
       caveats: ["请重新解析素材并检查关键帧数据。"],
       requiresHumanConfirmation: true,
     };
@@ -113,7 +150,9 @@ export function createShotDecisionProposal(
     `建议承担「${continuityRole}」叙事功能，关键帧锚点为 ${anchorTimestampMs}ms。`,
     `建议源区间 ${startMs}–${endMs}ms，时长 ${usableDurationMs}ms。`,
   ];
+  const continuityNotes = buildContinuityNotes(request, candidate);
   const caveats = [...candidate.technicalWarnings];
+  caveats.push(...continuityNotes.filter((note) => note.includes("复用同一素材")));
   if (candidate.missingSignals.length > 0) {
     caveats.push(`仍缺少需求线索：${candidate.missingSignals.slice(0, 5).join("、")}`);
   }
@@ -131,6 +170,7 @@ export function createShotDecisionProposal(
     sourceRangeMs: { startMs, endMs },
     anchorTimestampMs,
     reasons,
+    continuityNotes,
     caveats,
     requiresHumanConfirmation: true,
   };
