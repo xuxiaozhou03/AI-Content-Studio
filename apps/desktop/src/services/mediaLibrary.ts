@@ -48,7 +48,6 @@ export interface MediaAudioAnalysisSummary {
   analyzedAtMs: number;
 }
 
-
 export interface MediaAssetSummary {
   id: string;
   projectId: string;
