@@ -313,6 +313,51 @@ struct AgentRunRequest {
     context: Option<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MediaFrameInput {
+    timestamp_ms: u64,
+    data_url: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MediaUnderstandingRequest {
+    provider: Option<String>,
+    context: Option<String>,
+    frames: Vec<MediaFrameInput>,
+}
+
+#[tauri::command]
+fn runtime_media_understand(
+    process: State<'_, RuntimeProcess>,
+    request: MediaUnderstandingRequest,
+) -> Result<serde_json::Value, String> {
+    if request.frames.is_empty() || request.frames.len() > 6 {
+        return Err("镜头理解需要提供 1 到 6 张关键帧。".into());
+    }
+    if request.context.as_ref().is_some_and(|value| value.len() > 5_000) {
+        return Err("镜头理解上下文不能超过 5000 个字符。".into());
+    }
+    if request.frames.iter().any(|frame| {
+        frame.data_url.len() > 1_100_000
+            || !(frame.data_url.starts_with("data:image/jpeg;base64,")
+                || frame.data_url.starts_with("data:image/png;base64,"))
+    }) {
+        return Err("关键帧必须是大小受限的 JPEG 或 PNG 图片。".into());
+    }
+    let (port, token) = runtime_connection(&process)?;
+    let payload = serde_json::json!({
+        "provider": request.provider,
+        "context": request.context.unwrap_or_default(),
+        "frames": request.frames.into_iter().map(|frame| serde_json::json!({
+            "timestampMs": frame.timestamp_ms,
+            "dataUrl": frame.data_url,
+        })).collect::<Vec<_>>(),
+    });
+    runtime_request(port, &token, "POST", "/v1/media/understand", Some(payload))
+}
+
 fn runtime_request(
     port: u16,
     token: &str,
@@ -503,6 +548,7 @@ pub fn run() {
             runtime_stop,
             runtime_agent_providers,
             runtime_agent_run,
+            runtime_media_understand,
             workspace_load,
             workspace_save,
             media::media_list,
