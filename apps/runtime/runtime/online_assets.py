@@ -314,7 +314,7 @@ def download_online_video_asset(payload: Any) -> dict[str, Any]:
     os.makedirs(directory, mode=0o700, exist_ok=True)
     if os.path.exists(destination):
         raise AgentError("destination_exists", "目标素材文件已存在，请重新尝试下载。")
-    descriptor, temporary = tempfile.mkstemp(prefix=".pexels-", suffix=".part", dir=directory)
+    descriptor, temporary = tempfile.mkstemp(prefix=".stock-", suffix=".part", dir=directory)
     total = 0
     try:
         opener = urllib.request.build_opener(_PexelsRedirectHandler(provider))
@@ -326,7 +326,7 @@ def download_online_video_asset(payload: Any) -> dict[str, Any]:
             with opener.open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
                 content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
                 if content_type not in {"video/mp4", "application/octet-stream", "binary/octet-stream"}:
-                    raise AgentError("invalid_download_type", "Pexels 返回的文件不是 MP4 视频。", 415)
+                    raise AgentError("invalid_download_type", "素材网站返回的文件不是 MP4 视频。", 415)
                 declared_length = response.headers.get("Content-Length")
                 if declared_length:
                     try:
