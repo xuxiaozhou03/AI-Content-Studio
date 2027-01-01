@@ -15,6 +15,10 @@ MAX_FRAMES = 6
 MAX_FRAME_BYTES = 500_000
 MAX_CONTEXT_LENGTH = 5_000
 ROLES = {"opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"}
+SHOT_SCALES = {"extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"}
+CAMERA_MOVEMENTS = {"static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"}
+ACTION_PHASES = {"start", "developing", "peak", "complete", "static", "unknown"}
+MOTION_DIRECTIONS = {"left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"}
 
 
 def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
@@ -62,7 +66,7 @@ def _system_instruction(context: str) -> str:
         "shotSummary(字符串)、subjects(字符串数组)、actions(字符串数组)、"
         "visualDetails(字符串数组)、narrativeRoles(字符串数组，只能使用 "
         "opening/evidence/emotion/transition/ending/atmosphere/unknown)、"
-        "confidence(0到1数字)、evidence(字符串数组)。不确定时明确写 unknown。"
+        "confidence(0到1数字)、evidence(字符串数组)、shotLanguage(对象，包含 shotScale、cameraMovement、actionPhase、motionDirection 四个字段)。shotScale 只能是 extreme-wide/wide/medium/close-up/extreme-close-up/unknown；cameraMovement 只能是 static/push-in/pull-out/pan/tilt/tracking/handheld/zoom/unknown；actionPhase 只能是 start/developing/peak/complete/static/unknown；motionDirection 只能是 left-to-right/right-to-left/toward-camera/away-camera/vertical/circular/mixed/unknown。只根据多帧可见证据判断运镜和动作阶段；单帧或证据不足时对应字段必须为 unknown。"
         + (" 项目上下文：" + context if context else "")
     )
 
@@ -179,6 +183,7 @@ def run_media_understanding(payload: Any) -> dict[str, Any]:
         "narrativeRoles",
         "confidence",
         "evidence",
+        "shotLanguage",
     )
     if not isinstance(analysis, dict) or any(key not in analysis for key in required):
         raise AgentError("incomplete_analysis", "镜头理解结果缺少必要字段。", 502)
@@ -196,6 +201,16 @@ def run_media_understanding(payload: Any) -> dict[str, Any]:
         raise AgentError("invalid_analysis_shape", "镜头理解结果字段类型无效。", 502)
     if any(role not in ROLES for role in analysis["narrativeRoles"]):
         raise AgentError("invalid_analysis_role", "镜头理解包含未知叙事用途标签。", 502)
+    language = analysis["shotLanguage"]
+    if (
+        not isinstance(language, dict)
+        or set(language) != {"shotScale", "cameraMovement", "actionPhase", "motionDirection"}
+        or language.get("shotScale") not in SHOT_SCALES
+        or language.get("cameraMovement") not in CAMERA_MOVEMENTS
+        or language.get("actionPhase") not in ACTION_PHASES
+        or language.get("motionDirection") not in MOTION_DIRECTIONS
+    ):
+        raise AgentError("invalid_shot_language", "镜头语言字段缺失或包含未知枚举值。", 502)
     confidence = analysis["confidence"]
     if (
         not isinstance(confidence, (int, float))
