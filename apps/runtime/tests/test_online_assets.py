@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import unittest
 from unittest.mock import patch
 
 from runtime.agent import AgentError
-from runtime.online_assets import search_online_video_assets
+from runtime.online_assets import download_online_video_asset, search_online_video_assets
 
 
 class FakeResponse:
@@ -67,6 +68,44 @@ class OnlineAssetSearchTests(unittest.TestCase):
         self.assertEqual(result["results"][0]["creatorName"], "Creator")
         self.assertFalse(result["downloaded"])
         self.assertEqual(result["results"][0]["licenseUrl"], "https://www.pexels.com/license/")
+
+
+    def test_download_rejects_untrusted_hosts_before_network_access(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            destination = os.path.join(directory, "stock.mp4")
+            with self.assertRaises(AgentError) as raised:
+                download_online_video_asset({
+                    "downloadUrl": "https://example.com/video-files/123.mp4",
+                    "destinationPath": destination,
+                })
+            self.assertEqual(raised.exception.code, "unsafe_download_url")
+            self.assertFalse(os.path.exists(destination))
+
+    def test_downloads_mp4_from_approved_pexels_cdn(self) -> None:
+        class Response:
+            headers = {"Content-Type": "video/mp4", "Content-Length": "12"}
+            def __init__(self):
+                self.payload = b"\\x00\\x00\\x00\\x18ftypisom"
+            def __enter__(self): return self
+            def __exit__(self, *_args): return None
+            def read(self, _size=-1):
+                data, self.payload = self.payload, b""
+                return data
+        class Opener:
+            def open(self, _request, timeout):
+                self.timeout = timeout
+                return Response()
+        with tempfile.TemporaryDirectory() as directory:
+            destination = os.path.join(directory, "stock.mp4")
+            with patch("runtime.online_assets.urllib.request.build_opener", return_value=Opener()):
+                result = download_online_video_asset({
+                    "downloadUrl": "https://videos.pexels.com/video-files/123/123.mp4",
+                    "destinationPath": destination,
+                })
+            self.assertTrue(result["downloaded"])
+            self.assertEqual(result["sizeBytes"], 12)
+            with open(destination, "rb") as downloaded:
+                self.assertIn(b"ftyp", downloaded.read(64))
 
     def test_requires_pexels_credentials_before_network_access(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
