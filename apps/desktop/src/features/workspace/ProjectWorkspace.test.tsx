@@ -219,5 +219,15 @@ describe("ProjectWorkspace media library", () => {
     expect(screen.getByText("关键帧预览已生成：2 张。")).toBeInTheDocument();
     expect(extractProjectMediaThumbnails).toHaveBeenCalledWith(project.id, mediaAsset.id);
     expect(listProjectMediaSceneThumbnails).toHaveBeenCalledWith(project.id, mediaAsset.id);
+
+    listProjectMediaSceneThumbnails.mockResolvedValueOnce([
+      { timestampMs: 2_400, dataUrl: "data:image/jpeg;base64,AA==" },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "查看关键帧" }));
+
+    expect(
+      await screen.findByText("关键帧文件不完整或已丢失，请重新生成。"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "生成关键帧缩略图" })).toBeInTheDocument();
   });
 });
