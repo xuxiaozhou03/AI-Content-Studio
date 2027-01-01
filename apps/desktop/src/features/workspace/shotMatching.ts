@@ -193,12 +193,19 @@ function candidateText(asset: MediaAssetSummary): string {
   ].join("。");
 }
 
-function technicalWarnings(asset: MediaAssetSummary): string[] {
+function technicalWarnings(asset: MediaAssetSummary, shotRecord?: MediaShotRecord): string[] {
   const warnings: string[] = [];
   if (asset.availability !== "available") warnings.push("原始素材当前不可用");
-  if (asset.qualityAnalysis?.blackSegments.length) warnings.push("检测到黑帧区间，使用前需检查");
-  if (asset.qualityAnalysis?.freezeSegments.length) warnings.push("检测到冻结画面区间，使用前需检查");
-  if (asset.qualityAnalysis?.exposureWarnings.length) warnings.push("存在曝光异常抽样，需人工检查");
+  const overlapsShot = (interval: { startMs: number; endMs: number }) =>
+    !shotRecord || (interval.startMs < shotRecord.endMs && interval.endMs > shotRecord.startMs);
+  const blackSegments = asset.qualityAnalysis?.blackSegments.filter(overlapsShot) ?? [];
+  const freezeSegments = asset.qualityAnalysis?.freezeSegments.filter(overlapsShot) ?? [];
+  const exposureWarnings = asset.qualityAnalysis?.exposureWarnings.filter((warning) =>
+    !shotRecord || (warning.timestampMs >= shotRecord.startMs && warning.timestampMs < shotRecord.endMs),
+  ) ?? [];
+  if (blackSegments.length) warnings.push(`该 Shot 范围内检测到 ${blackSegments.length} 处黑帧区间`);
+  if (freezeSegments.length) warnings.push(`该 Shot 范围内检测到 ${freezeSegments.length} 处冻结画面`);
+  if (exposureWarnings.length) warnings.push(`该 Shot 范围内存在 ${exposureWarnings.length} 处曝光异常抽样`);
   return warnings;
 }
 
@@ -266,7 +273,7 @@ function scoreCandidate(
       promptVersion: understanding.promptVersion,
       analyzedAtMs: understanding.analyzedAtMs,
     },
-    technicalWarnings: technicalWarnings(asset),
+    technicalWarnings: technicalWarnings(asset, shotRecord),
     ...(effectiveShotAnalysis(asset)?.shotLanguage ? { shotLanguage: effectiveShotAnalysis(asset)!.shotLanguage } : {}),
     ...(temporalSegments.length ? { temporalSegments } : {}),
   };
