@@ -537,7 +537,6 @@ pub fn media_detect_scenes(
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
-
 const MAX_SCENE_THUMBNAILS: usize = 16;
 const MAX_THUMBNAIL_BYTES: usize = 128 * 1024;
 
@@ -613,18 +612,21 @@ fn extract_scene_thumbnail(
     if output.stdout.len() < 4 || output.stdout.len() > MAX_THUMBNAIL_BYTES {
         return Err("关键帧图片为空或超过 128 KB 安全限制。".into());
     }
-    if !output.stdout.starts_with(&[0xff, 0xd8]) || !output.stdout.ends_with(&[0xff, 0xd9]) {
+    if !output.stdout.starts_with(&[0xff, 0xd8])
+        || !output.stdout.ends_with(&[0xff, 0xd9])
+    {
         return Err("FFmpeg 返回的关键帧不是有效 JPEG 图片。".into());
     }
     Ok(output.stdout)
 }
 
-
 fn is_safe_thumbnail_file_name(file_name: &str) -> bool {
     file_name
         .strip_prefix("frame-")
         .and_then(|value| value.strip_suffix(".jpg"))
-        .is_some_and(|digits| digits.len() == 2 && digits.chars().all(|value| value.is_ascii_digit()))
+        .is_some_and(|digits| {
+            digits.len() == 2 && digits.chars().all(|value| value.is_ascii_digit())
+        })
 }
 
 fn encode_base64(bytes: &[u8]) -> String {
@@ -663,7 +665,10 @@ pub fn media_extract_scene_thumbnails(
 ) -> Result<MediaAssetSummary, String> {
     let project_id = project_id.trim().to_string();
     let media_id = media_id.trim().to_string();
-    if project_id.is_empty() || project_id.len() > 256 || media_id.is_empty() || media_id.len() > 256
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
     {
         return Err("项目或素材标识无效。".into());
     }
@@ -728,7 +733,8 @@ pub fn media_extract_scene_thumbnails(
     let backup = parent.join(format!(".backup-{}-{}", media_id, Uuid::new_v4()));
     let had_previous = directory.exists();
     if had_previous {
-        fs::rename(&directory, &backup).map_err(|error| format!("无法替换旧关键帧目录：{error}"))?;
+        fs::rename(&directory, &backup)
+            .map_err(|error| format!("无法替换旧关键帧目录：{error}"))?;
     }
     if let Err(error) = fs::rename(&temporary, &directory) {
         if had_previous {
@@ -962,7 +968,6 @@ pub fn media_import_files(
         cancelled,
     })
 }
-
 
 #[cfg(test)]
 mod thumbnail_tests {
