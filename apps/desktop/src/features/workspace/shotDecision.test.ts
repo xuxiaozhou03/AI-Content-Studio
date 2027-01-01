@@ -70,6 +70,26 @@ describe("Agent shot decision proposals", () => {
     expect(proposal.reasons.join(" ")).toContain("left-to-right");
   });
 
+  it("flags a motion-direction discontinuity against the previous shot", () => {
+    const proposal = createShotDecisionProposal(
+      { ...request, previousShotLanguage: {
+        shotScale: "wide",
+        cameraMovement: "tracking",
+        actionPhase: "developing",
+        motionDirection: "left-to-right",
+      } },
+      [candidate({
+        shotLanguage: {
+          shotScale: "wide",
+          cameraMovement: "tracking",
+          actionPhase: "developing",
+          motionDirection: "right-to-left",
+        },
+      })],
+    );
+    expect(proposal.continuityNotes.join(" ")).toContain("有意反向剪辑");
+  });
+
   it("clamps the suggested range when the anchor is near the end of the source", () => {
     const proposal = createShotDecisionProposal(request, [
       candidate({ frameTimestampsMs: [11_500] }),
