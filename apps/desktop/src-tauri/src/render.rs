@@ -806,6 +806,7 @@ pub async fn render_execute_job(
         Some(message)
     };
 
+    let output_size_bytes = if error_message.is_none() { output_size_bytes } else { None };
     manifest.completed_at_ms = Some(current_time_ms());
     manifest.output_size_bytes = output_size_bytes;
     manifest.error_message = error_message.clone();
@@ -879,6 +880,44 @@ mod tests {
         };
         let error = validate_render_output(&probe, &valid_plan(), 1920, 1080, 4_000).unwrap_err();
         assert!(error.contains("缺少音频流"));
+    }
+
+    #[test]
+    fn rejects_rendered_mp4_with_incorrect_dimensions() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: Some(1280),
+            height: Some(720),
+            frame_rate: Some(30.0),
+            video_codec: Some("h264".into()),
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
+            has_video: true,
+            has_audio: true,
+            format_name: Some("mp4".into()),
+            probed_at_ms: 1,
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_err());
+    }
+
+    #[test]
+    fn rejects_rendered_file_without_video_stream() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: None,
+            height: None,
+            frame_rate: None,
+            video_codec: None,
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
+            has_video: false,
+            has_audio: true,
+            format_name: Some("mp4".into()),
+            probed_at_ms: 1,
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_err());
     }
 
     #[test]
