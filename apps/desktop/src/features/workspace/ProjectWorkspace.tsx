@@ -185,6 +185,7 @@ export function ProjectWorkspace({
   const [renderPreviewError, setRenderPreviewError] = useState<string | null>(null);
   const [renderReviewRunning, setRenderReviewRunning] = useState(false);
   const [renderReview, setRenderReview] = useState<MediaUnderstandingResponse | null>(null);
+  const [renderReviewFrames, setRenderReviewFrames] = useState<MediaSceneThumbnailSummary[]>([]);
   const [renderReviewError, setRenderReviewError] = useState<string | null>(null);
   const mediaOperationInProgress =
     mediaLoading ||
@@ -275,6 +276,7 @@ export function ProjectWorkspace({
     setRenderReviewRunning(true);
     setRenderReviewError(null);
     setRenderReview(null);
+    setRenderReviewFrames([]);
     try {
       const providers = await getAgentProviders();
       const provider = providers.providers.find((item) => item.executable)?.id;
@@ -282,6 +284,7 @@ export function ProjectWorkspace({
         throw new Error("没有可用的视觉理解模型。请先配置 OpenAI 或 Anthropic Provider。");
       }
       const frames = await sampleProjectRenderOutputFrames(preparedRenderJob.jobId, 8);
+      setRenderReviewFrames(frames);
       const review = await understandMediaFrames({
         provider,
         context: [
@@ -1998,6 +2001,45 @@ export function ProjectWorkspace({
                       >
                         在底部对话中反馈成片
                       </button>
+                      <button
+                        className="primary-button compact"
+                        type="button"
+                        disabled={renderReviewRunning}
+                        onClick={reviewRenderedVideo}
+                      >
+                        {renderReviewRunning ? "正在抽帧并审查…" : "自动审查成片"}
+                      </button>
+                      {renderReviewError && <small role="alert">{renderReviewError}</small>}
+                      {renderReview && (
+                        <div className="project-media-render-review">
+                          <div className="project-media-render-preview-heading">
+                            <strong>视觉审片报告</strong>
+                            <span>{renderReview.provider} · {renderReview.model} · 置信度 {Math.round(renderReview.analysis.confidence * 100)}%</span>
+                          </div>
+                          <p>{renderReview.analysis.shotSummary}</p>
+                          <div className="project-media-review-frames">
+                            {renderReviewFrames.map((frame) => (
+                              <figure key={frame.timestampMs}>
+                                <img src={frame.dataUrl} alt={"成片 " + formatMediaDuration(frame.timestampMs)} />
+                                <figcaption>{formatMediaDuration(frame.timestampMs)}</figcaption>
+                              </figure>
+                            ))}
+                          </div>
+                          {renderReview.analysis.evidence.length > 0 && (
+                            <div>
+                              <strong>观察证据</strong>
+                              <ul>{renderReview.analysis.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                            </div>
+                          )}
+                          {renderReview.analysis.actions.length > 0 && (
+                            <div>
+                              <strong>可见动作</strong>
+                              <ul>{renderReview.analysis.actions.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                            </div>
+                          )}
+                          <small>本报告基于 {renderReview.frameTimestampsMs.length} 张成片抽样帧；不能据此判断帧间运动、精确剪辑点、音画同步或声音质量。建议结合播放器逐段复核。</small>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
