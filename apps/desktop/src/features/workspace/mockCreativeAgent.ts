@@ -4,6 +4,7 @@ import {
   createThesisPlan,
   initialBrief,
   initialProjectDirection,
+  resolveShotComposition,
   type ScriptDocument,
   type ScriptStage,
 } from "../script-studio/model";
@@ -80,10 +81,19 @@ export function createMockCreativeSuggestion(
     thesis: { ...base.thesis, arguments: base.thesis.arguments.map((item) => ({ ...item })) },
     beats: base.beats.map((item) => ({ ...item })),
     direction: { ...base.direction },
-    segments: base.segments.map((segment) => ({
-      ...segment,
-      shots: segment.shots.map((shot) => ({ ...shot })),
-    })),
+    segments: base.segments.map((segment) => {
+      const shotDurationMs = Math.max(
+        1,
+        Math.round((segment.durationSeconds * 1000) / Math.max(1, segment.shots.length)),
+      );
+      return {
+        ...segment,
+        shots: segment.shots.map((shot) => ({
+          ...shot,
+          composition: resolveShotComposition(shot, shotDurationMs),
+        })),
+      };
+    }),
   };
   const changes: MockCreativeChange[] = [];
   let canApply = true;
