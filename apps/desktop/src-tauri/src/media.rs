@@ -1659,7 +1659,7 @@ pub(crate) fn resolve_render_inputs(
         let record = snapshot
             .assets
             .iter()
-            .find(|asset| asset.project_id == project_id && asset.id == *media_id)
+            .find(|asset| asset.project_id.as_str() == project_id && asset.id.as_str() == media_id.as_str())
             .ok_or_else(|| format!("素材 {media_id} 不属于当前项目或已被移除。"))?;
         if record.kind != "video" {
             return Err(format!("素材「{}」不是视频，当前渲染切片只接受视频源。", record.name));

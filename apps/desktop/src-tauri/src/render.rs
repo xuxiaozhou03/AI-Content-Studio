@@ -219,7 +219,13 @@ mod tests {
 
     #[test]
     fn rejects_path_traversal_and_non_mp4_names() {
-        for name in ["../episode.mp4", ".hidden.mp4", "folder/episode.mp4", "episode.mov", "a..b.mp4"] {
+        for name in [
+            "../episode.mp4",
+            ".hidden.mp4",
+            "folder/episode.mp4",
+            "episode.mov",
+            "a..b.mp4",
+        ] {
             assert!(validate_output_file_name(name).is_err(), "accepted {name}");
         }
     }
