@@ -192,6 +192,9 @@ export function ProjectWorkspace({
   const [renderAudioReviewRunning, setRenderAudioReviewRunning] = useState(false);
   const [renderAudioReview, setRenderAudioReview] = useState<RenderOutputAudioAnalysis | null>(null);
   const [renderAudioReviewError, setRenderAudioReviewError] = useState<string | null>(null);
+  const [renderNarrationReviewRunning, setRenderNarrationReviewRunning] = useState(false);
+  const [renderNarrationReview, setRenderNarrationReview] = useState<string | null>(null);
+  const [renderNarrationReviewError, setRenderNarrationReviewError] = useState<string | null>(null);
   const mediaOperationInProgress =
     mediaLoading ||
     mediaProbingIds.length > 0 ||
@@ -250,6 +253,8 @@ export function ProjectWorkspace({
       setRenderReviewError(null);
       setRenderAudioReview(null);
       setRenderAudioReviewError(null);
+      setRenderNarrationReview(null);
+      setRenderNarrationReviewError(null);
       setMediaError(null);
       setMediaMessage("渲染任务已准备：" + job.jobId + "。当前只完成输入快照和校验，尚未生成视频。");
     } catch (error) {
@@ -331,6 +336,59 @@ export function ProjectWorkspace({
       setRenderAudioReviewError(error instanceof Error ? error.message : "成片音频分析失败。");
     } finally {
       setRenderAudioReviewRunning(false);
+    }
+  }
+
+  async function reviewRenderedNarration() {
+    const transcript = renderAudioReview?.transcription;
+    if (!preparedRenderJob || renderExecution?.status !== "completed" || !transcript || renderNarrationReviewRunning) return;
+    setRenderNarrationReviewRunning(true);
+    setRenderNarrationReviewError(null);
+    setRenderNarrationReview(null);
+    try {
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) throw new Error("没有可用的文本 Agent，请先配置模型 Provider。");
+      const scriptAudio = scriptDocument?.segments.flatMap((segment) =>
+        segment.shots.map((shot) => ({
+          segment: segment.title,
+          shotId: shot.id,
+          shot: shot.title,
+          narration: shot.script,
+          audioDirection: shot.audio,
+          subtitle: shot.subtitle,
+        })),
+      ) ?? [];
+      const transcriptText = transcript.segments.slice(0, 400).map((item) => ({
+        startMs: item.startMs,
+        endMs: item.endMs,
+        text: item.text,
+      }));
+      const result = await runAgent({
+        provider,
+        prompt: [
+          "你是最终成片的旁白与声音脚本核对 Agent。请比较实际成片的本地 Whisper 转写与脚本中每个 Shot 的 narration/audio/subtitle。",
+          "只做文本内容核对：找出可能漏读、错读、顺序异常、额外语句、字幕与旁白文本明显不一致的地方；每条问题必须引用转写中的真实 startMs/endMs。",
+          "不要判断波形级音画同步、语气情绪、发音清晰度、背景音乐混音、音效品质或转写未覆盖的声音。Whisper 可能识别错误；把疑点标记为待人工试听，不要把转写当作绝对真值。",
+          "按 JSON 输出：summary 字符串，findings 数组（severity: high/medium/low，startMs，endMs，issue，scriptReference，transcriptEvidence，suggestion），unmatchedScript 数组，extraTranscript 数组。没有问题返回空数组。不要修改项目。",
+        ].join("\n"),
+        context: JSON.stringify({
+          project: project.title,
+          durationMs: preparedRenderJob.durationMs,
+          transcriptionProvider: transcript.provider,
+          transcriptionModel: transcript.model,
+          scriptAudio,
+          actualTranscript: transcriptText,
+        }),
+      });
+      if (!("assistantMessage" in result)) {
+        throw new Error(result.error?.message ?? "旁白与脚本核对失败。");
+      }
+      setRenderNarrationReview(result.assistantMessage);
+    } catch (error) {
+      setRenderNarrationReviewError(error instanceof Error ? error.message : "旁白与脚本核对失败。");
+    } finally {
+      setRenderNarrationReviewRunning(false);
     }
   }
 
@@ -2093,6 +2151,25 @@ export function ProjectWorkspace({
                               )}
                               {renderAudioReview.transcriptionUnavailable && (
                                 <small>语音转写未执行：{renderAudioReview.transcriptionUnavailable}</small>
+                              )}
+                              {renderAudioReview.transcription && (
+                                <>
+                                  <button
+                                    className="project-media-probe-button"
+                                    type="button"
+                                    disabled={renderNarrationReviewRunning}
+                                    onClick={reviewRenderedNarration}
+                                  >
+                                    {renderNarrationReviewRunning ? "正在核对旁白与脚本…" : "核对旁白与脚本"}
+                                  </button>
+                                  {renderNarrationReviewError && <small role="alert">{renderNarrationReviewError}</small>}
+                                  {renderNarrationReview && (
+                                    <div className="project-media-render-narration-review">
+                                      <strong>旁白与脚本核对结果</strong>
+                                      <pre>{renderNarrationReview}</pre>
+                                    </div>
+                                  )}
+                                </>
                               )}
                             </>
                           ) : <p>{renderAudioReview.message ?? "本次成片没有配置音轨。"}</p>}
