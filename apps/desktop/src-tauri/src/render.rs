@@ -1238,6 +1238,15 @@ mod tests {
     }
 
     #[test]
+    fn rejects_audio_gain_outside_supported_mixing_range() {
+        for gain in [-61.0, 13.0] {
+            let mut plan = valid_plan();
+            plan["audio"][0]["gainDb"] = json!(gain);
+            assert!(validate_render_plan(&plan).is_err(), "accepted gain {gain}");
+        }
+    }
+
+    #[test]
     fn rejects_source_ranges_that_disagree_with_playback_rate() {
         let mut plan = valid_plan();
         plan["video"][0]["sourceEndMs"] = json!(4500);
