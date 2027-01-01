@@ -39,7 +39,7 @@ const stopWords = new Set([
 ]);
 
 function compact(value: string): string {
-  return value.toLocaleLowerCase().replace(/[\u0000-\u001f\s，。！？、；：,.!?;:()[\]{}"'“”‘’《》<>|/\\_-]+/g, "");
+  return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function terms(value: string): Set<string> {
