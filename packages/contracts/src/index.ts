@@ -103,6 +103,16 @@ export interface MediaShotLanguage {
   motionDirection: MediaMotionDirection;
 }
 
+export interface MediaTemporalSegment {
+  startMs: number;
+  endMs: number;
+  action: string;
+  actionPhase: MediaActionPhase;
+  confidence: number;
+  evidenceTimestampsMs: number[];
+  whyUseful: string;
+}
+
 export interface MediaUnderstandingAnalysis {
   shotSummary: string;
   subjects: string[];
@@ -113,6 +123,8 @@ export interface MediaUnderstandingAnalysis {
   evidence: string[];
   /** Optional to keep previously persisted analyses readable. */
   shotLanguage?: MediaShotLanguage;
+  /** Model-estimated ranges anchored to supplied keyframes; not motion tracking. */
+  temporalSegments?: MediaTemporalSegment[];
 }
 
 export interface MediaUnderstandingResponse {
