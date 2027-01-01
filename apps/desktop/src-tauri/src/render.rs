@@ -314,8 +314,11 @@ fn build_ffmpeg_filter_graph(
         let visual_type = json_string(transition, "visualType")?;
         let transition_duration = json_number(transition, "durationMs")?;
         let audio_type = json_string(transition, "audioType")?;
-        if !matches!(visual_type, "cut" | "match-cut") || transition_duration > 0.0 || audio_type == "crossfade" {
-            return Err("当前 FFmpeg 合成切片仅支持硬切/Match Cut；Dissolve、Fade 和音频 Crossfade 暂不执行。".into());
+        if !matches!(visual_type, "cut" | "match-cut") || (transition_duration > 0.0 && audio_type != "crossfade") {
+            return Err("当前 FFmpeg 合成切片仅支持硬切/Match Cut；Dissolve 和 Fade 暂不执行。".into());
+        }
+        if audio_type == "crossfade" && transition_duration <= 0.0 {
+            return Err("音频 Crossfade 必须设置正数时长。".into());
         }
     }
 
