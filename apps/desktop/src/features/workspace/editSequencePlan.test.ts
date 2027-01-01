@@ -91,13 +91,13 @@ describe("multi-track edit sequence plan", () => {
     expect(plan.audio.map((clip) => clip.timelineStartMs)).toEqual([0, 3_000]);
     expect(plan.subtitles.map((cue) => cue.startMs)).toEqual([0, 3_000]);
     expect(plan.transitions).toEqual(document.transitions);
-    expect(plan.readyForRender).toBe(true);
+    expect(plan.compositionComplete).toBe(true);
   });
 
   it("marks unresolved visual and audio sources as pending instead of pretending render-ready", () => {
     const plan = buildEditSequencePlan(documentWith([shot("one", 3_000)]));
     expect(plan.shots[0]!.sourceStatus).toBe("pending");
-    expect(plan.readyForRender).toBe(false);
+    expect(plan.compositionComplete).toBe(false);
     expect(plan.warnings.join(" ")).toContain("Visual 待匹配");
     expect(plan.warnings.join(" ")).toContain("Audio 配音待生成");
   });
@@ -111,7 +111,7 @@ describe("multi-track edit sequence plan", () => {
     });
     document.segments[0]!.shots[0]!.composition!.visual[0]!.durationMs = -1;
     const plan = buildEditSequencePlan(document);
-    expect(plan.readyForRender).toBe(false);
+    expect(plan.compositionComplete).toBe(false);
     expect(plan.warnings.join(" ")).toContain("Visual 时间或播放速度无效");
     expect(plan.warnings.join(" ")).toContain("不存在的镜头");
     expect(plan.warnings.join(" ")).toContain("重复转场");
@@ -122,7 +122,7 @@ describe("multi-track edit sequence plan", () => {
     document.segments[0]!.shots[0]!.composition!.visual = [];
     const plan = buildEditSequencePlan(document);
     expect(plan.shots[0]!.sourceStatus).toBe("empty");
-    expect(plan.readyForRender).toBe(false);
+    expect(plan.compositionComplete).toBe(false);
     expect(plan.warnings.join(" ")).toContain("缺少 Visual");
   });
 
