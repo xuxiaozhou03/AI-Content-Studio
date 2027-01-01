@@ -1,7 +1,7 @@
 import type { ScriptDocument, ScriptShot } from "../script-studio/model";
 import { resolveShotComposition } from "../script-studio/model";
 
-export type ReviewEditField = "script" | "subtitle";
+export type ReviewEditField = "script" | "subtitle" | "visual-source";
 
 export interface ReviewEditProposal {
   id: string;
@@ -12,6 +12,9 @@ export interface ReviewEditProposal {
   expectedBefore: string;
   proposedAfter: string;
   rationale: string;
+  sourceMediaId?: string;
+  sourceStartMs?: number;
+  sourceEndMs?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -32,6 +35,7 @@ export function parseReviewEditProposal(
   shotId: string,
   shot: ScriptShot,
   durationMs: number,
+  availableVideoAssets: Array<{ id: string; durationMs: number | null }>=[],
 ): ReviewEditProposal | null {
   const normalized = raw.trim().replace(/^\u0060{3}(?:json)?\s*/i, "").replace(/\s*\u0060{3}$/, "");
   let value: unknown;
@@ -40,7 +44,7 @@ export function parseReviewEditProposal(
   } catch {
     return null;
   }
-  if (!isRecord(value) || (value.field !== "script" && value.field !== "subtitle")) return null;
+  if (!isRecord(value) || (value.field !== "script" && value.field !== "subtitle" && value.field !== "visual-source")) return null;
   const field = value.field;
   const itemId = boundedText(value.itemId, 160);
   const expectedBefore = exactText(value.expectedBefore, 2_000);
@@ -49,6 +53,33 @@ export function parseReviewEditProposal(
   if (!itemId || !expectedBefore || !proposedAfter || !rationale || expectedBefore === proposedAfter) return null;
 
   const composition = resolveShotComposition(shot, durationMs);
+  if (field === "visual-source") {
+    const sourceMediaId = boundedText(value.sourceMediaId, 160);
+    const sourceStartMs = value.sourceStartMs;
+    const sourceEndMs = value.sourceEndMs;
+    const targetClip = composition.visual.find((clip) => clip.id === itemId);
+    const asset = availableVideoAssets.find((candidate) => candidate.id === sourceMediaId);
+    if (
+      !targetClip ||
+      !asset ||
+      !Number.isFinite(asset.durationMs) ||
+      !Number.isFinite(sourceStartMs) ||
+      !Number.isFinite(sourceEndMs) ||
+      (sourceStartMs as number) < 0 ||
+      (sourceEndMs as number) <= (sourceStartMs as number) ||
+      (sourceEndMs as number) > (asset.durationMs as number) ||
+      expectedBefore !== JSON.stringify(targetClip.source) ||
+      (targetClip.source.kind === "media" && targetClip.source.mediaId === sourceMediaId)
+    ) return null;
+    return {
+      id: `review-edit-${findingId}-${shotId}-${itemId}`,
+      findingId, shotId, field, itemId, expectedBefore, proposedAfter, rationale,
+      sourceMediaId,
+      sourceStartMs: sourceStartMs as number,
+      sourceEndMs: sourceEndMs as number,
+    };
+  }
+
   const targetExists = field === "script"
     ? composition.script.some((line) => line.id === itemId && line.text === expectedBefore) &&
       !composition.audio.some((clip) =>
@@ -83,6 +114,18 @@ export function applyReviewEditProposal(
       if (shot.id !== proposal.shotId || applied) return shot;
       const durationMs = Math.max(1, Math.round(segment.durationSeconds * 1_000));
       const composition = resolveShotComposition(shot, durationMs);
+
+      if (proposal.field === "visual-source") {
+        const index = composition.visual.findIndex(
+          (clip) => clip.id === proposal.itemId && JSON.stringify(clip.source) === proposal.expectedBefore,
+        );
+        if (index < 0 || !proposal.sourceMediaId || proposal.sourceStartMs === undefined || proposal.sourceEndMs === undefined) return shot;
+        const visual = composition.visual.map((clip, clipIndex) => clipIndex === index
+          ? { ...clip, source: { kind: "media" as const, mediaId: proposal.sourceMediaId!, mediaKind: "video" as const, sourceStartMs: proposal.sourceStartMs, sourceEndMs: proposal.sourceEndMs } }
+          : clip);
+        applied = true;
+        return { ...shot, visual: visual.map((clip) => clip.source.kind === "unresolved" ? clip.source.searchIntent : clip.source.kind === "media" ? clip.source.mediaId : "").join("\\n"), composition: { ...composition, visual } };
+      }
 
       if (proposal.field === "script") {
         const index = composition.script.findIndex(
