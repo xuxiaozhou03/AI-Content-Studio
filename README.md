@@ -12,7 +12,7 @@ P0-00 正式桌面骨架采用 Tauri 2 / Rust、React + TypeScript + Vite、Pyth
 
 ## 快速开始
 
-参见 docs/DEVELOPMENT.md。环境要求包括 Rust、Node.js 22、pnpm 10.12.1、Python 3.11+ 和 Tauri macOS prerequisites。在线视频素材发现首期使用 Pexels API；配置方式、来源署名和能力边界见 [在线素材发现](docs/online-stock-footage-discovery.md)，需要在启动桌面 Runtime 的环境中设置 `PEXELS_API_KEY`。
+参见 docs/DEVELOPMENT.md。环境要求包括 Rust、Node.js 22、pnpm 10.12.1、Python 3.11+ 和 Tauri macOS prerequisites。在线视频素材发现首期使用 Pexels API；配置方式、来源署名和能力边界见 [在线素材发现](docs/online-stock-footage-discovery.md)，至少需要在启动桌面 Runtime 的环境中设置 `PEXELS_API_KEY` 或 `PIXABAY_API_KEY`；也可以同时配置以聚合两个网站的候选。
 
 ```sh
 pnpm install
