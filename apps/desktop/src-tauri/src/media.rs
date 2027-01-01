@@ -50,15 +50,15 @@ pub struct MediaProbeSummary {
     pub(crate) duration_ms: Option<u64>,
     pub(crate) width: Option<u32>,
     pub(crate) height: Option<u32>,
-    frame_rate: Option<f64>,
-    video_codec: Option<String>,
-    audio_codec: Option<String>,
-    sample_rate: Option<u32>,
-    channels: Option<u32>,
+    pub(crate) frame_rate: Option<f64>,
+    pub(crate) video_codec: Option<String>,
+    pub(crate) audio_codec: Option<String>,
+    pub(crate) sample_rate: Option<u32>,
+    pub(crate) channels: Option<u32>,
     pub(crate) has_video: bool,
     pub(crate) has_audio: bool,
     pub(crate) format_name: Option<String>,
-    probed_at_ms: u64,
+    pub(crate) probed_at_ms: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
