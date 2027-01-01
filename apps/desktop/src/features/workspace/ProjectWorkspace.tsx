@@ -9,7 +9,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
-import type { PreparedRenderJob, RenderExecutionResult } from "@studio/contracts";
+import type {
+  MediaUnderstandingAnalysis,
+  PreparedRenderJob,
+  RenderExecutionResult,
+} from "@studio/contracts";
 import type { ScriptDocument } from "../script-studio/model";
 import { getAgentProviders, understandMediaFrames } from "../../services/runtime";
 import {
@@ -17,6 +21,7 @@ import {
   analyzeProjectMediaQuality,
   detectProjectMediaScenes,
   saveProjectMediaShotUnderstanding,
+  confirmProjectMediaShotUnderstanding,
   getMediaTranscriptionStatus,
   extractProjectMediaThumbnails,
   importProjectMedia,
@@ -133,6 +138,8 @@ export function ProjectWorkspace({
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
   const [qualityAnalyzingIds, setQualityAnalyzingIds] = useState<string[]>([]);
   const [understandingIds, setUnderstandingIds] = useState<string[]>([]);
+  const [understandingDrafts, setUnderstandingDrafts] = useState<Record<string, MediaUnderstandingAnalysis>>({});
+  const [reviewSavingIds, setReviewSavingIds] = useState<string[]>([]);
   const [transcribingIds, setTranscribingIds] = useState<string[]>([]);
   const [transcriptionStatus, setTranscriptionStatus] = useState<MediaTranscriptionStatus | null>(
     null,
@@ -481,6 +488,63 @@ export function ProjectWorkspace({
     } finally {
       setUnderstandingIds((current) => current.filter((id) => id !== mediaId));
     }
+  }
+
+  async function confirmShotUnderstanding(mediaId: string) {
+    const asset = mediaAssets.find((item) => item.id === mediaId);
+    if (!asset?.shotUnderstanding) return;
+    const reviewedAnalysis =
+      understandingDrafts[mediaId] ??
+      asset.shotUnderstanding.humanReview?.reviewedAnalysis ??
+      asset.shotUnderstanding.analysis;
+    setMediaError(null);
+    setMediaMessage(null);
+    setReviewSavingIds((current) => (current.includes(mediaId) ? current : [...current, mediaId]));
+    try {
+      const updatedAsset = await confirmProjectMediaShotUnderstanding(
+        project.id,
+        mediaId,
+        reviewedAnalysis,
+      );
+      setMediaAssets((current) =>
+        current.map((item) => (item.id === mediaId ? updatedAsset : item)),
+      );
+      setUnderstandingDrafts((current) => {
+        const next = { ...current };
+        delete next[mediaId];
+        return next;
+      });
+      setMediaMessage("人工确认已保存；模型原始理解与来源信息保持不变。");
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "保存人工确认失败。");
+    } finally {
+      setReviewSavingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  function updateUnderstandingDraft(
+    mediaId: string,
+    key: keyof MediaUnderstandingAnalysis,
+    value: string,
+  ) {
+    const asset = mediaAssets.find((item) => item.id === mediaId);
+    if (!asset?.shotUnderstanding) return;
+    const base =
+      understandingDrafts[mediaId] ??
+      asset.shotUnderstanding.humanReview?.reviewedAnalysis ??
+      asset.shotUnderstanding.analysis;
+    const listField = key !== "shotSummary" && key !== "confidence";
+    const parsed = value
+      .split(/[，,、;；\\n]/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    setUnderstandingDrafts((current) => ({
+      ...current,
+      [mediaId]: {
+        ...base,
+        [key]: listField ? parsed : key === "confidence" ? Number(value) : value,
+      } as MediaUnderstandingAnalysis,
+    }));
   }
 
   async function transcribeAudio(mediaId: string) {
@@ -848,8 +912,98 @@ export function ProjectWorkspace({
                           <small>画面：{asset.shotUnderstanding.analysis.visualDetails.join("、")}</small>
                         )}
                         {asset.shotUnderstanding.analysis.evidence.length > 0 && (
-                          <small>可见证据：{asset.shotUnderstanding.analysis.evidence.join("；")}</small>
+                          <small>模型证据：{asset.shotUnderstanding.analysis.evidence.join("；")}</small>
                         )}
+                        <div className="project-media-shot-review">
+                          <strong>
+                            {asset.shotUnderstanding.humanReview ? "人工确认版本" : "人工校对"}
+                          </strong>
+                          <small>
+                            模型原始结果保留不变。可修改摘要和标签后确认；叙事用途请使用 opening / evidence / emotion / transition / ending / atmosphere / unknown。
+                          </small>
+                          {(() => {
+                            const draft =
+                              understandingDrafts[asset.id] ??
+                              asset.shotUnderstanding.humanReview?.reviewedAnalysis ??
+                              asset.shotUnderstanding.analysis;
+                            return (
+                              <>
+                                <label>
+                                  镜头摘要
+                                  <textarea
+                                    value={draft.shotSummary}
+                                    onChange={(event) =>
+                                      updateUnderstandingDraft(asset.id, "shotSummary", event.target.value)
+                                    }
+                                    rows={2}
+                                  />
+                                </label>
+                                <label>
+                                  主体（用顿号或逗号分隔）
+                                  <input
+                                    value={draft.subjects.join("、")}
+                                    onChange={(event) =>
+                                      updateUnderstandingDraft(asset.id, "subjects", event.target.value)
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  动作
+                                  <input
+                                    value={draft.actions.join("、")}
+                                    onChange={(event) =>
+                                      updateUnderstandingDraft(asset.id, "actions", event.target.value)
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  画面细节
+                                  <input
+                                    value={draft.visualDetails.join("、")}
+                                    onChange={(event) =>
+                                      updateUnderstandingDraft(asset.id, "visualDetails", event.target.value)
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  叙事用途
+                                  <input
+                                    value={draft.narrativeRoles.join("、")}
+                                    onChange={(event) =>
+                                      updateUnderstandingDraft(asset.id, "narrativeRoles", event.target.value)
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  可见证据
+                                  <input
+                                    value={draft.evidence.join("、")}
+                                    onChange={(event) =>
+                                      updateUnderstandingDraft(asset.id, "evidence", event.target.value)
+                                    }
+                                  />
+                                </label>
+                              </>
+                            );
+                          })()}
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            disabled={reviewSavingIds.includes(asset.id)}
+                            onClick={() => void confirmShotUnderstanding(asset.id)}
+                          >
+                            {reviewSavingIds.includes(asset.id)
+                              ? "保存中…"
+                              : asset.shotUnderstanding.humanReview
+                                ? "更新人工确认"
+                                : "确认这份镜头理解"}
+                          </button>
+                          {asset.shotUnderstanding.humanReview && (
+                            <small>
+                              最近确认：{new Date(asset.shotUnderstanding.humanReview.reviewedAtMs).toLocaleString()}
+                            </small>
+                          )}
+                        </div>
                       </div>
                     )}
                     {asset.qualityAnalysis && (
