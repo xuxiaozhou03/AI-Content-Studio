@@ -1,5 +1,7 @@
 import { resolveShotComposition, type ScriptDocument, type ScriptShot, type ShotTransition } from "../script-studio/model";
-import { getShotCompositionIssues, type AudioClip,
+import { getShotCompositionIssues } from "../script-studio/shot-composition";
+import type {
+  AudioClip,
   ShotComposition,
   ShotScriptLine,
   SubtitleCue,

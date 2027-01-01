@@ -1,6 +1,5 @@
 import type { MediaAssetSummary } from "../../services/mediaLibrary";
 import { resolveShotComposition, type ScriptDocument, type ScriptShot } from "../script-studio/model";
-import { createShotCompositionPlan } from "../script-studio/shot-composition";
 
 export interface ShotMatchRequest {
   shotId: string;
