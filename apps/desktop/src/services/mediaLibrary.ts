@@ -467,6 +467,19 @@ export async function prepareProjectRenderJob(
   });
 }
 
+export async function sampleProjectRenderOutputFrames(
+  jobId: string,
+  frameCount = 8,
+): Promise<MediaSceneThumbnailSummary[]> {
+  if (!isTauri()) {
+    throw new Error("成片抽帧仅在桌面应用中可用。");
+  }
+  return invoke<MediaSceneThumbnailSummary[]>("render_sample_output_frames", {
+    jobId,
+    frameCount,
+  });
+}
+
 export async function executeProjectRenderJob(jobId: string): Promise<RenderExecutionResult> {
   if (!isTauri()) {
     throw new Error("渲染执行仅在桌面应用中可用。");
