@@ -18,7 +18,6 @@ const MAX_FFMPEG_VERSION_BYTES: usize = 16 * 1024;
 #[serde(rename_all = "camelCase")]
 pub struct PrepareRenderJobRequest {
     project_id: String,
-    media_ids: Vec<String>,
     output_file_name: String,
     render_plan: serde_json::Value,
 }
@@ -42,6 +41,7 @@ pub struct PreparedRenderJob {
     created_at_ms: u64,
     ffmpeg_version: String,
     output_path: String,
+    duration_ms: u64,
     inputs: Vec<PreparedRenderInput>,
     limitations: Vec<String>,
 }
@@ -57,7 +57,6 @@ struct RenderJobManifest {
     ffmpeg_path: PathBuf,
     ffmpeg_version: String,
     output_path: PathBuf,
-    input_paths: Vec<PathBuf>,
     media_ids: Vec<String>,
     video_input_paths: Vec<PathBuf>,
     audio_input_paths: Vec<PathBuf>,
@@ -89,7 +88,6 @@ struct ValidatedRenderPlan {
     media_ids: Vec<String>,
     video_media_ids: Vec<String>,
     audio_media_ids: Vec<String>,
-    duration_ms: u64,
 }
 
 fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan, String> {
@@ -214,6 +212,9 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
             return Err(format!("Render Plan 包含重复素材标识 {id}。"));
         }
     }
+    if declared_ids.len() > MAX_RENDER_INPUTS {
+        return Err(format!("渲染输入数量不能超过 {MAX_RENDER_INPUTS} 项。"));
+    }
     if declared_ids != all_ids {
         return Err("Render Plan mediaIds 与视频/音频轨道引用不一致。".into());
     }
@@ -244,18 +245,6 @@ fn validate_output_file_name(value: &str) -> Result<(), String> {
 fn validate_request(request: &PrepareRenderJobRequest) -> Result<(), String> {
     if request.project_id.trim().is_empty() || request.project_id.len() > 256 {
         return Err("项目标识无效。".into());
-    }
-    if request.media_ids.is_empty() || request.media_ids.len() > MAX_RENDER_INPUTS {
-        return Err(format!("渲染输入数量必须在 1 到 {MAX_RENDER_INPUTS} 项之间。"));
-    }
-    let mut unique_ids = std::collections::HashSet::new();
-    for media_id in &request.media_ids {
-        if media_id.trim().is_empty()
-            || media_id.len() > 256
-            || !unique_ids.insert(media_id)
-        {
-            return Err("渲染输入包含空素材标识、过长标识或重复素材。".into());
-        }
     }
     validate_output_file_name(&request.output_file_name)?;
     validate_render_plan(&request.render_plan).map(|_| ())
@@ -364,6 +353,7 @@ pub fn render_prepare_job(
         created_at_ms,
         ffmpeg_version: version,
         output_path: output_path.to_string_lossy().into_owned(),
+        duration_ms: validated_plan.duration_ms,
         inputs: video_inputs.into_iter().chain(audio_inputs).map(|input| PreparedRenderInput {
             media_id: input.id,
             name: input.name,
@@ -380,7 +370,36 @@ pub fn render_prepare_job(
 
 #[cfg(test)]
 mod tests {
-    use super::{validate_output_file_name, validate_request, PrepareRenderJobRequest};
+    use super::{
+        validate_output_file_name, validate_render_plan, validate_request,
+        PrepareRenderJobRequest,
+    };
+    use serde_json::json;
+
+    fn valid_plan() -> serde_json::Value {
+        json!({
+            "schemaVersion": 1,
+            "compositionSchemaVersion": 2,
+            "durationMs": 4000,
+            "mediaIds": ["video-1", "audio-1"],
+            "shots": [{"shotId": "shot-1", "timelineStartMs": 0, "durationMs": 4000}],
+            "script": [],
+            "video": [{
+                "id": "visual-1", "shotId": "shot-1", "mediaId": "video-1",
+                "sourceStartMs": 1000, "sourceEndMs": 5000,
+                "timelineStartMs": 0, "durationMs": 4000, "playbackRate": 1,
+                "crop": {"x": 0, "y": 0, "width": 1, "height": 1}
+            }],
+            "audio": [{
+                "id": "voice-1", "shotId": "shot-1", "mediaId": "audio-1",
+                "kind": "voiceover", "sourceStartMs": 0, "sourceEndMs": 4000,
+                "timelineStartMs": 0, "durationMs": 4000,
+                "gainDb": 0, "fadeInMs": 0, "fadeOutMs": 0, "scriptLineIds": []
+            }],
+            "subtitles": [],
+            "transitions": []
+        })
+    }
 
     #[test]
     fn accepts_a_safe_mp4_file_name() {
@@ -390,39 +409,49 @@ mod tests {
     #[test]
     fn rejects_path_traversal_and_non_mp4_names() {
         for name in [
-            "../episode.mp4",
-            ".hidden.mp4",
-            "folder/episode.mp4",
-            "episode.mov",
-            "a..b.mp4",
+            "../episode.mp4", ".hidden.mp4", "folder/episode.mp4",
+            "episode.mov", "a..b.mp4",
         ] {
             assert!(validate_output_file_name(name).is_err(), "accepted {name}");
         }
     }
 
     #[test]
-    fn rejects_duplicate_media_ids() {
-        let request = PrepareRenderJobRequest {
-            project_id: "project-1".into(),
-            media_ids: vec!["media-1".into(), "media-1".into()],
-            output_file_name: "episode.mp4".into(),
-        };
-        assert!(validate_request(&request).is_err());
+    fn validates_a_complete_versioned_render_plan() {
+        let plan = valid_plan();
+        let validated = validate_render_plan(&plan).expect("valid plan");
+        assert_eq!(validated.duration_ms, 4000);
+        assert_eq!(validated.video_media_ids, vec!["video-1"]);
+        assert_eq!(validated.audio_media_ids, vec!["audio-1"]);
     }
 
     #[test]
-    fn rejects_empty_or_oversized_input_lists() {
-        let empty = PrepareRenderJobRequest {
+    fn rejects_source_ranges_that_disagree_with_playback_rate() {
+        let mut plan = valid_plan();
+        plan["video"][0]["sourceEndMs"] = json!(4500);
+        assert!(validate_render_plan(&plan).is_err());
+    }
+
+    #[test]
+    fn rejects_media_id_sets_that_do_not_match_the_tracks() {
+        let mut plan = valid_plan();
+        plan["mediaIds"] = json!(["video-1"]);
+        assert!(validate_render_plan(&plan).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_project_and_plan_requests() {
+        let request = PrepareRenderJobRequest {
             project_id: "project-1".into(),
-            media_ids: vec![],
             output_file_name: "episode.mp4".into(),
+            render_plan: valid_plan(),
         };
-        assert!(validate_request(&empty).is_err());
-        let too_many = PrepareRenderJobRequest {
-            project_id: "project-1".into(),
-            media_ids: (0..=100).map(|index| format!("media-{index}")).collect(),
+        assert!(validate_request(&request).is_ok());
+        let invalid = PrepareRenderJobRequest {
+            project_id: " ".into(),
             output_file_name: "episode.mp4".into(),
+            render_plan: valid_plan(),
         };
-        assert!(validate_request(&too_many).is_err());
+        assert!(validate_request(&invalid).is_err());
     }
 }

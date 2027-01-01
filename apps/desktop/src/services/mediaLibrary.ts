@@ -274,6 +274,7 @@ export interface PreparedRenderInput {
   mediaId: string;
   name: string;
   durationMs: number | null;
+  kind: "video" | "audio";
 }
 
 export interface PreparedRenderJob {
@@ -284,6 +285,7 @@ export interface PreparedRenderJob {
   createdAtMs: number;
   ffmpegVersion: string;
   outputPath: string;
+  durationMs: number;
   inputs: PreparedRenderInput[];
   limitations: string[];
 }
