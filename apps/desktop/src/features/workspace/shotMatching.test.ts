@@ -100,6 +100,17 @@ describe("script-to-media shot retrieval", () => {
     expect(request.desiredDurationMs).toBe(5000);
   });
 
+  it("does not request alternatives for a Shot whose Visual source is already resolved", () => {
+    const resolved = structuredClone(document);
+    resolved.segments[0].shots[0].composition!.visual[0].source = {
+      kind: "media",
+      mediaId: "media-existing",
+      sourceStartMs: 0,
+      sourceEndMs: 5000,
+    };
+    expect(buildShotMatchRequests(resolved)).toEqual([]);
+  });
+
   it("ranks semantically relevant analyzed footage and explains the match", () => {
     const results = matchShotRequestsToMedia(buildShotMatchRequests(document), [
       asset(),
