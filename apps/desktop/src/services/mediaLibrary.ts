@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import type { MediaUnderstandingAnalysis, MediaUnderstandingResponse } from "@studio/contracts";
 
 export type MediaAssetKind = "video" | "audio" | "image";
 export type MediaAvailability = "available" | "missing";
@@ -94,6 +95,14 @@ export interface MediaTranscriptionStatus {
   model: string | null;
 }
 
+export interface MediaShotUnderstandingSummary {
+  provider: "openai" | "anthropic";
+  model: string;
+  frameTimestampsMs: number[];
+  analysis: MediaUnderstandingAnalysis;
+  analyzedAtMs: number;
+}
+
 export interface MediaAssetSummary {
   id: string;
   projectId: string;
@@ -108,6 +117,7 @@ export interface MediaAssetSummary {
   audioAnalysis?: MediaAudioAnalysisSummary | null;
   transcription?: MediaTranscriptionSummary | null;
   qualityAnalysis?: MediaQualityAnalysisSummary | null;
+  shotUnderstanding?: MediaShotUnderstandingSummary | null;
 }
 
 export interface MediaImportResult {
@@ -166,6 +176,24 @@ export async function analyzeProjectMediaQuality(
     throw new Error("本地视频技术质量分析仅在桌面应用中可用。");
   }
   return invoke<MediaAssetSummary>("media_analyze_quality", { projectId, mediaId });
+}
+
+export async function saveProjectMediaShotUnderstanding(
+  projectId: string,
+  mediaId: string,
+  result: MediaUnderstandingResponse,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("镜头理解结果仅在桌面应用中可保存。");
+  }
+  return invoke<MediaAssetSummary>("media_save_shot_understanding", {
+    projectId,
+    mediaId,
+    provider: result.provider,
+    model: result.model,
+    frameTimestampsMs: result.frameTimestampsMs,
+    analysis: result.analysis,
+  });
 }
 
 export function isMediaAudioAnalysisAvailable(): boolean {
