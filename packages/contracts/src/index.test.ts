@@ -68,9 +68,24 @@ describe("Shot composition contract", () => {
       subtitle: [],
     };
 
+    const imageComposition: ShotComposition = {
+      ...composition,
+      visual: [
+        {
+          id: "visual-image",
+          source: { kind: "media", mediaId: "image-1", mediaKind: "image" },
+          timelineStartMs: 0,
+          durationMs: 5_000,
+          playbackRate: 1,
+          crop: { x: 0, y: 0, width: 1, height: 1 },
+        },
+      ],
+    };
+
     expect(SHOT_COMPOSITION_SCHEMA_VERSION).toBe(2);
     expect(composition.durationMs).toBe(5_000);
     expect(composition.audio).toEqual([]);
     expect(composition.subtitle).toEqual([]);
+    expect(imageComposition.visual[0]?.source.kind).toBe("media");
   });
 });
