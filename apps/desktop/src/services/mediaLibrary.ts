@@ -145,7 +145,7 @@ export interface MediaAssetSummary {
   transcription?: MediaTranscriptionSummary | null;
   qualityAnalysis?: MediaQualityAnalysisSummary | null;
   shotUnderstanding?: MediaShotUnderstandingSummary | null;
-  shots: MediaShotRecord[];
+  shots?: MediaShotRecord[];
 }
 
 export interface MediaImportResult {
