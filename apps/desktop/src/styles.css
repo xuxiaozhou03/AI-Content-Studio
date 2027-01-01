@@ -4915,6 +4915,28 @@ body {
   font-size: 10px;
 }
 
+.project-media-temporal-segments {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 9px;
+  border: 1px solid #3b3544;
+  border-radius: 7px;
+  background: #17151c;
+}
+
+.project-media-temporal-segments > strong {
+  color: #d8c8ed;
+  font-size: 11px;
+}
+
+.project-media-temporal-segments > small {
+  color: #a79daf;
+  font-size: 10px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
 .project-media-shot-review {
   display: grid;
   gap: 8px;
