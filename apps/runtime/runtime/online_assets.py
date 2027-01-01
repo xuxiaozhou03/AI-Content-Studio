@@ -131,13 +131,15 @@ def _search_pixabay(query: str, orientation: str, per_page: int) -> list[dict[st
     api_key = os.environ.get("PIXABAY_API_KEY")
     if not api_key:
         return []
-    params = urllib.parse.urlencode({
+    query_params = {
         "key": api_key,
         "q": query,
-        "orientation": "horizontal" if orientation == "landscape" else "vertical" if orientation == "portrait" else "all",
         "per_page": per_page,
         "safesearch": "true",
-    })
+    }
+    if orientation in {"landscape", "portrait"}:
+        query_params["orientation"] = "horizontal" if orientation == "landscape" else "vertical"
+    params = urllib.parse.urlencode(query_params)
     request = urllib.request.Request(
         f"{PIXABAY_SEARCH_URL}?{params}",
         headers={"User-Agent": "AI-Content-Studio/0.1"},
@@ -269,11 +271,11 @@ class _PexelsRedirectHandler(urllib.request.HTTPRedirectHandler):
 def _validate_video_url(value: Any, provider: str) -> str:
     if not isinstance(value, str) or len(value) > 4096:
         raise AgentError("invalid_download_url", "视频下载地址无效。")
-    parsed = urllib.parse.urlsplit(value)
     try:
+        parsed = urllib.parse.urlsplit(value)
         port = parsed.port
     except ValueError:
-        raise AgentError("unsafe_download_url", "视频下载地址端口无效。") from None
+        raise AgentError("unsafe_download_url", "视频下载地址格式或端口无效。") from None
     if (
         parsed.scheme != "https"
         or provider not in ALLOWED_VIDEO_HOSTS
@@ -283,7 +285,7 @@ def _validate_video_url(value: Any, provider: str) -> str:
         or port not in (None, 443)
         or not parsed.path.startswith("/video-files/" if provider == "pexels" else "/video/")
     ):
-        raise AgentError("unsafe_download_url", "只允许下载 Pexels 官方视频 CDN 提供的 HTTPS MP4 文件。")
+        raise AgentError("unsafe_download_url", "只允许下载已接入素材网站的官方 HTTPS 视频 CDN MP4 文件。")
     return value
 
 
