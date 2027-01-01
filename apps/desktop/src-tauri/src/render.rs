@@ -48,9 +48,6 @@ pub struct PreparedRenderJob {
     limitations: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 struct RenderFileSnapshot {
