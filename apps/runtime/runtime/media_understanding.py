@@ -148,7 +148,7 @@ def _call_anthropic(context: str, frames: list[dict[str, Any]]) -> tuple[str, st
         raise AgentError("provider_request_failed", "Anthropic 镜头理解请求失败。", 502) from error
     except (urllib.error.URLError, TimeoutError):
         raise AgentError("provider_unreachable", "无法连接 Anthropic 服务。", 502) from None
-    text = "\\n".join(
+    text = "\n".join(
         block.get("text", "") for block in result.get("content", [])
         if isinstance(block, dict) and block.get("type") == "text"
     ).strip()
