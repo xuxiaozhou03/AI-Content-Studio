@@ -720,7 +720,7 @@ fn encode_review_frame(bytes: &[u8]) -> String {
 }
 
 #[tauri::command]
-pub fn render_sample_output_frames(
+pub async fn render_sample_output_frames(
     app: tauri::AppHandle,
     job_id: String,
     frame_count: usize,
@@ -751,27 +751,30 @@ pub fn render_sample_output_frames(
     let timestamps: Vec<u64> = (0..frame_count)
         .map(|index| duration_ms.saturating_mul(index as u64 + 1) / (frame_count as u64 + 1))
         .collect();
-    let mut frames = Vec::with_capacity(frame_count);
-    for timestamp_ms in timestamps {
-        let output = Command::new(&ffmpeg)
-            .args([
-                "-hide_banner", "-loglevel", "error", "-nostdin", "-ss",
-                &format!("{:.3}", timestamp_ms as f64 / 1000.0),
-                "-i", output_path.to_string_lossy().as_ref(),
-                "-frames:v", "1", "-vf", "scale=960:-2",
-                "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
-            ])
-            .output()
-            .map_err(|error| format!("无法启动 FFmpeg 成片抽帧：{error}"))?;
-        if !output.status.success() || output.stdout.is_empty() || output.stdout.len() > 500_000 {
-            return Err(format!("成片在 {} ms 处抽帧失败或图像超出限制。", timestamp_ms));
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut frames = Vec::with_capacity(frame_count);
+        for timestamp_ms in timestamps {
+            let seek_seconds = format!("{:.3}", timestamp_ms as f64 / 1000.0);
+            let output = Command::new(&ffmpeg)
+                .args([
+                    "-hide_banner", "-loglevel", "error", "-nostdin", "-ss",
+                    seek_seconds.as_str(),
+                    "-i", output_path.to_string_lossy().as_ref(),
+                    "-frames:v", "1", "-vf", "scale=960:-2",
+                    "-q:v", "6", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
+                ])
+                .output()
+                .map_err(|error| format!("无法启动 FFmpeg 成片抽帧：{error}"))?;
+            if !output.status.success() || output.stdout.is_empty() || output.stdout.len() > 500_000 {
+                return Err(format!("成片在 {} ms 处抽帧失败或图像超出限制。", timestamp_ms));
+            }
+            frames.push(RenderReviewFrame {
+                timestamp_ms,
+                data_url: format!("data:image/jpeg;base64,{}", encode_review_frame(&output.stdout)),
+            });
         }
-        frames.push(RenderReviewFrame {
-            timestamp_ms,
-            data_url: format!("data:image/jpeg;base64,{}", encode_review_frame(&output.stdout)),
-        });
-    }
-    Ok(frames)
+        Ok(frames)
+    }).await.map_err(|error| format!("成片抽帧任务异常：{error}"))?
 }
 
 #[tauri::command]
