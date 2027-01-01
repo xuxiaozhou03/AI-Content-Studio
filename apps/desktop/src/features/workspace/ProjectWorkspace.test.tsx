@@ -20,6 +20,7 @@ const {
   probeProjectMedia,
   transcribeProjectMediaAudio,
   saveProjectMediaShotUnderstanding,
+  confirmProjectMediaShotUnderstanding,
   getAgentProviders,
   understandMediaFrames,
 } = vi.hoisted(() => ({
@@ -39,6 +40,7 @@ const {
   getMediaTranscriptionStatus: vi.fn(),
   transcribeProjectMediaAudio: vi.fn(),
   saveProjectMediaShotUnderstanding: vi.fn(),
+  confirmProjectMediaShotUnderstanding: vi.fn(),
   probeProjectMedia: vi.fn(),
   getAgentProviders: vi.fn(),
   understandMediaFrames: vi.fn(),
@@ -67,6 +69,7 @@ vi.mock("../../services/mediaLibrary", () => ({
   getMediaTranscriptionStatus,
   transcribeProjectMediaAudio,
   saveProjectMediaShotUnderstanding,
+  confirmProjectMediaShotUnderstanding,
 }));
 
 const project = {
@@ -133,6 +136,7 @@ describe("ProjectWorkspace media library", () => {
     getAgentProviders.mockReset();
     understandMediaFrames.mockReset();
     saveProjectMediaShotUnderstanding.mockReset();
+    confirmProjectMediaShotUnderstanding.mockReset();
   });
 
 
@@ -246,6 +250,48 @@ describe("ProjectWorkspace media library", () => {
         { timestampMs: 5_000, dataUrl: "data:image/jpeg;base64,ZmFrZTI=" },
       ],
     });
+
+    confirmProjectMediaShotUnderstanding.mockResolvedValue({
+      ...mediaAsset,
+      shotUnderstanding: {
+        provider: "openai",
+        model: "vision-model",
+        promptVersion: "shot-understanding-v1",
+        frameTimestampsMs: [1_000, 5_000],
+        analyzedAtMs: 1_800_000_000_100,
+        analysis: {
+          shotSummary: "一名行人穿过街道。",
+          subjects: ["行人"],
+          actions: ["行走"],
+          visualDetails: ["街道"],
+          narrativeRoles: ["atmosphere"],
+          confidence: 0.8,
+          evidence: ["画面中可见行人。"],
+        },
+        humanReview: {
+          reviewedAnalysis: {
+            shotSummary: "人工确认：行人穿过街道。",
+            subjects: ["行人"],
+            actions: ["穿过街道"],
+            visualDetails: ["街道"],
+            narrativeRoles: ["evidence"],
+            confidence: 0.8,
+            evidence: ["画面中可见行人。"],
+          },
+          reviewedAtMs: 1_800_000_000_200,
+        },
+      },
+    });
+    fireEvent.change(screen.getByLabelText("镜头摘要"), {
+      target: { value: "人工确认：行人穿过街道。" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "确认这份镜头理解" }));
+    expect(confirmProjectMediaShotUnderstanding).toHaveBeenCalledWith(
+      project.id,
+      mediaAsset.id,
+      expect.objectContaining({ shotSummary: "人工确认：行人穿过街道。" }),
+    );
+    expect(await screen.findByText("人工确认版本")).toBeInTheDocument();
   });
 
   it("keeps local file import disabled in browser preview mode", async () => {
