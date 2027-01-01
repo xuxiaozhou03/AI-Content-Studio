@@ -475,7 +475,7 @@ export function ProjectWorkspace({
           "只允许 field 为 script、subtitle 或 visual-source。visual-source 只能替换目标 Visual Clip 的视频素材和源片段区间；不得改变 Clip 的时间线位置、时长、播放速度、裁切、其他 Visual、Audio、字幕或镜头顺序。不得生成多个改动。",
           "Script/Subtitle 的 itemId 必须从输入结构中原样选择；仅当 composition.subtitle 为空且 legacySubtitle 非空时，subtitle 可用 legacy。expectedBefore 必须逐字复制目标原文。visual-source 的 itemId 必须是 composition.visual[].id，expectedBefore 必须是该 Clip 当前 source 对象的 JSON 字符串；sourceMediaId 必须来自 availableVideoAssets，sourceStartMs/sourceEndMs 必须落在该素材时长内，且源区间长度不得短于 Clip.durationMs * playbackRate。visual-source 输出还需 sourceMediaId、sourceStartMs、sourceEndMs，proposedAfter 写清替换后的素材名称。不得改动时间线参数。",
           "若没有明确且安全的 Script/Subtitle 目标，返回 {\"notApplicable\":true,\"reason\":\"...\"}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
-          "严格 JSON 输出：{field,itemId,expectedBefore,proposedAfter,rationale}；visual-source 另含 sourceMediaId/sourceStartMs/sourceEndMs。无安全方案返回 {\\"notApplicable\\":true,\\"reason\\":\\"...\\"}。不要 Markdown，不要直接修改项目。",
+          "严格 JSON 输出字段：field、itemId、expectedBefore、proposedAfter、rationale；visual-source 另含 sourceMediaId、sourceStartMs、sourceEndMs。无安全方案时返回包含 notApplicable=true 与 reason 的 JSON 对象。不要 Markdown，不要直接修改项目。",
         ].join("\n"),
         context: JSON.stringify({
           finding: {
