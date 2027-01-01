@@ -52,8 +52,8 @@ export function parseNarrationReviewReport(
     if (typeof startMs !== "number" || typeof endMs !== "number" ||
         !Number.isFinite(startMs) || !Number.isFinite(endMs) ||
         startMs < 0 || endMs <= startMs || endMs > plan.durationMs) return;
-    const issue = text(item.issue);
-    const suggestion = text(item.suggestion);
+    const issue = text(item.issue).slice(0, 600);
+    const suggestion = text(item.suggestion).slice(0, 1_000);
     if (!issue || !suggestion) return;
     const overlapping = plan.shots
       .filter((shot) => startMs < shot.timelineStartMs + shot.durationMs && endMs > shot.timelineStartMs)
@@ -67,8 +67,8 @@ export function parseNarrationReviewReport(
       startMs,
       endMs,
       issue,
-      scriptReference: text(item.scriptReference),
-      transcriptEvidence: text(item.transcriptEvidence),
+      scriptReference: text(item.scriptReference).slice(0, 300),
+      transcriptEvidence: text(item.transcriptEvidence).slice(0, 800),
       suggestion,
       relatedShotIds: overlapping,
       primaryShotId: overlapping.length === 1 ? overlapping[0]! : null,
@@ -79,10 +79,10 @@ export function parseNarrationReviewReport(
     summary: text(value.summary),
     findings,
     unmatchedScript: Array.isArray(value.unmatchedScript)
-      ? value.unmatchedScript.filter((item): item is string => typeof item === "string").slice(0, 40)
+      ? value.unmatchedScript.filter((item): item is string => typeof item === "string").slice(0, 40).map((item) => item.slice(0, 500))
       : [],
     extraTranscript: Array.isArray(value.extraTranscript)
-      ? value.extraTranscript.filter((item): item is string => typeof item === "string").slice(0, 40)
+      ? value.extraTranscript.filter((item): item is string => typeof item === "string").slice(0, 40).map((item) => item.slice(0, 500))
       : [],
   };
 }
