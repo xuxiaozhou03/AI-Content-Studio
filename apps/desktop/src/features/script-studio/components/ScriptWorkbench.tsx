@@ -290,14 +290,14 @@ export function ScriptWorkbench({
                           </div>
                           <small className="shot-composition-note">
                             {compositionIssues.length > 0
-                              ? "当前仍有素材或音频待处理；该计划尚不是可播放成片。"
+                              ? "当前仍有素材或声音来源待处理；该计划尚不是可播放成片。"
                               : "素材与声音已关联；仍需由本地合成引擎生成可播放成片。"}
                           </small>
                       </div>
                       <div className="segment-shot-asset-status">
                         <span>生产状态</span>
                         <strong>
-                          结构化计划已建立 · 等待素材与音频就绪
+                          结构化计划已建立 · 等待素材匹配与必要声音处理
                         </strong>
                         <small>素材来源、时间区间与处理参数由生产引擎内部记录。</small>
                       </div>
