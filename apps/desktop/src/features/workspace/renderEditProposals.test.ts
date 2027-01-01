@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveShotComposition } from "../script-studio/model";
 import type { ScriptDocument } from "../script-studio/model";
 import { applyReviewEditProposal, parseReviewEditProposal } from "./renderEditProposals";
 
@@ -102,7 +103,7 @@ describe("creator-confirmed render review edits", () => {
 
   it("proposes an existing video source replacement without changing clip geometry", () => {
     const shot = document.segments[0]!.shots[0]!;
-    const source = shot.composition!.visual[0]!.source;
+    const source = resolveShotComposition(shot, 5_000).visual[0]!.source;
     const assets = [{ id: "media-2", name: "城市夜景.mp4", durationMs: 12_000 }];
     const proposal = parseReviewEditProposal(JSON.stringify({
       field: "visual-source",
