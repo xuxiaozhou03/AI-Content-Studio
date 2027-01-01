@@ -614,9 +614,7 @@ fn extract_scene_thumbnail(
     if output.stdout.len() < 4 || output.stdout.len() > MAX_THUMBNAIL_BYTES {
         return Err("关键帧图片为空或超过 128 KB 安全限制。".into());
     }
-    if !output.stdout.starts_with(&[0xff, 0xd8])
-        || !output.stdout.ends_with(&[0xff, 0xd9])
-    {
+    if !output.stdout.starts_with(&[0xff, 0xd8]) || !output.stdout.ends_with(&[0xff, 0xd9]) {
         return Err("FFmpeg 返回的关键帧不是有效 JPEG 图片。".into());
     }
     Ok(output.stdout)
@@ -632,8 +630,7 @@ fn is_safe_thumbnail_file_name(file_name: &str) -> bool {
 }
 
 fn encode_base64(bytes: &[u8]) -> String {
-    const TABLE: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut encoded = String::with_capacity(bytes.len().div_ceil(3) * 4);
 
     for chunk in bytes.chunks(3) {
@@ -710,14 +707,16 @@ pub fn media_extract_scene_thumbnails(
 
     let extraction = (|| -> Result<(), String> {
         for (thumbnail_index, scene_index) in
-            sample_scene_indices(updated_analysis.scene_changes.len()).into_iter().enumerate()
+            sample_scene_indices(updated_analysis.scene_changes.len())
+                .into_iter()
+                .enumerate()
         {
             let timestamp_ms = updated_analysis.scene_changes[scene_index].timestamp_ms;
             let bytes = extract_scene_thumbnail(&ffmpeg, &source, timestamp_ms)?;
             let file_name = format!("frame-{:02}.jpg", thumbnail_index + 1);
             let file_path = temporary.join(&file_name);
-            let mut file = File::create(&file_path)
-                .map_err(|error| format!("无法创建关键帧图片：{error}"))?;
+            let mut file =
+                File::create(&file_path).map_err(|error| format!("无法创建关键帧图片：{error}"))?;
             file.write_all(&bytes)
                 .map_err(|error| format!("写入关键帧图片失败：{error}"))?;
             file.sync_all()
