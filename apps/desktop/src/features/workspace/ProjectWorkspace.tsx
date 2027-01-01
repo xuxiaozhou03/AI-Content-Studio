@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
-import type { AgentProviderId, MediaUnderstandingAnalysis } from "@studio/contracts";
+import type { MediaUnderstandingAnalysis } from "@studio/contracts";
 import { getAgentProviders, understandMediaFrames } from "../../services/runtime";
 import {
   analyzeProjectMediaAudio,
@@ -319,13 +319,12 @@ export function ProjectWorkspace({
       if (!provider) {
         throw new Error("尚未配置可用的模型 Provider。请先在底部 AI 对话中配置模型服务。");
       }
-      const selectedFrames = thumbnails.length <= 6
-        ? thumbnails
-        : Array.from({ length: 6 }, (_, index) =>
-            thumbnails[Math.round((index * (thumbnails.length - 1)) / 5)],
-          );
+      const frameStep = Math.max(1, Math.ceil(thumbnails.length / 6));
+      const selectedFrames = thumbnails
+        .filter((_, index) => index % frameStep === 0)
+        .slice(0, 6);
       const result = await understandMediaFrames({
-        provider: provider as AgentProviderId,
+        provider,
         context: `项目：${project.title}。请理解这些关键帧对应的素材镜头，不要推测未显示的信息。`,
         frames: selectedFrames.map((frame) => ({
           timestampMs: frame.timestampMs,
