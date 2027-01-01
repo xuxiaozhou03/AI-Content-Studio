@@ -4841,7 +4841,6 @@ body {
   flex-wrap: wrap;
 }
 
-
 .project-media-thumbnail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
