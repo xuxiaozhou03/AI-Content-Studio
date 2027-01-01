@@ -772,6 +772,19 @@ export function ProjectWorkspace({
         setMediaAssets((current) => current.map((item) => item.id === segmented.id ? segmented : item));
         setMediaMessage(`素材已入库并完成媒体探测与镜头切分：${segmented.name}。正在继续进行多模态镜头理解…`);
         await understandMedia(imported.id);
+        // Build independent Shot evidence before judging this download against the script intent.
+        // Analyze at most the 8 longest scene-detection ranges to bound model cost for long stock clips.
+        const detectedRanges = buildMediaShotRanges(
+          segmented.sceneAnalysis?.sceneChanges,
+          segmented.probe?.durationMs,
+        );
+        const rangesForUnderstanding = [...detectedRanges]
+          .sort((left, right) => right.durationMs - left.durationMs)
+          .slice(0, 8)
+          .sort((left, right) => left.startMs - right.startMs);
+        for (const range of rangesForUnderstanding) {
+          await understandShotRange(imported.id, range);
+        }
         const analyzedAssets = await listProjectMedia(project.id);
         const analyzed = analyzedAssets.find((item) => item.id === imported.id);
         if (analyzed) setMediaAssets((current) => current.map((item) => item.id === analyzed.id ? analyzed : item));
