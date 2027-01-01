@@ -249,6 +249,13 @@ export function migrateShotComposition(
   fallbackDurationMs: number,
 ): ShotComposition {
   const dimensions = cloneCompositionDimensions(composition);
+  dimensions.visual = dimensions.visual.map((clip) => ({
+    ...clip,
+    source:
+      clip.source.kind === "media"
+        ? { ...clip.source, mediaKind: clip.source.mediaKind ?? "video" }
+        : clip.source,
+  }));
   if (composition.schemaVersion === SHOT_COMPOSITION_SCHEMA_VERSION) {
     return {
       ...dimensions,
@@ -335,7 +342,10 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     }
     if (
       clip.source.kind === "media" &&
-      (!Number.isFinite(clip.source.sourceStartMs) ||
+      clip.source.mediaKind !== "image" &&
+      (clip.source.sourceStartMs === undefined ||
+        clip.source.sourceEndMs === undefined ||
+        !Number.isFinite(clip.source.sourceStartMs) ||
         !Number.isFinite(clip.source.sourceEndMs) ||
         clip.source.sourceStartMs < 0 ||
         clip.source.sourceEndMs <= clip.source.sourceStartMs)
