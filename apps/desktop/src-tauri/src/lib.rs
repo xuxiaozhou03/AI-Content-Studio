@@ -329,6 +329,44 @@ struct MediaUnderstandingRequest {
     frames: Vec<MediaFrameInput>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OnlineAssetSearchRequest {
+    query: String,
+    search_terms: Vec<String>,
+    orientation: String,
+    per_page: u8,
+}
+
+#[tauri::command]
+fn runtime_search_online_video_assets(
+    process: State<'_, RuntimeProcess>,
+    request: OnlineAssetSearchRequest,
+) -> Result<serde_json::Value, String> {
+    if request.query.trim().is_empty() || request.query.len() > 180 {
+        return Err("镜头素材搜索意图必须在 1–180 个字符之间。".into());
+    }
+    if request.search_terms.len() > 5
+        || request.search_terms.iter().any(|term| term.trim().is_empty() || term.len() > 180)
+    {
+        return Err("搜索词最多 5 组，每组不能超过 180 个字符。".into());
+    }
+    if !matches!(request.orientation.as_str(), "landscape" | "portrait" | "square") {
+        return Err("画面方向参数无效。".into());
+    }
+    if !(1..=20).contains(&request.per_page) {
+        return Err("每组搜索结果数量必须在 1–20 之间。".into());
+    }
+    let (port, token) = runtime_connection(&process)?;
+    let payload = serde_json::json!({
+        "query": request.query,
+        "searchTerms": request.search_terms,
+        "orientation": request.orientation,
+        "perPage": request.per_page,
+    });
+    runtime_request(port, &token, "POST", "/v1/assets/search", Some(payload))
+}
+
 #[tauri::command]
 fn runtime_media_understand(
     process: State<'_, RuntimeProcess>,
@@ -550,6 +588,7 @@ pub fn run() {
             runtime_agent_providers,
             runtime_agent_run,
             runtime_media_understand,
+            runtime_search_online_video_assets,
             workspace_load,
             workspace_save,
             media::media_list,
