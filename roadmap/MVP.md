@@ -529,3 +529,19 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
   - 全局 AI 控制台保留项目级和局部选区上下文。
 - **失败处理 Failure Handling**：若连续页面过长导致定位困难，优化锚点、吸顶导航和阶段摘要，不退回页面切换；若上游失效范围不准确，先修正依赖关系并保留用户编辑，不静默覆盖；未接入的渲染能力保持明确禁用状态。
 - **状态与证据**：进行中；PR、CI SHA、自动化测试结果和 M4 用户验收待补充。
+
+
+#### P4-01I 审片问题 → 可确认的 Audio 混音参数提案
+
+- **目标 Objective**：将最终成片审查中的声音问题转化为可核对、可拒绝、确认后才写入 Composition 的最小混音修改。
+- **范围 Scope**：
+  - 首版仅允许调整 music、ambience、sound-effect Audio Clip 的 gainDb、fadeInMs、fadeOutMs。
+  - 禁止修改 voiceover/dialogue，避免仅调整文本或混音提案破坏人声录音与旁白核对关系。
+  - 提案必须引用现有 Audio Clip ID，并逐字携带当前混音参数快照；增益限制为 -60 至 +12 dB，淡入/淡出为不超过 Clip 时长的非负整数毫秒。
+  - 确认时再次执行 compare-and-swap；只更新三个允许字段，保留音频源、时间线位置、时长、其他 Audio/Visual/Script/Subtitle。
+  - 确认后复用 ScriptDocument 版本历史，废弃旧渲染和审查结果，要求重新渲染。
+- **依赖 Dependencies**：P4-01G 审片问题映射时间线；P4-01H Script/Subtitle 修改提案；P4-01J Visual 源替换提案。
+- **交付物 Deliverables**：audio-mix 结构化提案解析与校验、工作区 Before/After、显式确认/拒绝、过期快照保护、单元测试。
+- **验证 Verification**：覆盖背景音乐参数修改、保留 source/时间线几何与其他轨道、拒绝 voiceover/dialogue、拒绝越界增益/淡入淡出、拒绝过期参数快照；阶段性集中执行 Vitest、TypeScript 与桌面构建。
+- **验收标准 Acceptance Criteria**：Agent 不直接写回；确认后只变更目标非语音 Audio Clip 的三个混音参数并生成新版本；旧渲染不能继续被当作当前成片。
+- **当前状态**：代码已提交至 PR #35；测试已编写但未执行；尚未用真实 MP4 验证声音问题识别和混音效果。
