@@ -804,25 +804,23 @@ fn whisper_model_name(path: &PathBuf) -> String {
 
 #[tauri::command]
 pub fn media_transcription_status() -> MediaTranscriptionStatus {
+    let ffmpeg = find_ffmpeg();
     let whisper = find_whisper_cli();
     let model = find_whisper_model();
 
-    match (whisper, model) {
-        (Ok(_), Ok(model_path)) => MediaTranscriptionStatus {
+    match (ffmpeg, whisper, model) {
+        (Ok(_), Ok(_), Ok(model_path)) => MediaTranscriptionStatus {
             available: true,
             message: "本地语音转写已就绪。".into(),
             model: Some(whisper_model_name(&model_path)),
         },
-        (Err(error), _) => MediaTranscriptionStatus {
-            available: false,
-            message: error,
-            model: None,
-        },
-        (_, Err(error)) => MediaTranscriptionStatus {
-            available: false,
-            message: error,
-            model: None,
-        },
+        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
+            MediaTranscriptionStatus {
+                available: false,
+                message: error,
+                model: None,
+            }
+        }
     }
 }
 
