@@ -148,6 +148,10 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
           continue;
         }
         outClip.fadeOutMs = Math.max(outClip.fadeOutMs, fadeMs);
+        if (outClip.fadeInMs + outClip.fadeOutMs > outClip.durationMs) {
+          issues.push(`音频 Crossfade ${transition.id} 的出场淡入与淡出时长冲突。`);
+          continue;
+        }
         inClip.sourceStartMs -= fadeMs;
         inClip.timelineStartMs -= fadeMs;
         inClip.durationMs += fadeMs;
