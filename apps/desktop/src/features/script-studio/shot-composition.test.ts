@@ -175,7 +175,15 @@ describe("Shot composition", () => {
   it("migrates saved version-one compositions without losing any dimension", () => {
     const legacy = {
       schemaVersion: 1 as const,
-      script: [],
+      script: [
+        {
+          id: "line-legacy",
+          kind: "voiceover" as const,
+          text: "旧旁白",
+          startMs: 0,
+          endMs: 4000,
+        },
+      ],
       visual: [
         {
           id: "visual-legacy",
@@ -191,7 +199,21 @@ describe("Shot composition", () => {
           crop: { x: 0, y: 0, width: 1, height: 1 },
         },
       ],
-      audio: [],
+      audio: [
+        {
+          id: "audio-legacy",
+          kind: "voiceover" as const,
+          source: {
+            kind: "pending-generation" as const,
+            instruction: "旧配音",
+          },
+          timelineStartMs: 0,
+          durationMs: 4000,
+          gainDb: 0,
+          fadeInMs: 0,
+          fadeOutMs: 0,
+        },
+      ],
       subtitle: [],
     };
     const migrated = migrateShotComposition(legacy, 3000);
@@ -203,7 +225,7 @@ describe("Shot composition", () => {
       mediaId: "legacy-video",
       mediaKind: "video",
     });
-    expect(migrated.audio).toEqual([]);
+    expect(migrated.audio[0]?.scriptLineIds).toEqual(["line-legacy"]);
     expect(migrated.subtitle).toEqual([]);
   });
 
