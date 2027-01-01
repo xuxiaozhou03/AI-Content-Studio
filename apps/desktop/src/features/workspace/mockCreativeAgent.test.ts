@@ -96,6 +96,35 @@ describe("mock creative suggestion builder", () => {
     expect(current.segments[1]!.shots[0]!.visual).not.toContain("消息提示");
   });
 
+
+  it("upgrades legacy Shot fields to a structured composition without mutating the source", () => {
+    const current = createDocument();
+    const legacyShot = current.segments[0]!.shots[0]!;
+    legacyShot.script = "保留旧脚本内容。";
+    legacyShot.visual = "保留旧画面意图";
+    delete legacyShot.composition;
+
+    const suggestion = createMockCreativeSuggestion(
+      current,
+      {
+        label: "观点阶段",
+        text: "",
+        projectTitle: current.brief.title,
+        stage: "thesis",
+      },
+      "完善观点",
+    );
+
+    const upgradedShot = suggestion.proposedDocument.segments[0]!.shots[0]!;
+    expect(upgradedShot.composition?.schemaVersion).toBe(2);
+    expect(upgradedShot.composition?.script[0]?.text).toBe("保留旧脚本内容。");
+    expect(upgradedShot.composition?.visual[0]?.source).toMatchObject({
+      kind: "unresolved",
+      searchIntent: "保留旧画面意图",
+    });
+    expect(current.segments[0]!.shots[0]!.composition).toBeUndefined();
+  });
+
   it("does not fall back to another Shot when an explicit target id is missing", () => {
     const current = createDocument();
     const suggestion = createMockCreativeSuggestion(
