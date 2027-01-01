@@ -55,7 +55,7 @@ function terms(value: string): Set<string> {
     if (chunk.length >= 2 && !stopWords.has(chunk)) result.add(chunk);
     for (let index = 0; index < chunk.length - 1; index += 1) {
       const pair = chunk.slice(index, index + 2);
-      if (!stopWords.has(pair)) result.add(pair);
+      if (!stopWords.has(pair) && !/[的了和在与及是有用对从到并而把被]/.test(pair)) result.add(pair);
     }
   }
   return result;
