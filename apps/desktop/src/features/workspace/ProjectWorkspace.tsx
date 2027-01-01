@@ -12,6 +12,7 @@ import {
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type {
   MediaUnderstandingAnalysis,
+  MediaUnderstandingResponse,
   PreparedRenderJob,
   RenderExecutionResult,
   OnlineVideoAsset,
@@ -55,6 +56,7 @@ import {
   transcribeProjectMediaAudio,
   prepareProjectRenderJob,
   executeProjectRenderJob,
+  sampleProjectRenderOutputFrames,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
@@ -181,6 +183,9 @@ export function ProjectWorkspace({
   const [renderExecuting, setRenderExecuting] = useState(false);
   const [renderExecution, setRenderExecution] = useState<RenderExecutionResult | null>(null);
   const [renderPreviewError, setRenderPreviewError] = useState<string | null>(null);
+  const [renderReviewRunning, setRenderReviewRunning] = useState(false);
+  const [renderReview, setRenderReview] = useState<MediaUnderstandingResponse | null>(null);
+  const [renderReviewError, setRenderReviewError] = useState<string | null>(null);
   const mediaOperationInProgress =
     mediaLoading ||
     mediaProbingIds.length > 0 ||
@@ -235,6 +240,8 @@ export function ProjectWorkspace({
       setPreparedRenderJob(job);
       setRenderExecution(null);
       setRenderPreviewError(null);
+      setRenderReview(null);
+      setRenderReviewError(null);
       setMediaError(null);
       setMediaMessage("渲染任务已准备：" + job.jobId + "。当前只完成输入快照和校验，尚未生成视频。");
     } catch (error) {
@@ -263,6 +270,45 @@ export function ProjectWorkspace({
       setRenderExecuting(false);
     }
   }
+  async function reviewRenderedVideo() {
+    if (!preparedRenderJob || renderExecution?.status !== "completed" || renderReviewRunning) return;
+    setRenderReviewRunning(true);
+    setRenderReviewError(null);
+    setRenderReview(null);
+    try {
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) {
+        throw new Error("没有可用的视觉理解模型。请先配置 OpenAI 或 Anthropic Provider。");
+      }
+      const frames = await sampleProjectRenderOutputFrames(preparedRenderJob.jobId, 8);
+      const review = await understandMediaFrames({
+        provider,
+        context: [
+          "[FINAL_RENDER_REVIEW]",
+          "你正在审查刚刚渲染完成的最终视频，而不是原始素材。",
+          "请从叙事连贯性、镜头内容与脚本意图的对应、画面构图、可见剪辑断点和整体视觉一致性角度给出审片观察。",
+          "只能根据本次提供的成片抽样关键帧作判断。抽样帧并非连续视频，不得声称观察到帧间运动、精确剪辑点、音画同步或音频质量。",
+          "将发现分为 confirmed（抽样帧直接支持）、possible（值得复核）和 unknown（证据不足）；不确定时明确说明。",
+          "不要编造时间码范围；每条 evidence 应引用至少一个实际输入时间码。优先给出可执行的最小修改建议，不要直接修改项目。",
+          "项目：" + project.title,
+          "创作者：" + (creator?.name ?? project.creatorId),
+          "脚本结构：" + (scriptDocument?.beats.map((beat) => beat.title + "：" + beat.shots.map((shot) => shot.title + " — " + shot.visual.intent).join("；")).join("\\n") ?? "无可用脚本"),
+          "输出视频时长：" + preparedRenderJob.durationMs + " ms",
+        ].join("\n"),
+        frames: frames.map((frame) => ({ timestampMs: frame.timestampMs, dataUrl: frame.dataUrl })),
+      });
+      if (!("analysis" in review)) {
+        throw new Error(review.error?.message ?? "视觉模型未能完成成片审查。");
+      }
+      setRenderReview(review);
+    } catch (error) {
+      setRenderReviewError(error instanceof Error ? error.message : "自动审片失败。");
+    } finally {
+      setRenderReviewRunning(false);
+    }
+  }
+
   async function loadShotCandidatePreview(
     candidate: Parameters<typeof applyShotMatchCandidate>[2],
   ) {
