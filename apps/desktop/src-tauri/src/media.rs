@@ -1756,10 +1756,23 @@ pub fn media_confirm_shot_record(
     if project_id.is_empty() || media_id.is_empty() || shot_id.is_empty() {
         return Err("项目、素材或 Shot 标识无效。".into());
     }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_shot_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
     if reviewed_analysis.shot_summary.trim().is_empty() || reviewed_analysis.shot_summary.len() > 1_200
+        || !valid_list(&reviewed_analysis.subjects) || !valid_list(&reviewed_analysis.actions)
+        || !valid_list(&reviewed_analysis.visual_details) || !valid_list(&reviewed_analysis.evidence)
+        || reviewed_analysis.narrative_roles.len() > 7
+        || !reviewed_analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || reviewed_analysis.shot_language.as_ref().map_or(false, |language| !valid_shot_language(language))
         || !reviewed_analysis.confidence.is_finite() || !(0.0..=1.0).contains(&reviewed_analysis.confidence)
-        || reviewed_analysis.subjects.len() > 12 || reviewed_analysis.actions.len() > 12
-        || reviewed_analysis.visual_details.len() > 12 || reviewed_analysis.evidence.len() > 12
     {
         return Err("人工确认的 Shot 理解结果无效。".into());
     }
@@ -1768,6 +1781,9 @@ pub fn media_confirm_shot_record(
         .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
     let shot = snapshot.assets[index].shots.iter_mut().find(|shot| shot.shot_id == shot_id)
         .ok_or_else(|| "指定 Shot 尚无模型理解结果。".to_string())?;
+    if !valid_temporal_segments( reviewed_analysis.temporal_segments.as_deref(), &shot.frame_timestamps_ms) {
+        return Err("人工确认的动作片段范围或证据帧无效。".into());
+    }
     let reviewed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
         .as_millis().min(u64::MAX as u128) as u64;
     shot.human_review = Some(MediaShotUnderstandingReview { reviewed_analysis, reviewed_at_ms });
