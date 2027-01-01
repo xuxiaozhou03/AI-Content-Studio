@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MediaAssetSummary } from "../../services/mediaLibrary";
 import type { ScriptDocument } from "../script-studio/model";
-import { buildShotMatchRequests, matchShotRequestsToMedia } from "./shotMatching";
+import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia } from "./shotMatching";
 
 const document: ScriptDocument = {
   brief: {
@@ -71,6 +71,20 @@ function asset(overrides: Partial<MediaAssetSummary> = {}): MediaAssetSummary {
     sizeBytes: 1000,
     importedAtMs: 1_800_000_000_000,
     availability: "available",
+    probe: {
+      durationMs: 12_000,
+      width: 1920,
+      height: 1080,
+      frameRate: 30,
+      videoCodec: "h264",
+      audioCodec: null,
+      sampleRate: null,
+      channels: null,
+      hasVideo: true,
+      hasAudio: true,
+      formatName: "mov",
+      probedAtMs: 1_800_000_000_000,
+    },
     shotUnderstanding: {
       provider: "openai",
       model: "vision-model",
@@ -140,6 +154,37 @@ describe("script-to-media shot retrieval", () => {
     expect(results[0].candidates[0].matchedSignals.length).toBeGreaterThan(0);
     expect(results[0].candidates[0].reasons.join(" ")).toContain("语义命中");
     expect(results[0].candidates[0].provenance.model).toBe("vision-model");
+  });
+
+  it("applies an explicitly selected candidate to Visual without changing Script, Audio or Subtitle", () => {
+    const [request] = buildShotMatchRequests(document);
+    const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
+    const updated = applyShotMatchCandidate(document, "shot-1", candidate);
+    expect(updated).not.toBeNull();
+    const originalShot = document.segments[0].shots[0];
+    const updatedShot = updated!.segments[0].shots[0];
+    expect(updatedShot.composition!.visual[0].source).toMatchObject({
+      kind: "media",
+      mediaId: "media-1",
+      sourceStartMs: 0,
+      sourceEndMs: 5000,
+    });
+    expect(updatedShot.composition!.script).toEqual(originalShot.composition!.script);
+    expect(updatedShot.composition!.audio).toEqual(originalShot.composition!.audio);
+    expect(updatedShot.composition!.subtitle).toEqual(originalShot.composition!.subtitle);
+  });
+
+  it("does not apply a candidate when the Shot has no unresolved Visual clip", () => {
+    const [request] = buildShotMatchRequests(document);
+    const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
+    const resolved = structuredClone(document);
+    resolved.segments[0].shots[0].composition!.visual[0].source = {
+      kind: "media",
+      mediaId: "already-selected",
+      sourceStartMs: 0,
+      sourceEndMs: 5000,
+    };
+    expect(applyShotMatchCandidate(resolved, "shot-1", candidate)).toBeNull();
   });
 
   it("does not treat unavailable or unanalyzed assets as candidates", () => {
