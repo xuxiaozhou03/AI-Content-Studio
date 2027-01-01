@@ -213,7 +213,7 @@ export function createShotCompositionPlan({
       clip.playbackRate !== undefined && Number.isFinite(clip.playbackRate)
         ? clip.playbackRate
         : 1,
-    crop: clip.crop ?? { x: 0, y: 0, width: 1, height: 1 },
+    crop: clip.crop ? { ...clip.crop } : { x: 0, y: 0, width: 1, height: 1 },
   }));
 
   const audio: AudioClip[] = [];
@@ -265,7 +265,7 @@ export function createShotCompositionPlan({
       kind: cue.kind ?? "dialogue",
       startMs: cue.startMs,
       endMs: cue.endMs,
-      style: cue.style ?? { emphasis: false },
+      style: cue.style ? { ...cue.style } : { emphasis: false },
     })) ??
     (subtitleText.trim()
       ? [
