@@ -22,6 +22,7 @@ import {
   detectProjectMediaScenes,
   saveProjectMediaShotUnderstanding,
   confirmProjectMediaShotUnderstanding,
+  saveProjectMediaShotRecord,
   getMediaTranscriptionStatus,
   extractProjectMediaThumbnails,
   importProjectMedia,
@@ -46,7 +47,7 @@ import {
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
-import { buildMediaShotRanges } from "./mediaShotRanges";
+import { buildMediaShotRanges, type MediaShotRange } from "./mediaShotRanges";
 import { createShotDecisionProposal } from "./shotDecision";
 import { buildEditSequencePlan } from "./editSequencePlan";
 import { compileRenderPlan } from "./renderPlan";
@@ -140,6 +141,7 @@ export function ProjectWorkspace({
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
   const [qualityAnalyzingIds, setQualityAnalyzingIds] = useState<string[]>([]);
   const [understandingIds, setUnderstandingIds] = useState<string[]>([]);
+  const [shotUnderstandingIds, setShotUnderstandingIds] = useState<string[]>([]);
   const [understandingDrafts, setUnderstandingDrafts] = useState<Record<string, MediaUnderstandingAnalysis>>({});
   const [reviewSavingIds, setReviewSavingIds] = useState<string[]>([]);
   const [transcribingIds, setTranscribingIds] = useState<string[]>([]);
@@ -165,6 +167,7 @@ export function ProjectWorkspace({
     audioAnalyzingIds.length > 0 ||
     qualityAnalyzingIds.length > 0 ||
     understandingIds.length > 0 ||
+    shotUnderstandingIds.length > 0 ||
     transcribingIds.length > 0 ||
     thumbnailLoadingIds.length > 0 ||
     thumbnailGeneratingIds.length > 0;
@@ -490,6 +493,42 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "镜头语义理解失败。");
     } finally {
       setUnderstandingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  async function understandShotRange(mediaId: string, range: MediaShotRange) {
+    const shotId = `shot-${range.startMs}-${range.endMs}`;
+    const operationId = `${mediaId}:${shotId}`;
+    setMediaError(null);
+    setMediaMessage(null);
+    setShotUnderstandingIds((current) => current.includes(operationId) ? current : [...current, operationId]);
+    try {
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) throw new Error("尚未配置可用的模型 Provider。请先配置 API Key 并重启桌面应用。");
+      const frameCount = Math.min(6, Math.max(2, Math.ceil(range.durationMs / 3_000)));
+      const frames = await sampleProjectMediaTemporalFrames(
+        project.id, mediaId, range.startMs, range.endMs, frameCount,
+      );
+      const result = await understandMediaFrames({
+        provider,
+        context: `项目：${project.title}。当前只分析源视频中的 Shot ${range.index}，范围为 ${range.startMs}ms 至 ${range.endMs}ms。请只描述该区间内有画面证据支持的主体、动作、景别、运镜和叙事用途。不要推断区间外的内容；证据不足时明确标记 unknown。时间动作片段必须严格位于该 Shot 范围内。`,
+        frames: frames.map((frame) => ({ timestampMs: frame.timestampMs, dataUrl: frame.dataUrl })),
+      });
+      if ("error" in result) throw new Error(result.error.message);
+      const updatedAsset = await saveProjectMediaShotRecord(project.id, mediaId, {
+        shotId,
+        startMs: range.startMs,
+        endMs: range.endMs,
+        boundarySource: "scene-detection",
+        result,
+      });
+      setMediaAssets((current) => current.map((item) => item.id === mediaId ? updatedAsset : item));
+      setMediaMessage(`Shot ${range.index} 已独立保存理解结果（${result.frameTimestampsMs.length} 帧）。其他 Shot 的记录不会被覆盖。`);
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "Shot 独立理解失败。");
+    } finally {
+      setShotUnderstandingIds((current) => current.filter((id) => id !== operationId));
     }
   }
 
@@ -1267,13 +1306,34 @@ export function ProjectWorkspace({
                       <div className="project-media-shot-range-list">
                         {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs)
                           .slice(0, 8)
-                          .map((range) => (
-                            <span key={`${asset.id}-shot-${range.index}`}>
-                              Shot {String(range.index).padStart(2, "0")} ·
-                              {formatMediaDuration(range.startMs)}–{formatMediaDuration(range.endMs)} ·
-                              {formatMediaDuration(range.durationMs)}
-                            </span>
-                          ))}
+                          .map((range) => {
+                            const shotId = `shot-${range.startMs}-${range.endMs}`;
+                            const storedShot = asset.shots?.find((shot) => shot.shotId === shotId);
+                            const operationId = `${asset.id}:${shotId}`;
+                            const isAnalyzing = shotUnderstandingIds.includes(operationId);
+                            return (
+                              <div className="project-media-shot-range-item" key={`${asset.id}-shot-${range.index}`}>
+                                <span>
+                                  Shot {String(range.index).padStart(2, "0")} ·
+                                  {formatMediaDuration(range.startMs)}–{formatMediaDuration(range.endMs)} ·
+                                  {formatMediaDuration(range.durationMs)}
+                                </span>
+                                <button
+                                  className="project-media-probe-button"
+                                  type="button"
+                                  disabled={asset.availability !== "available" || isAnalyzing || mediaOperationInProgress}
+                                  onClick={() => void understandShotRange(asset.id, range)}
+                                >
+                                  {isAnalyzing ? "分析中…" : storedShot ? "重新理解" : "理解此 Shot"}
+                                </button>
+                                {storedShot && (
+                                  <small>
+                                    {storedShot.humanReview ? "已人工确认" : "模型待审核"} · {storedShot.analysis.shotSummary}
+                                  </small>
+                                )}
+                              </div>
+                            );
+                          })}
                         {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs).length > 8 && (
                           <small>另有 {buildMediaShotRanges(asset.sceneAnalysis.sceneChanges, asset.probe.durationMs).length - 8} 段未展开</small>
                         )}
