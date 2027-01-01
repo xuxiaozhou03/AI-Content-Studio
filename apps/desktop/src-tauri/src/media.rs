@@ -909,7 +909,7 @@ fn parse_audio_silence_segments(log: &str, duration_ms: Option<u64>) -> Vec<Medi
     segments
 }
 
-fn analyze_audio_file(
+pub(crate) fn analyze_audio_file(
     ffmpeg: &PathBuf,
     path: &PathBuf,
     duration_ms: Option<u64>,
