@@ -276,6 +276,25 @@ export async function extractProjectMediaThumbnails(
   });
 }
 
+export async function sampleProjectMediaTemporalFrames(
+  projectId: string,
+  mediaId: string,
+  startMs: number,
+  endMs: number,
+  frameCount = 6,
+): Promise<MediaSceneThumbnailSummary[]> {
+  if (!isTauri()) {
+    throw new Error("视频时间采样仅在桌面应用中可用。");
+  }
+  return invoke<MediaSceneThumbnailSummary[]>("media_sample_temporal_frames", {
+    projectId,
+    mediaId,
+    startMs,
+    endMs,
+    frameCount,
+  });
+}
+
 export async function listProjectMediaSceneThumbnails(
   projectId: string,
   mediaId: string,
