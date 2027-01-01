@@ -631,21 +631,17 @@ fn analyze_audio_file(
     path: &PathBuf,
     duration_ms: Option<u64>,
 ) -> Result<MediaAudioAnalysisSummary, String> {
+    let silence_filter = format!(
+        "silencedetect=noise={:.0}dB:d={:.3},volumedetect",
+        AUDIO_SILENCE_THRESHOLD_DB,
+        AUDIO_MINIMUM_SILENCE_MS as f64 / 1000.0
+    );
     let output = Command::new(ffmpeg)
         .args(["-hide_banner", "-nostdin", "-loglevel", "info", "-i"])
         .arg(path)
-        .args([
-            "-map",
-            "0:a:0",
-            "-vn",
-            "-sn",
-            "-dn",
-            "-af",
-            "silencedetect=noise=-45dB:d=0.5,volumedetect",
-            "-f",
-            "null",
-            "-",
-        ])
+        .args(["-map", "0:a:0", "-vn", "-sn", "-dn", "-af"])
+        .arg(silence_filter)
+        .args(["-f", "null", "-"])
         .output()
         .map_err(|error| format!("无法启动音频分析：{error}"))?;
 
