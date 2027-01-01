@@ -3,6 +3,7 @@ import {
   analyzeProjectMediaAudio,
   detectProjectMediaScenes,
   extractProjectMediaThumbnails,
+  getMediaTranscriptionStatus,
   importProjectMedia,
   isMediaAudioAnalysisAvailable,
   isMediaImportAvailable,
@@ -12,6 +13,7 @@ import {
   listProjectMedia,
   listProjectMediaSceneThumbnails,
   probeProjectMedia,
+  transcribeProjectMediaAudio,
 } from "./mediaLibrary";
 
 const { invoke, isTauri } = vi.hoisted(() => ({
@@ -32,6 +34,13 @@ describe("local media library service", () => {
   });
 
   it("keeps browser preview read-only and reports import as unavailable", async () => {
+    await expect(getMediaTranscriptionStatus()).resolves.toMatchObject({
+      available: false,
+      message: "本地语音转写仅在桌面应用中可用。",
+    });
+    await expect(transcribeProjectMediaAudio("project-1", "media-1")).rejects.toThrow(
+      "本地语音转写仅在桌面应用中可用",
+    );
     expect(isMediaImportAvailable()).toBe(false);
     expect(isMediaAudioAnalysisAvailable()).toBe(false);
     await expect(analyzeProjectMediaAudio("project-1", "media-1")).rejects.toThrow(
@@ -154,6 +163,44 @@ describe("local media library service", () => {
     expect(invoke).toHaveBeenCalledWith("media_detect_scenes", {
       projectId: "project-1",
       mediaId: "media-4",
+    });
+  });
+
+
+  it("checks Whisper readiness and transcribes a project audio asset", async () => {
+    isTauri.mockReturnValue(true);
+    const status = {
+      available: true,
+      message: "本地语音转写已就绪。",
+      model: "ggml-small.bin",
+    };
+    const asset = {
+      id: "media-audio-2",
+      projectId: "project-1",
+      name: "voiceover.wav",
+      kind: "audio" as const,
+      extension: "wav",
+      sizeBytes: 8_192,
+      importedAtMs: 1_800_000_000_000,
+      availability: "available" as const,
+      transcription: {
+        provider: "whisper.cpp",
+        model: "ggml-small.bin",
+        language: "zh",
+        segments: [
+          { startMs: 1_200, endMs: 2_800, text: "这是一段本地语音转写。" },
+        ],
+        transcribedAtMs: 1_800_000_001_000,
+      },
+    };
+    invoke.mockResolvedValueOnce(status).mockResolvedValueOnce(asset);
+
+    await expect(getMediaTranscriptionStatus()).resolves.toEqual(status);
+    await expect(transcribeProjectMediaAudio("project-1", "media-audio-2")).resolves.toEqual(asset);
+    expect(invoke).toHaveBeenNthCalledWith(1, "media_transcription_status");
+    expect(invoke).toHaveBeenNthCalledWith(2, "media_transcribe_audio", {
+      projectId: "project-1",
+      mediaId: "media-audio-2",
     });
   });
 
