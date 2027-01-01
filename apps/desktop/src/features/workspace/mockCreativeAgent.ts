@@ -327,6 +327,7 @@ export function createMockCreativeSuggestion(
           `声音 ${composition.audio.length} 段（配音待生成 / 音效与音乐待匹配）`,
           `字幕 ${composition.subtitle.length} 条`,
         ].join(" · "),
+      });
       targetShot.composition = composition;
       targetShot.script = composition.script.map((line) => line.text).join("\n");
       targetShot.visual = composition.visual
