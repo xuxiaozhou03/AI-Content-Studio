@@ -1753,7 +1753,10 @@ pub fn media_confirm_shot_record(
     let project_id = project_id.trim().to_string();
     let media_id = media_id.trim().to_string();
     let shot_id = shot_id.trim().to_string();
-    if project_id.is_empty() || media_id.is_empty() || shot_id.is_empty() {
+    if project_id.is_empty() || project_id.len() > 256
+        || media_id.is_empty() || media_id.len() > 256
+        || shot_id.is_empty() || shot_id.len() > 128
+    {
         return Err("项目、素材或 Shot 标识无效。".into());
     }
     let valid_list = |items: &[String]| {
