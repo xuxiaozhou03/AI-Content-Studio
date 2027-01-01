@@ -1106,8 +1106,9 @@ export function ProjectWorkspace({
                   <strong>整段剪辑结构 · {editSequencePlan.readyForRender ? "结构检查通过" : "仍有待处理项"}</strong>
                   <span>
                     {editSequencePlan.shots.length} 个 Shot · 总时长 {formatMediaDuration(editSequencePlan.durationMs)} ·
-                    Visual {editSequencePlan.visual.length} 段 · Audio {editSequencePlan.audio.length} 段 ·
-                    Subtitle {editSequencePlan.subtitles.length} 条 · Transition {editSequencePlan.transitions.length} 个
+                    Script {editSequencePlan.script.length} 条 · Visual {editSequencePlan.visual.length} 段 ·
+                    Audio {editSequencePlan.audio.length} 段 · Subtitle {editSequencePlan.subtitles.length} 条 ·
+                    Transition {editSequencePlan.transitions.length} 个
                   </span>
                   <small>
                     时间线已按 Shot 顺序展开为四条制作维度；当前只是只读结构计划，尚未执行渲染。
