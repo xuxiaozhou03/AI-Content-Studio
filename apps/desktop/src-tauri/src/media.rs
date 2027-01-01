@@ -768,7 +768,10 @@ fn find_whisper_cli() -> Result<PathBuf, String> {
     }
 
     #[cfg(target_os = "macos")]
-    for candidate in ["/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli"] {
+    for candidate in [
+        "/opt/homebrew/bin/whisper-cli",
+        "/usr/local/bin/whisper-cli",
+    ] {
         let path = PathBuf::from(candidate);
         if path.is_file() {
             return path
@@ -821,13 +824,11 @@ pub fn media_transcription_status() -> MediaTranscriptionStatus {
             message: "本地语音转写已就绪。".into(),
             model: Some(whisper_model_name(&model_path)),
         },
-        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
-            MediaTranscriptionStatus {
-                available: false,
-                message: error,
-                model: None,
-            }
-        }
+        (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => MediaTranscriptionStatus {
+            available: false,
+            message: error,
+            model: None,
+        },
     }
 }
 
@@ -900,11 +901,9 @@ fn transcribe_audio_file(
         .app_data_dir()
         .map_err(|error| format!("无法定位语音转写临时目录：{error}"))?
         .join("media-transcriptions");
-    fs::create_dir_all(&directory)
-        .map_err(|error| format!("无法创建语音转写临时目录：{error}"))?;
+    fs::create_dir_all(&directory).map_err(|error| format!("无法创建语音转写临时目录：{error}"))?;
     let temporary = directory.join(format!(".tmp-{}", Uuid::new_v4()));
-    fs::create_dir_all(&temporary)
-        .map_err(|error| format!("无法创建语音转写工作目录：{error}"))?;
+    fs::create_dir_all(&temporary).map_err(|error| format!("无法创建语音转写工作目录：{error}"))?;
 
     let result = (|| -> Result<MediaTranscriptionSummary, String> {
         let wav_path = temporary.join("audio.wav");
@@ -1026,7 +1025,9 @@ pub fn media_transcribe_audio(
         .to_ascii_lowercase();
     if language.is_empty()
         || language.len() > 8
-        || !language.chars().all(|character| character.is_ascii_alphabetic())
+        || !language
+            .chars()
+            .all(|character| character.is_ascii_alphabetic())
     {
         return Err("AI_CONTENT_STUDIO_WHISPER_LANGUAGE 必须是 auto 或语言代码。".into());
     }
