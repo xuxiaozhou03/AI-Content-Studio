@@ -28,7 +28,7 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
   }));
   const subtitles: RenderPlanSubtitle[] = [];
 
-  for (const clip of sequence.visual) {
+  for (const clip of [...sequence.visual].sort((left, right) => left.timelineStartMs - right.timelineStartMs)) {
     if (clip.source.kind !== "media") {
       issues.push(`Visual ${clip.id} 尚未绑定真实素材。`);
       continue;
@@ -59,6 +59,17 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
       sourceStartMs, sourceEndMs, timelineStartMs: clip.timelineStartMs,
       durationMs: clip.durationMs, playbackRate: clip.playbackRate, crop: { ...clip.crop },
     });
+  }
+
+  let videoCursorMs = 0;
+  for (const clip of video) {
+    if (Math.abs(clip.timelineStartMs - videoCursorMs) > 2) {
+      issues.push(`Visual 轨道在 ${clip.id} 处存在空隙或重叠；首版渲染仅支持连续硬切。`);
+    }
+    videoCursorMs = clip.timelineStartMs + clip.durationMs;
+  }
+  if (video.length > 0 && Math.abs(videoCursorMs - sequence.durationMs) > 2) {
+    issues.push("Visual 轨道覆盖时长与整段 Render Plan 时长不一致。");
   }
 
   for (const clip of sequence.audio) {

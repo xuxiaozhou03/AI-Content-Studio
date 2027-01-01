@@ -20,12 +20,7 @@ pub struct PrepareRenderJobRequest {
     project_id: String,
     output_file_name: String,
     render_plan: serde_json::Value,
-    filter_graph: String,
-    output_width: u32,
-    output_height: u32,
-    output_frame_rate: f64,
 }
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreparedRenderInput {
@@ -46,6 +41,9 @@ pub struct PreparedRenderJob {
     ffmpeg_version: String,
     output_path: String,
     duration_ms: u64,
+    output_width: u32,
+    output_height: u32,
+    output_frame_rate: f64,
     inputs: Vec<PreparedRenderInput>,
     limitations: Vec<String>,
 }
@@ -65,6 +63,10 @@ struct RenderJobManifest {
     video_input_paths: Vec<PathBuf>,
     audio_input_paths: Vec<PathBuf>,
     render_plan: serde_json::Value,
+    filter_graph: String,
+    output_width: u32,
+    output_height: u32,
+    output_frame_rate: f64,
 }
 
 
@@ -528,6 +530,9 @@ pub fn render_prepare_job(
         ffmpeg_version: version,
         output_path: output_path.to_string_lossy().into_owned(),
         duration_ms: validated_plan.duration_ms,
+        output_width: compiled_graph.width,
+        output_height: compiled_graph.height,
+        output_frame_rate: compiled_graph.frame_rate,
         inputs: video_inputs.into_iter().chain(audio_inputs).map(|input| PreparedRenderInput {
             media_id: input.id,
             name: input.name,
@@ -588,6 +593,48 @@ mod tests {
         ] {
             assert!(validate_output_file_name(name).is_err(), "accepted {name}");
         }
+    }
+
+    fn test_input(id: &str, kind: &str) -> media::RenderInputAsset {
+        media::RenderInputAsset {
+            id: id.into(), name: format!("{id}.media"),
+            path: std::path::PathBuf::from(format!("/{id}.media")),
+            kind: kind.into(), duration_ms: Some(10_000),
+            width: Some(1920), height: Some(1080), frame_rate: Some(30.0),
+        }
+    }
+
+    #[test]
+    fn compiles_a_cut_video_and_mixed_audio_filter_graph() {
+        let plan = valid_plan();
+        let video = vec![test_input("video-1", "video")];
+        let audio = vec![test_input("audio-1", "audio")];
+        let compiled = build_ffmpeg_filter_graph(&plan, &video, &audio).expect("filter graph");
+        assert_eq!(compiled.width, 1920);
+        assert_eq!(compiled.height, 1080);
+        assert!(compiled.graph.contains("trim=start=1.000:end=5.000"));
+        assert!(compiled.graph.contains("setpts=(PTS-STARTPTS)/1.000000"));
+        assert!(compiled.graph.contains("crop=1920:1080:0:0"));
+        assert!(compiled.graph.contains("amix=inputs=1"));
+        assert!(compiled.graph.contains("adelay=0:all=1"));
+    }
+
+    #[test]
+    fn rejects_subtitles_until_the_subtitle_filter_is_available() {
+        let mut plan = valid_plan();
+        plan["subtitles"] = json!([{"id":"subtitle-1","shotId":"shot-1","text":"hello","kind":"dialogue","startMs":0,"endMs":1000,"emphasis":false}]);
+        let video = vec![test_input("video-1", "video")];
+        let audio = vec![test_input("audio-1", "audio")];
+        assert!(build_ffmpeg_filter_graph(&plan, &video, &audio).is_err());
+    }
+
+    #[test]
+    fn rejects_gaps_in_the_video_timeline() {
+        let mut plan = valid_plan();
+        plan["video"][0]["timelineStartMs"] = json!(500);
+        let video = vec![test_input("video-1", "video")];
+        let audio = vec![test_input("audio-1", "audio")];
+        assert!(build_ffmpeg_filter_graph(&plan, &video, &audio).is_err());
     }
 
     #[test]
