@@ -125,6 +125,27 @@ describe("creator-confirmed render review edits", () => {
     expect(updatedShot.composition!.audio).toEqual(shot.composition!.audio);
   });
 
+  it("rejects a visual proposal if the original clip source changed before confirmation", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const source = shot.composition!.visual[0]!.source;
+    const assets = [{ id: "media-2", name: "城市夜景.mp4", durationMs: 12_000 }];
+    const proposal = parseReviewEditProposal(JSON.stringify({
+      field: "visual-source", itemId: "visual-1", expectedBefore: JSON.stringify(source),
+      proposedAfter: "城市夜景.mp4", rationale: "更符合镜头意图",
+      sourceMediaId: "media-2", sourceStartMs: 0, sourceEndMs: 5_000,
+    }), "finding-visual-stale", "shot-1", shot, 5_000, assets)!;
+    const changed: ScriptDocument = {
+      ...document,
+      segments: document.segments.map((segment) => ({
+        ...segment,
+        shots: segment.shots.map((item) => item.id === "shot-1"
+          ? { ...item, composition: { ...item.composition!, visual: item.composition!.visual.map((clip) => ({ ...clip, source: { kind: "media" as const, mediaId: "media-3", mediaKind: "video" as const, sourceStartMs: 0, sourceEndMs: 5_000 } })) } }
+          : item),
+      })),
+    };
+    expect(applyReviewEditProposal(changed, proposal, assets)).toBeNull();
+  });
+
   it("rejects visual replacement when the asset is unavailable, too short, or the shot is locked", () => {
     const shot = document.segments[0]!.shots[0]!;
     const source = shot.composition!.visual[0]!.source;
