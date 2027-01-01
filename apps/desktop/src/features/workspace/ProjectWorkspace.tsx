@@ -1103,7 +1103,7 @@ export function ProjectWorkspace({
             <div className="project-media-match-results">
               {editSequencePlan && (
                 <div className="project-media-audio-summary">
-                  <strong>整段剪辑结构 · {editSequencePlan.readyForRender ? "结构检查通过" : "仍有待处理项"}</strong>
+                  <strong>整段剪辑结构 · {editSequencePlan.compositionComplete ? "结构完整" : "仍有待处理项"}</strong>
                   <span>
                     {editSequencePlan.shots.length} 个 Shot · 总时长 {formatMediaDuration(editSequencePlan.durationMs)} ·
                     Script {editSequencePlan.script.length} 条 · Visual {editSequencePlan.visual.length} 段 ·
@@ -1111,7 +1111,7 @@ export function ProjectWorkspace({
                     Transition {editSequencePlan.transitions.length} 个
                   </span>
                   <small>
-                    时间线已按 Shot 顺序展开为四条制作维度；当前只是只读结构计划，尚未执行渲染。
+                    时间线已按 Shot 顺序展开为四条制作维度；“结构完整”仅表示当前 Composition 没有待匹配源和已知结构阻断项，不代表素材路径、编码参数或最终渲染已验证。
                   </small>
                   {editSequencePlan.shots.map((shot) => (
                     <small key={shot.shotId}>
