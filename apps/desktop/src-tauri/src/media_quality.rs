@@ -173,6 +173,13 @@ pub fn media_analyze_quality(
         .insert("qualityAnalysis".into(), serde_json::to_value(report)
             .map_err(|error| format!("无法序列化分析结果：{error}"))?);
 
+    let mut response = asset.clone();
+    if let Some(object) = response.as_object_mut() {
+        object.remove("path");
+        object.insert("availability".into(), serde_json::Value::String("available".into()));
+    }
+
+    // Finish using the mutable asset borrow before serializing the full library.
     let serialized = serde_json::to_vec(&library)
         .map_err(|error| format!("无法序列化素材目录：{error}"))?;
     if serialized.len() as u64 > MAX_LIBRARY_BYTES {
@@ -194,11 +201,6 @@ pub fn media_analyze_quality(
         let _ = fs::remove_file(&temporary);
     }
     write_result?;
-    let mut response = asset.clone();
-    if let Some(object) = response.as_object_mut() {
-        object.remove("path");
-        object.insert("availability".into(), serde_json::Value::String("available".into()));
-    }
     Ok(response)
 }
 
