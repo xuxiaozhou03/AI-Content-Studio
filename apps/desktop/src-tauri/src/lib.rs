@@ -12,6 +12,7 @@ use std::{
 use tauri::{Manager, State};
 
 mod media;
+mod media_quality;
 use uuid::Uuid;
 const CONTRACT: &str = "1.0.0";
 #[derive(Default)]
@@ -512,7 +513,8 @@ pub fn run() {
             media::media_transcribe_audio,
             media::media_detect_scenes,
             media::media_extract_scene_thumbnails,
-            media::media_scene_thumbnails
+            media::media_scene_thumbnails,
+            media_quality::media_analyze_quality
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")
