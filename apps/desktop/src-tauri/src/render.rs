@@ -85,6 +85,7 @@ fn json_array<'a>(value: &'a serde_json::Value, key: &str) -> Result<&'a Vec<ser
 }
 
 struct ValidatedRenderPlan {
+    duration_ms: u64,
     media_ids: Vec<String>,
     video_media_ids: Vec<String>,
     audio_media_ids: Vec<String>,

@@ -2,8 +2,32 @@ import { describe, expect, it } from "vitest";
 import {
   createShotCompositionPlan,
   getShotCompositionIssues,
+  migrateShotComposition,
   type ShotComposition,
+  type LegacyShotCompositionV1,
 } from "./shot-composition";
+
+
+  it("migrates a saved v1 composition into the current v2 contract", () => {
+    const legacy: LegacyShotCompositionV1 = {
+      schemaVersion: 1,
+      script: [],
+      visual: [{
+        id: "visual-legacy",
+        source: { kind: "media", mediaId: "video-legacy", sourceStartMs: 0, sourceEndMs: 3000 },
+        timelineStartMs: 0,
+        durationMs: 3000,
+        playbackRate: 1,
+        crop: { x: 0, y: 0, width: 1, height: 1 },
+      }],
+      audio: [],
+      subtitle: [],
+    };
+    const migrated = migrateShotComposition(legacy, 2500);
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.durationMs).toBe(3000);
+    expect(migrated.visual[0]?.source).toMatchObject({ kind: "media", mediaKind: "video" });
+  });
 
 describe("Shot composition", () => {
   it("creates timed visual, voiceover, sound and subtitle instructions without inventing media", () => {

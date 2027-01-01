@@ -1,5 +1,5 @@
 import type { MediaAssetSummary } from "../../services/mediaLibrary";
-import type { ScriptDocument, ScriptShot } from "../script-studio/model";
+import { resolveShotComposition, type ScriptDocument, type ScriptShot } from "../script-studio/model";
 import { createShotCompositionPlan } from "../script-studio/shot-composition";
 
 export interface ShotMatchRequest {
@@ -267,14 +267,10 @@ export function applyShotMatchCandidate(
       ...segment,
       shots: segment.shots.map((shot) => {
         if (shot.id !== shotId || applied) return shot;
-        const composition = shot.composition ?? createShotCompositionPlan({
-          shotId: shot.id,
-          script: shot.script,
-          visualSearchIntent: shot.visual || shot.assetRequest || shot.shotRequest,
-          audioDescription: shot.audio,
-          subtitleText: shot.subtitle,
-          durationMs: Math.max(1, Math.round(segment.durationSeconds * 1000)),
-        });
+        const composition = resolveShotComposition(
+          shot,
+          Math.max(1, Math.round(segment.durationSeconds * 1000)),
+        );
         if (shot.selectionLocked) return shot;
         const unresolvedIndex = composition.visual.findIndex((clip) => clip.source.kind === "unresolved");
         const targetIndex = unresolvedIndex >= 0
