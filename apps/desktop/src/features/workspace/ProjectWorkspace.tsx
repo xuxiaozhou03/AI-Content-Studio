@@ -1995,7 +1995,13 @@ export function ProjectWorkspace({
                             "渲染任务：" + renderExecution.jobId,
                             "规格：" + preparedRenderJob?.outputWidth + "×" + preparedRenderJob?.outputHeight + "，" + preparedRenderJob?.outputFrameRate.toFixed(2) + " fps",
                             "时长：" + formatMediaDuration(preparedRenderJob?.durationMs ?? 0),
-                            "请先定位反馈对应的 Shot、Visual、Audio 或 Subtitle，再提出最小必要修改；未经我确认不要直接改写其他段落。不要声称你已经观看本地视频。",
+                            ...(renderReview ? [
+                              "自动视觉审查摘要：" + renderReview.analysis.shotSummary,
+                              "视觉证据：" + renderReview.analysis.evidence.join("；"),
+                              "可见细节与修改线索：" + renderReview.analysis.visualDetails.join("；"),
+                              "审查模型：" + renderReview.provider + " / " + renderReview.model,
+                            ] : ["尚未运行自动视觉审查。"]),
+                            "请先定位反馈对应的 Shot、Visual、Audio 或 Subtitle，再提出最小必要修改；未经我确认不要直接改写其他段落。不要声称你已经观看本地视频；自动审查仅基于稀疏抽样帧。",
                           ].join("\n"),
                         })}
                       >
