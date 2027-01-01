@@ -47,6 +47,7 @@ export interface PlannedShot {
 
 export interface EditSequencePlan {
   schemaVersion: 1;
+  continuityReviews: Array<{ shotId: string; title: string; notes: string[] }>;
   durationMs: number;
   shots: PlannedShot[];
   script: PlannedScriptLine[];
@@ -166,6 +167,7 @@ export function buildEditSequencePlan(
   const audio: PlannedAudioClip[] = [];
   const subtitles: PlannedSubtitleCue[] = [];
   const warnings: string[] = [];
+  const continuityReviews: EditSequencePlan["continuityReviews"] = [];
   let cursorMs = 0;
 
   for (const segment of document.segments) {
@@ -194,6 +196,8 @@ export function buildEditSequencePlan(
 
       const durationMs = compositionDuration(composition);
       const shotWarnings = inspectComposition(shot, composition);
+      const proposal = proposals.get(shot.id);
+      if (proposal?.continuityNotes.length) continuityReviews.push({ shotId: shot.id, title: shot.title, notes: proposal.continuityNotes });
       if (durationMs <= 0) shotWarnings.push("镜头没有有效时间长度");
       const hasUnresolvedVisual = composition.visual.some((clip) => clip.source.kind === "unresolved");
       const sourceStatus = composition.visual.length === 0
@@ -252,6 +256,26 @@ export function buildEditSequencePlan(
     }
   }
 
+  // Review actual adjacent Composition source reuse. Repetition may be intentional,
+  // so this remains an editorial note and never blocks rendering.
+  const orderedCompositionShots = document.segments.flatMap((segment) => segment.shots);
+  for (let index = 1; index < orderedCompositionShots.length; index += 1) {
+    const previous = orderedCompositionShots[index - 1]!;
+    const current = orderedCompositionShots[index]!;
+    const previousVisuals = previous.composition?.visual ?? [];
+    const currentVisuals = current.composition?.visual ?? [];
+    const notes = currentVisuals.flatMap((currentClip) => {
+      if (currentClip.source.kind !== "media") return [];
+      return previousVisuals
+        .filter((previousClip) => previousClip.source.kind === "media" &&
+          previousClip.source.mediaId === currentClip.source.mediaId &&
+          Math.max(previousClip.source.sourceStartMs, currentClip.source.sourceStartMs) <
+            Math.min(previousClip.source.sourceEndMs, currentClip.source.sourceEndMs))
+        .map(() => `与前镜头「${previous.title}」复用了同一素材的重叠源区间（${currentClip.source.mediaId}）；请确认是否为有意重复、回放或节奏设计。`);
+    });
+    if (notes.length) continuityReviews.push({ shotId: current.id, title: current.title, notes: [...new Set(notes)] });
+  }
+
   const transitions = document.transitions ?? [];
   const orderedShotIds = shots.map((shot) => shot.shotId);
   const shotPositions = new Map(orderedShotIds.map((shotId, index) => [shotId, index]));
@@ -287,6 +311,7 @@ export function buildEditSequencePlan(
 
   return {
     schemaVersion: 1,
+    continuityReviews,
     durationMs: cursorMs,
     shots,
     script,
