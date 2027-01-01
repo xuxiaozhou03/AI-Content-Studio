@@ -50,6 +50,33 @@ pub struct PreparedRenderJob {
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct RenderFileSnapshot {
+    path: PathBuf,
+    size_bytes: u64,
+    modified_at_ms: u64,
+}
+
+fn snapshot_render_file(path: &PathBuf) -> Result<RenderFileSnapshot, String> {
+    let metadata = fs::metadata(path).map_err(|error| format!("无法读取素材文件状态：{error}"))?;
+    if !metadata.is_file() {
+        return Err("渲染输入不是普通文件。".into());
+    }
+    let modified_at_ms = metadata.modified()
+        .map_err(|error| format!("无法读取素材修改时间：{error}"))?
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| format!("素材修改时间无效：{error}"))?
+        .as_millis()
+        .min(u64::MAX as u128) as u64;
+    Ok(RenderFileSnapshot {
+        path: path.clone(),
+        size_bytes: metadata.len(),
+        modified_at_ms,
+    })
+}
+
 struct RenderJobManifest {
     schema_version: u32,
     job_id: String,
@@ -62,6 +89,8 @@ struct RenderJobManifest {
     media_ids: Vec<String>,
     video_input_paths: Vec<PathBuf>,
     audio_input_paths: Vec<PathBuf>,
+    video_input_snapshots: Vec<RenderFileSnapshot>,
+    audio_input_snapshots: Vec<RenderFileSnapshot>,
     render_plan: serde_json::Value,
     filter_graph: String,
     output_width: u32,
@@ -516,6 +545,8 @@ pub fn render_prepare_job(
         media_ids: validated_plan.media_ids.clone(),
         video_input_paths: video_inputs.iter().map(|input| input.path.clone()).collect(),
         audio_input_paths: audio_inputs.iter().map(|input| input.path.clone()).collect(),
+        video_input_snapshots: video_inputs.iter().map(|input| snapshot_render_file(&input.path)).collect::<Result<Vec<_>, _>>()?,
+        audio_input_snapshots: audio_inputs.iter().map(|input| snapshot_render_file(&input.path)).collect::<Result<Vec<_>, _>>()?,
         render_plan: request.render_plan.clone(),
         filter_graph: compiled_graph.graph.clone(),
         output_width: compiled_graph.width,
@@ -655,6 +686,11 @@ pub async fn render_execute_job(
     if current_video_paths != manifest.video_input_paths || current_audio_paths != manifest.audio_input_paths {
         return Err("素材文件路径已变化，请重新准备渲染任务。".into());
     }
+    let current_video_snapshots = video_inputs.iter().map(|input| snapshot_render_file(&input.path)).collect::<Result<Vec<_>, _>>()?;
+    let current_audio_snapshots = audio_inputs.iter().map(|input| snapshot_render_file(&input.path)).collect::<Result<Vec<_>, _>>()?;
+    if current_video_snapshots != manifest.video_input_snapshots || current_audio_snapshots != manifest.audio_input_snapshots {
+        return Err("素材文件大小或修改时间已变化，请重新准备渲染任务。".into());
+    }
     validate_source_bounds(&manifest.render_plan, &video_inputs, &audio_inputs)?;
     let compiled_graph = build_ffmpeg_filter_graph(&manifest.render_plan, &video_inputs, &audio_inputs)?;
     if compiled_graph.graph != manifest.filter_graph
@@ -676,8 +712,8 @@ pub async fn render_execute_job(
     let include_audio = !validated_plan.audio_media_ids.is_empty();
     let ffmpeg_path = manifest.ffmpeg_path.clone();
     let output_result = tauri::async_runtime::spawn_blocking(move || {
-        let mut command = Command::new(ffmpeg_path);
-        command.arg("-hide_banner").arg("-loglevel").arg("error").arg("-n");
+        let mut command = Command::new(ffmpeg_command_path);
+        command.arg("-hide_banner").arg("-loglevel").arg("error").arg("-nostdin").arg("-n");
         for path in input_paths { command.arg("-i").arg(path); }
         command.arg("-filter_complex").arg(filter_graph).arg("-map").arg("[vout]");
         if include_audio { command.arg("-map").arg("[aout]").arg("-c:a").arg("aac").arg("-b:a").arg("192k"); }
