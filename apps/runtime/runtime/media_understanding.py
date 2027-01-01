@@ -11,7 +11,7 @@ from typing import Any
 
 from .agent import AgentError, _AUTHENTICATED_PROVIDERS, REQUEST_TIMEOUT_SECONDS
 
-MAX_FRAMES = 6
+MAX_FRAMES = 12
 MAX_FRAME_BYTES = 500_000
 MAX_CONTEXT_LENGTH = 5_000
 ROLES = {"opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"}
@@ -32,7 +32,7 @@ def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
         raise AgentError("invalid_context", "镜头理解上下文无效或过长。")
     frames = payload.get("frames")
     if not isinstance(frames, list) or not 1 <= len(frames) <= MAX_FRAMES:
-        raise AgentError("invalid_frames", "镜头理解需要提供 1 到 6 张关键帧。")
+        raise AgentError("invalid_frames", "镜头理解需要提供 1 到 12 张关键帧。")
     validated = []
     for frame in frames:
         if not isinstance(frame, dict):
@@ -64,12 +64,12 @@ def _validate(payload: Any) -> tuple[str, str, list[dict[str, Any]]]:
 
 def _system_instruction(context: str) -> str:
     return (
-        "你是视频素材理解分析器。按关键帧时间码顺序分析，只依据可见证据，"
+        "你是视频素材理解分析器。按最多 12 张关键帧的时间码顺序分析，只依据可见证据，"
         "区分事实与推断，不猜测人物身份、地点或画外事实。只返回 JSON 对象，字段为 "
         "shotSummary(字符串)、subjects(字符串数组)、actions(字符串数组)、"
         "visualDetails(字符串数组)、narrativeRoles(字符串数组，只能使用 "
         "opening/evidence/emotion/transition/ending/atmosphere/unknown)、"
-        "confidence(0到1数字)、evidence(字符串数组)、shotLanguage(对象，包含 shotScale、cameraMovement、actionPhase、motionDirection 四个字段)、temporalSegments(数组，最多8项，每项包含 startMs、endMs、action、actionPhase、confidence、evidenceTimestampsMs、whyUseful)。shotScale 只能是 extreme-wide/wide/medium/close-up/extreme-close-up/unknown；cameraMovement 只能是 static/push-in/pull-out/pan/tilt/tracking/handheld/zoom/unknown；actionPhase 只能是 start/developing/peak/complete/static/unknown。temporalSegments 仅在至少两张不同时间码关键帧支持时给出；每段必须位于首末关键帧时间码之间，evidenceTimestampsMs 必须引用输入的关键帧时间码且落在该段内；证据不足、只有单帧时返回空数组。时间范围是基于稀疏关键帧的模型估计，不是逐帧检测或光流追踪，不要伪造毫秒级精度。"
+        "confidence(0到1数字)、evidence(字符串数组)、shotLanguage(对象，包含 shotScale、cameraMovement、actionPhase、motionDirection 四个字段)、temporalSegments(数组，最多8项，每项包含 startMs、endMs、action、actionPhase、confidence、evidenceTimestampsMs、whyUseful)。shotScale 只能是 extreme-wide/wide/medium/close-up/extreme-close-up/unknown；cameraMovement 只能是 static/push-in/pull-out/pan/tilt/tracking/handheld/zoom/unknown；actionPhase 只能是 start/developing/peak/complete/static/unknown。temporalSegments 仅在至少两张不同时间码关键帧支持时给出；每段必须位于首末关键帧时间码之间，evidenceTimestampsMs 必须引用输入的关键帧时间码且落在该段内；证据不足、只有单帧时返回空数组。时间范围是基于稀疏关键帧的模型估计，不是逐帧检测或光流追踪，不要伪造毫秒级精度；不得仅凭相邻采样帧臆造未观测到的连续动作或精确动作边界。"
         + (" 项目上下文：" + context if context else "")
     )
 
