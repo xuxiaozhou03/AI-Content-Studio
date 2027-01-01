@@ -57,7 +57,6 @@ describe("Agent runtime contract", () => {
   });
 });
 
-
 describe("Shot composition contract", () => {
   it("exposes the versioned four-dimension composition shape", () => {
     const composition: ShotComposition = {
