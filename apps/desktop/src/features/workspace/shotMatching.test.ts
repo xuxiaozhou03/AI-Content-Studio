@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import type { MediaAssetSummary } from "../../services/mediaLibrary";
+import type { ScriptDocument } from "../script-studio/model";
+import { buildShotMatchRequests, matchShotRequestsToMedia } from "./shotMatching";
+
+const document: ScriptDocument = {
+  brief: {
+    title: "城市观察",
+    topic: "城市生活",
+    viewpoint: "具体的人物行动比抽象空镜更能说明问题",
+    audience: "普通观众",
+    platform: "短视频",
+    durationSeconds: 30,
+  },
+  thesis: { mainThesis: "人物行动", arguments: [] },
+  beats: [{
+    id: "beat-hook",
+    title: "Hook：开场问题",
+    purpose: "用街道上行人的具体处境建立好奇和共鸣",
+    emotion: "好奇 / 共鸣",
+    durationSeconds: 10,
+    shotRequest: "寻找行人穿过街道的真实行为镜头",
+  }],
+  direction: {
+    visualStyle: "真实自然光",
+    narrativeStructure: "先建立问题",
+    soundStyle: "环境声",
+    productionRules: "保留来源",
+  },
+  segments: [{
+    id: "segment-1",
+    beatId: "beat-hook",
+    title: "开场",
+    narration: "每天都有行人穿过街道。",
+    durationSeconds: 10,
+    shotRequest: "行人穿过街道",
+    shots: [{
+      id: "shot-1",
+      title: "街道行人",
+      shotRequest: "行人穿过街道",
+      script: "每天都有行人穿过街道。",
+      visual: "街道上的行人正在行走",
+      audio: "",
+      subtitle: "",
+      assetRequest: "行人穿过街道",
+      composition: {
+        schemaVersion: 1,
+        script: [],
+        visual: [{
+          id: "visual-1",
+          source: { kind: "unresolved", searchIntent: "行人穿过街道" },
+          timelineStartMs: 0,
+          durationMs: 5000,
+          playbackRate: 1,
+          crop: { x: 0, y: 0, width: 1, height: 1 },
+        }],
+        audio: [],
+        subtitle: [],
+      },
+    }],
+  }],
+};
+
+function asset(overrides: Partial<MediaAssetSummary> = {}): MediaAssetSummary {
+  return {
+    id: "media-1",
+    projectId: "project-1",
+    name: "street.mov",
+    kind: "video",
+    extension: "mov",
+    sizeBytes: 1000,
+    importedAtMs: 1_800_000_000_000,
+    availability: "available",
+    shotUnderstanding: {
+      provider: "openai",
+      model: "vision-model",
+      promptVersion: "shot-understanding-v1",
+      frameTimestampsMs: [1000, 3000],
+      analyzedAtMs: 1_800_000_000_000,
+      analysis: {
+        shotSummary: "一名行人在城市街道上穿过马路。",
+        subjects: ["行人", "城市街道"],
+        actions: ["穿过马路", "行走"],
+        visualDetails: ["斑马线", "自然光"],
+        narrativeRoles: ["opening", "atmosphere"],
+        confidence: 0.82,
+        evidence: ["画面中可见行人和斑马线。"],
+      },
+    },
+    ...overrides,
+  };
+}
+
+describe("script-to-media shot retrieval", () => {
+  it("derives a request from the Shot visual intent and its NarrativeBeat", () => {
+    const [request] = buildShotMatchRequests(document);
+    expect(request.shotId).toBe("shot-1");
+    expect(request.beatId).toBe("beat-hook");
+    expect(request.intent).toContain("行人穿过街道");
+    expect(request.desiredDurationMs).toBe(5000);
+  });
+
+  it("ranks semantically relevant analyzed footage and explains the match", () => {
+    const results = matchShotRequestsToMedia(buildShotMatchRequests(document), [
+      asset(),
+      asset({
+        id: "media-2",
+        name: "empty-room.mov",
+        shotUnderstanding: {
+          provider: "anthropic",
+          model: "vision-model",
+          promptVersion: "shot-understanding-v1",
+          frameTimestampsMs: [2000],
+          analyzedAtMs: 1_800_000_000_000,
+          analysis: {
+            shotSummary: "室内空房间，没有人物活动。",
+            subjects: ["房间"],
+            actions: ["静止"],
+            visualDetails: ["墙壁", "窗户"],
+            narrativeRoles: ["atmosphere"],
+            confidence: 0.9,
+            evidence: ["画面中没有人物。"],
+          },
+        },
+      }),
+    ]);
+
+    expect(results[0].candidates[0].assetId).toBe("media-1");
+    expect(results[0].candidates[0].matchedSignals.length).toBeGreaterThan(0);
+    expect(results[0].candidates[0].reasons.join(" ")).toContain("语义命中");
+    expect(results[0].candidates[0].provenance.model).toBe("vision-model");
+  });
+
+  it("does not treat unavailable or unanalyzed assets as candidates", () => {
+    const results = matchShotRequestsToMedia(buildShotMatchRequests(document), [
+      asset({ id: "missing", availability: "missing" }),
+      asset({ id: "unread", shotUnderstanding: null }),
+    ]);
+    expect(results[0].candidates).toEqual([]);
+  });
+
+  it("keeps technical warnings separate from semantic relevance", () => {
+    const result = matchShotRequestsToMedia(buildShotMatchRequests(document), [
+      asset({
+        qualityAnalysis: {
+          analyzer: "ffmpeg",
+          analyzerVersion: "7",
+          blackThreshold: 0.1,
+          blackMinimumMs: 100,
+          freezeNoiseDb: -50,
+          freezeMinimumMs: 2000,
+          blackSegments: [{ startMs: 0, endMs: 300 }],
+          freezeSegments: [],
+          underexposedLumaThreshold: 35,
+          overexposedLumaThreshold: 220,
+          exposureWarnings: [],
+          analyzedAtMs: 1_800_000_000_000,
+        },
+      }),
+    ])[0].candidates[0];
+
+    expect(result.score).toBeGreaterThan(0);
+    expect(result.technicalWarnings).toContain("检测到黑帧区间，使用前需检查");
+  });
+});
