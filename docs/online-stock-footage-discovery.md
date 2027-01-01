@@ -16,7 +16,14 @@ Allow a script/shot intent to drive searches against online footage catalogs bef
 
 ## Configure
 
-Set either or both API keys in the environment used to launch the desktop Runtime, then restart the app. Request keys from [Pexels API](https://www.pexels.com/api/) and [Pixabay API](https://pixabay.com/api/docs/). Review the [Pexels License](https://www.pexels.com/license/) and [Pixabay Content License](https://pixabay.com/service/license-summary/) before use.
+Set either or both API keys in the shell environment used to launch the desktop Runtime, then restart the app. For local development, export them in the same terminal before starting Tauri:
+
+```bash
+export PEXELS_API_KEY="your-pexels-api-key"
+export PIXABAY_API_KEY="your-pixabay-api-key"
+```
+
+Request keys from [Pexels API](https://www.pexels.com/api/) and [Pixabay API](https://pixabay.com/api/docs/). Never commit keys to the repository. Review the [Pexels License](https://www.pexels.com/license/) and [Pixabay Content License](https://pixabay.com/service/license-summary/) before use.
 
 ## Agent search strategy
 
