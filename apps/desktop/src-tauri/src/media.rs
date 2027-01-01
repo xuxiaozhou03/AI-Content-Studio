@@ -586,10 +586,7 @@ fn parse_audio_volume(log: &str, marker: &str) -> Option<f64> {
     })
 }
 
-fn parse_audio_silence_segments(
-    log: &str,
-    duration_ms: Option<u64>,
-) -> Vec<MediaSilenceSegment> {
+fn parse_audio_silence_segments(log: &str, duration_ms: Option<u64>) -> Vec<MediaSilenceSegment> {
     let mut segments = Vec::new();
     let mut silence_start = None;
 
@@ -1221,7 +1218,10 @@ mod media_analysis_tests {
 
         assert_eq!(parse_audio_volume(&log, "mean_volume:"), Some(-22.4));
         assert_eq!(parse_audio_volume(&log, "max_volume:"), Some(-1.8));
-        assert_eq!(parse_audio_volume("mean_volume: -inf dB", "mean_volume:"), None);
+        assert_eq!(
+            parse_audio_volume("mean_volume: -inf dB", "mean_volume:"),
+            None
+        );
     }
 
     #[test]
