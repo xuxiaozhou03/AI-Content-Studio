@@ -149,6 +149,19 @@ export interface MediaAssetSummary {
   qualityAnalysis?: MediaQualityAnalysisSummary | null;
   shotUnderstanding?: MediaShotUnderstandingSummary | null;
   shots?: MediaShotRecord[];
+  source?: MediaAssetSource | null;
+}
+
+export interface MediaAssetSource {
+  provider: "pexels";
+  providerAssetId: string;
+  sourcePageUrl: string;
+  creatorName?: string | null;
+  creatorUrl?: string | null;
+  licenseName: string;
+  licenseUrl: string;
+  searchQuery: string;
+  downloadedAtMs: number;
 }
 
 export interface MediaImportResult {
@@ -403,6 +416,38 @@ export async function importProjectMedia(projectId: string): Promise<MediaImport
   return invoke<MediaImportResult>("media_import_files", { projectId });
 }
 
+
+
+export async function downloadAndImportOnlineVideo(
+  projectId: string,
+  asset: {
+    id: string;
+    downloadUrl: string;
+    pageUrl: string;
+    creatorName: string | null;
+    creatorUrl: string | null;
+    licenseName: string;
+    licenseUrl: string;
+    searchQuery: string;
+  },
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("在线素材下载与入库仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("runtime_download_and_import_online_video", {
+    request: {
+      projectId,
+      providerAssetId: asset.id,
+      downloadUrl: asset.downloadUrl,
+      sourcePageUrl: asset.pageUrl,
+      creatorName: asset.creatorName,
+      creatorUrl: asset.creatorUrl,
+      licenseName: asset.licenseName,
+      licenseUrl: asset.licenseUrl,
+      searchQuery: asset.searchQuery,
+    },
+  });
+}
 
 export async function prepareProjectRenderJob(
   projectId: string,
