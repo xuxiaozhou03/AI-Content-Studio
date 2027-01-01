@@ -13,6 +13,7 @@ import type { ScriptDocument } from "../script-studio/model";
 import {
   analyzeProjectMediaAudio,
   detectProjectMediaScenes,
+  getMediaTranscriptionStatus,
   extractProjectMediaThumbnails,
   importProjectMedia,
   isMediaAudioAnalysisAvailable,
@@ -26,6 +27,8 @@ import {
   type MediaAssetSummary,
   type MediaProbeSummary,
   type MediaSceneThumbnailSummary,
+  type MediaTranscriptionStatus,
+  transcribeProjectMediaAudio,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 
@@ -111,6 +114,8 @@ export function ProjectWorkspace({
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
+  const [transcribingIds, setTranscribingIds] = useState<string[]>([]);
+  const [transcriptionStatus, setTranscriptionStatus] = useState<MediaTranscriptionStatus | null>(null);
   const [thumbnailLoadingIds, setThumbnailLoadingIds] = useState<string[]>([]);
   const [thumbnailGeneratingIds, setThumbnailGeneratingIds] = useState<string[]>([]);
   const [sceneThumbnailsByAsset, setSceneThumbnailsByAsset] = useState<
@@ -160,6 +165,29 @@ export function ProjectWorkspace({
     };
   }, [assetLibraryOpen, project.id]);
 
+  useEffect(() => {
+    if (!assetLibraryOpen) return;
+
+    let active = true;
+    getMediaTranscriptionStatus()
+      .then((status) => {
+        if (active) setTranscriptionStatus(status);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setTranscriptionStatus({
+            available: false,
+            message: error instanceof Error ? error.message : "无法读取本地转写状态。",
+            model: null,
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [assetLibraryOpen]);
+
   async function probeMedia(mediaId: string) {
     setMediaError(null);
     setMediaMessage(null);
@@ -202,6 +230,28 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "音频分析失败。");
     } finally {
       setAudioAnalyzingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  async function transcribeAudio(mediaId: string) {
+    setMediaError(null);
+    setMediaMessage(null);
+    setTranscribingIds((current) =>
+      current.includes(mediaId) ? current : [...current, mediaId],
+    );
+
+    try {
+      const updatedAsset = await transcribeProjectMediaAudio(project.id, mediaId);
+      setMediaAssets((current) =>
+        current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
+      );
+      setMediaMessage(
+        `语音转写完成：识别到 ${updatedAsset.transcription?.segments.length ?? 0} 段。`,
+      );
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "本地语音转写失败。");
+    } finally {
+      setTranscribingIds((current) => current.filter((id) => id !== mediaId));
     }
   }
 
@@ -552,6 +602,7 @@ export function ProjectWorkspace({
                             mediaProbingIds.includes(asset.id) ||
                             sceneAnalyzingIds.includes(asset.id) ||
                             audioAnalyzingIds.includes(asset.id) ||
+                            transcribingIds.includes(asset.id) ||
                             thumbnailLoadingIds.includes(asset.id) ||
                             thumbnailGeneratingIds.includes(asset.id)
                           }
@@ -578,6 +629,62 @@ export function ProjectWorkspace({
                             静音阈值 {asset.audioAnalysis.silenceThresholdDb} dBFS，最短时长{" "}
                             {asset.audioAnalysis.minimumSilenceMs} ms
                           </small>
+                        )}
+                      </div>
+                    )}
+                    {asset.probe?.hasAudio && (
+                      <div className="project-media-transcription">
+                        <div className="project-media-transcription-heading">
+                          <strong>语音转写</strong>
+                          <span>
+                            {asset.transcription
+                              ? `${asset.transcription.segments.length} 段 · ${asset.transcription.language ?? "语言未识别"} · ${asset.transcription.model}`
+                              : transcriptionStatus?.available
+                                ? `模型已就绪 · ${transcriptionStatus.model ?? "Whisper"}`
+                                : transcriptionStatus?.message ?? "正在检查本地转写环境…"}
+                          </span>
+                        </div>
+                        <button
+                          className="project-media-probe-button"
+                          type="button"
+                          disabled={
+                            !transcriptionStatus?.available ||
+                            asset.availability !== "available" ||
+                            mediaProbingIds.includes(asset.id) ||
+                            sceneAnalyzingIds.includes(asset.id) ||
+                            audioAnalyzingIds.includes(asset.id) ||
+                            transcribingIds.includes(asset.id) ||
+                            thumbnailLoadingIds.includes(asset.id) ||
+                            thumbnailGeneratingIds.includes(asset.id)
+                          }
+                          onClick={() => transcribeAudio(asset.id)}
+                        >
+                          {transcribingIds.includes(asset.id)
+                            ? "转写中…"
+                            : asset.transcription
+                              ? "重新转写"
+                              : "生成转写"}
+                        </button>
+                        {asset.transcription && asset.transcription.segments.length > 0 && (
+                          <div className="project-media-transcript-segments">
+                            {asset.transcription.segments.slice(0, 100).map((segment, index) => (
+                              <div key={`${asset.id}-transcript-${index}`}>
+                                <time>
+                                  {formatMediaDuration(segment.startMs)}–
+                                  {formatMediaDuration(segment.endMs)}
+                                </time>
+                                <p>{segment.text}</p>
+                              </div>
+                            ))}
+                            {asset.transcription.segments.length > 100 && (
+                              <small>
+                                仅展示前 100 段，完整转写已保存在本地素材记录中。
+                              </small>
+                            )}
+                          </div>
+                        )}
+                        {asset.transcription && asset.transcription.segments.length === 0 && (
+                          <small>未检测到可用语音片段。</small>
                         )}
                       </div>
                     )}
@@ -669,6 +776,7 @@ export function ProjectWorkspace({
                         mediaProbingIds.includes(asset.id) ||
                         sceneAnalyzingIds.includes(asset.id) ||
                         audioAnalyzingIds.includes(asset.id) ||
+                        transcribingIds.includes(asset.id) ||
                         thumbnailLoadingIds.includes(asset.id) ||
                         thumbnailGeneratingIds.includes(asset.id)
                       }
@@ -690,6 +798,7 @@ export function ProjectWorkspace({
                           !asset.probe?.hasVideo ||
                           sceneAnalyzingIds.includes(asset.id) ||
                           audioAnalyzingIds.includes(asset.id) ||
+                          transcribingIds.includes(asset.id) ||
                           mediaProbingIds.includes(asset.id) ||
                           thumbnailLoadingIds.includes(asset.id) ||
                           thumbnailGeneratingIds.includes(asset.id)
