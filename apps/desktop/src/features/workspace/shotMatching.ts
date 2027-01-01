@@ -1,5 +1,6 @@
 import type { MediaAssetSummary } from "../../services/mediaLibrary";
 import type { ScriptDocument, ScriptShot } from "../script-studio/model";
+import { createShotCompositionPlan } from "../script-studio/shot-composition";
 
 export interface ShotMatchRequest {
   shotId: string;
@@ -13,6 +14,7 @@ export interface ShotMatchRequest {
 export interface ShotMatchCandidate {
   assetId: string;
   assetName: string;
+  sourceDurationMs: number;
   score: number;
   matchedSignals: string[];
   missingSignals: string[];
@@ -145,7 +147,13 @@ function scoreCandidate(
   asset: MediaAssetSummary,
 ): ShotMatchCandidate | null {
   const understanding = asset.shotUnderstanding;
-  if (!understanding || asset.availability !== "available") return null;
+  if (
+    !understanding ||
+    asset.availability !== "available" ||
+    asset.kind !== "video" ||
+    !asset.probe?.durationMs ||
+    asset.probe.durationMs <= 0
+  ) return null;
 
   const requestTerms = terms(request.intent);
   const sourceText = candidateText(asset);
@@ -173,6 +181,7 @@ function scoreCandidate(
   return {
     assetId: asset.id,
     assetName: asset.name,
+    sourceDurationMs: asset.probe.durationMs,
     score,
     matchedSignals: [...matchedTerms.slice(0, 8), ...matchedRoles.map((role) => `叙事:${role}`)],
     missingSignals,
@@ -204,4 +213,60 @@ export function matchShotRequestsToMedia(
       .sort((left, right) => right.score - left.score || left.assetName.localeCompare(right.assetName))
       .slice(0, 5),
   }));
+}
+
+
+/**
+ * Apply one explicitly confirmed candidate to the first unresolved Visual clip.
+ * Existing resolved clips, Script, Audio and Subtitle are preserved.
+ */
+export function applyShotMatchCandidate(
+  document: ScriptDocument,
+  shotId: string,
+  candidate: ShotMatchCandidate,
+): ScriptDocument {
+  let applied = false;
+  return {
+    ...document,
+    segments: document.segments.map((segment) => ({
+      ...segment,
+      shots: segment.shots.map((shot) => {
+        if (shot.id !== shotId || applied) return shot;
+        const composition = shot.composition ?? createShotCompositionPlan({
+          shotId: shot.id,
+          script: shot.script,
+          visualSearchIntent: shot.visual || shot.assetRequest || shot.shotRequest,
+          audioDescription: shot.audio,
+          subtitleText: shot.subtitle,
+          durationMs: Math.max(1, Math.round(segment.durationSeconds * 1000)),
+        });
+        const targetIndex = composition.visual.findIndex((clip) => clip.source.kind === "unresolved");
+        if (targetIndex < 0) return shot;
+        const target = composition.visual[targetIndex];
+        const desiredDuration = Math.max(1, Math.round(target.durationMs * target.playbackRate));
+        const anchor = candidate.frameTimestampsMs[0] ?? 0;
+        const sourceStartMs = Math.max(
+          0,
+          Math.min(candidate.sourceDurationMs - 1, Math.round(anchor - desiredDuration / 2)),
+        );
+        const sourceEndMs = Math.min(candidate.sourceDurationMs, sourceStartMs + desiredDuration);
+        if (sourceEndMs <= sourceStartMs) return shot;
+        const visual = composition.visual.slice();
+        visual[targetIndex] = {
+          ...target,
+          source: {
+            kind: "media",
+            mediaId: candidate.assetId,
+            sourceStartMs,
+            sourceEndMs,
+          },
+        };
+        applied = true;
+        return {
+          ...shot,
+          composition: { ...composition, visual },
+        };
+      }),
+    })),
+  };
 }
