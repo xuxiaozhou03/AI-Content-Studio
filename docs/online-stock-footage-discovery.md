@@ -2,13 +2,13 @@
 
 ## Objective
 
-Allow a script/shot intent to drive searches against online footage catalogs before any local media is supplied. The first adapter is Pexels video search; the provider boundary is intentionally isolated in the Python Runtime so additional catalogs can be added without coupling the editor to vendor APIs.
+Allow a script/shot intent to drive searches against online footage catalogs before any local media is supplied. The first adapters are Pexels and Pixabay official video-search APIs; provider boundaries are isolated in the Python Runtime so additional catalogs can be added without coupling the editor to vendor APIs.
 
 ## Current vertical slice
 
 - Desktop command `runtime_search_online_video_assets` forwards a typed request to the authenticated local Runtime.
 - Runtime endpoint `POST /v1/assets/search` validates the shot intent, up to five Agent-generated query variants, orientation and result count.
-- Pexels adapter searches each query, normalizes candidate metadata, deduplicates by provider asset ID and returns the creator, source page, preview, duration, dimensions, best available MP4 URL and license reference.
+- Pexels and Pixabay adapters search each query, normalize candidate metadata, deduplicate by provider + asset ID and return the creator, source page, preview, duration, dimensions, best available MP4 URL and provider-specific license reference.
 - The creator can explicitly download a candidate into the current project. Runtime restricts downloads to the Pexels video CDN over HTTPS, validates redirects and MP4 content, streams to a temporary file, and enforces a 350 MB cap before atomic placement in the app data directory.
 - Tauri then validates the file location and MP4 signature, imports it into the existing media library, and persists the provider asset ID, source page, creator, license reference, exact search query and download timestamp. Duplicate provider assets in the same project are not imported twice.
 - Successful import automatically runs the existing FFprobe media probe and scene-boundary detection. Multimodal Shot understanding remains an explicit next step in the existing media workspace; no expensive model call is silently triggered.
@@ -16,7 +16,7 @@ Allow a script/shot intent to drive searches against online footage catalogs bef
 
 ## Configure
 
-Set `PEXELS_API_KEY` in the environment used to launch the desktop Runtime, then restart the app. Request a key from [Pexels API](https://www.pexels.com/api/). Pexels requires an Authorization header and asks API integrations to show a prominent Pexels link and credit creators when possible. See [official API documentation](https://www.pexels.com/api/documentation/) and [Pexels License](https://www.pexels.com/license/).
+Set either or both API keys in the environment used to launch the desktop Runtime, then restart the app. Request keys from [Pexels API](https://www.pexels.com/api/) and [Pixabay API](https://pixabay.com/api/docs/). Review the [Pexels License](https://www.pexels.com/license/) and [Pixabay Content License](https://pixabay.com/service/license-summary/) before use.
 
 ## Agent search strategy
 
@@ -25,7 +25,7 @@ The workspace now asks the configured text Agent to derive up to five concrete q
 ## Safety and known limitations
 
 - Search results are candidates, not proof that a particular use is permitted. Preserve provider, creator, source URL and license reference with any future imported asset; require a human license/use check before production use.
-- The adapter currently supports Pexels video search only. Query expansion uses the configured Anthropic/OpenAI text Provider when available; the Pexels API Key is separate. It does not scrape arbitrary websites, bypass access controls, or assume that a page's downloadable media is reusable.
+- The adapters currently support Pexels and Pixabay video search. Query expansion uses the configured Anthropic/OpenAI text Provider when available; stock-site API Keys are separate. It does not scrape arbitrary websites, bypass access controls, or assume that a page's downloadable media is reusable.
 - Direct MP4 URLs are transient provider delivery URLs, not stable asset identifiers. Persist the provider asset ID and canonical page URL; resolve a fresh download URL when the user chooses to import.
 - Downloading, safe redirect/host validation, local import, FFmpeg probe, multimodal understanding and shot matching remain the next integration steps.
 - Automated tests are added but are not executed in this development pass, consistent with the project's batched-validation policy.
