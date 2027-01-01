@@ -31,7 +31,7 @@ def _validate(payload: Any) -> tuple[list[str], str, int]:
         if term.strip().casefold() not in {item.casefold() for item in normalized}:
             normalized.append(term.strip())
     orientation = payload.get("orientation", "landscape")
-    if orientation not in {"landscape", "portrait", "square"}:
+    if not isinstance(orientation, str) or orientation not in {"landscape", "portrait", "square"}:
         raise AgentError("invalid_orientation", "画面方向仅支持横屏、竖屏或方形。")
     per_page = payload.get("perPage", 8)
     if not isinstance(per_page, int) or isinstance(per_page, bool) or not 1 <= per_page <= MAX_RESULTS:
@@ -299,7 +299,7 @@ def download_online_video_asset(payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise AgentError("invalid_request", "视频下载请求格式无效。")
     provider = payload.get("provider")
-    if provider not in ALLOWED_VIDEO_HOSTS:
+    if not isinstance(provider, str) or provider not in ALLOWED_VIDEO_HOSTS:
         raise AgentError("unsupported_provider", "当前不支持该在线素材网站。")
     url = _validate_video_url(payload.get("downloadUrl"), provider)
     destination = payload.get("destinationPath")
