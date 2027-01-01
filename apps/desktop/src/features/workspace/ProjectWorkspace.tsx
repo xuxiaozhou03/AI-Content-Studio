@@ -252,9 +252,7 @@ export function ProjectWorkspace({
   async function transcribeAudio(mediaId: string) {
     setMediaError(null);
     setMediaMessage(null);
-    setTranscribingIds((current) =>
-      current.includes(mediaId) ? current : [...current, mediaId],
-    );
+    setTranscribingIds((current) => (current.includes(mediaId) ? current : [...current, mediaId]));
 
     try {
       const updatedAsset = await transcribeProjectMediaAudio(project.id, mediaId);
@@ -652,7 +650,7 @@ export function ProjectWorkspace({
                               ? describeMediaTranscription(asset.transcription)
                               : transcriptionStatus?.available
                                 ? `模型已就绪 · ${transcriptionStatus.model ?? "Whisper"}`
-                                : transcriptionStatus?.message ?? "正在检查本地转写环境…"}
+                                : (transcriptionStatus?.message ?? "正在检查本地转写环境…")}
                           </span>
                         </div>
                         <button
@@ -683,9 +681,7 @@ export function ProjectWorkspace({
                               </div>
                             ))}
                             {asset.transcription.segments.length > 100 && (
-                              <small>
-                                仅展示前 100 段，完整转写已保存在本地素材记录中。
-                              </small>
+                              <small>仅展示前 100 段，完整转写已保存在本地素材记录中。</small>
                             )}
                           </div>
                         )}
