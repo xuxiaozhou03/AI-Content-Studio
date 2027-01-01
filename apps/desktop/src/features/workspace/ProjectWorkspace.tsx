@@ -788,6 +788,9 @@ export function ProjectWorkspace({
         const analyzedAssets = await listProjectMedia(project.id);
         const analyzed = analyzedAssets.find((item) => item.id === imported.id);
         if (analyzed) setMediaAssets((current) => current.map((item) => item.id === analyzed.id ? analyzed : item));
+        setMediaMessage(
+          `下载素材已完成独立 Shot 理解：保存 ${analyzed?.shots?.length ?? 0} 个 Shot 记录；本次处理 ${rangesForUnderstanding.length}/${detectedRanges.length} 个场景候选${detectedRanges.length > rangesForUnderstanding.length ? "（优先最长区间，其余可在素材工作区继续分析）" : ""}。`,
+        );
         const visualEvidence = analyzed?.shots?.length
           ? analyzed.shots.map((shot) => ({ startMs: shot.startMs, endMs: shot.endMs, analysis: shot.humanReview?.reviewedAnalysis ?? shot.analysis }))
           : analyzed?.shotUnderstanding?.analysis
