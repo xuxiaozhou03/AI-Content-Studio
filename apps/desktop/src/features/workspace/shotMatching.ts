@@ -251,7 +251,11 @@ export function matchShotRequestsToMedia(
 ): ShotMatchResult[] {
   return requests.map((request) => ({
     request,
-    candidates: (request.selectionLocked ? [] : assets)
+    // Existing sources are context, not replacement candidates. A creator can
+    // still explicitly keep the current clip; retrieval should surface alternatives.
+    candidates: (request.selectionLocked
+      ? []
+      : assets.filter((asset) => !request.currentMediaIds.includes(asset.id)))
       .map((asset) => scoreCandidate(request, asset))
       .filter((candidate): candidate is ShotMatchCandidate => candidate !== null)
       .sort((left, right) => right.score - left.score || left.assetName.localeCompare(right.assetName))
