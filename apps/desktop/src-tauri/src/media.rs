@@ -533,7 +533,7 @@ pub fn media_detect_scenes(
             .min(u64::MAX as u128) as u64,
     });
     save_media_library(&app, &snapshot)?;
-    remove_media_thumbnails(&app, &media_id)?;
+    let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
@@ -961,4 +961,42 @@ pub fn media_import_files(
         skipped_count,
         cancelled,
     })
+}
+
+
+#[cfg(test)]
+mod thumbnail_tests {
+    use super::{encode_base64, is_safe_thumbnail_file_name, sample_scene_indices};
+
+    #[test]
+    fn samples_all_scene_indices_when_under_limit() {
+        assert_eq!(sample_scene_indices(3), vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn samples_evenly_across_long_scene_lists() {
+        let indices = sample_scene_indices(200);
+        assert_eq!(indices.len(), 16);
+        assert_eq!(indices.first(), Some(&0));
+        assert_eq!(indices.last(), Some(&199));
+        assert!(indices.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn accepts_only_generated_thumbnail_file_names() {
+        assert!(is_safe_thumbnail_file_name("frame-01.jpg"));
+        assert!(is_safe_thumbnail_file_name("frame-16.jpg"));
+        assert!(!is_safe_thumbnail_file_name("../frame-01.jpg"));
+        assert!(!is_safe_thumbnail_file_name("frame-1.jpg"));
+        assert!(!is_safe_thumbnail_file_name("frame-aa.jpg"));
+        assert!(!is_safe_thumbnail_file_name("frame-01.png"));
+    }
+
+    #[test]
+    fn encodes_binary_data_as_base64() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+    }
 }
