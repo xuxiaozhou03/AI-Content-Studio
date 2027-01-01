@@ -142,6 +142,27 @@ describe("multi-track edit sequence plan", () => {
     expect(plan.compositionComplete).toBe(true);
   });
 
+
+  it("reports segment timing budget drift without blocking rendering", () => {
+    const document = documentWith([shot("one", 3_000, true)]);
+    document.segments[0]!.durationSeconds = 5;
+    const plan = buildEditSequencePlan(document);
+    expect(plan.segmentTimingReviews).toEqual([expect.objectContaining({
+      segmentId: "segment-1",
+      targetDurationMs: 5_000,
+      actualDurationMs: 3_000,
+      deltaMs: -2_000,
+      status: "under",
+    })]);
+    expect(plan.compositionComplete).toBe(true);
+  });
+
+  it("does not report timing drift within the half-second tolerance", () => {
+    const document = documentWith([shot("one", 3_000, true)]);
+    document.segments[0]!.durationSeconds = 3.4;
+    expect(buildEditSequencePlan(document).segmentTimingReviews).toEqual([]);
+  });
+
   it("does not mutate the source ScriptDocument", () => {
     const document = documentWith([shot("one", 3_000, true)]);
     const original = structuredClone(document);
