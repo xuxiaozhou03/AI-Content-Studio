@@ -12,11 +12,13 @@ import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type { ScriptDocument } from "../script-studio/model";
 import {
   analyzeProjectMediaAudio,
+  analyzeProjectMediaQuality,
   detectProjectMediaScenes,
   getMediaTranscriptionStatus,
   extractProjectMediaThumbnails,
   importProjectMedia,
   isMediaAudioAnalysisAvailable,
+  isMediaQualityAnalysisAvailable,
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
@@ -120,6 +122,7 @@ export function ProjectWorkspace({
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
+  const [qualityAnalyzingIds, setQualityAnalyzingIds] = useState<string[]>([]);
   const [transcribingIds, setTranscribingIds] = useState<string[]>([]);
   const [transcriptionStatus, setTranscriptionStatus] = useState<MediaTranscriptionStatus | null>(
     null,
@@ -137,6 +140,7 @@ export function ProjectWorkspace({
     mediaProbingIds.length > 0 ||
     sceneAnalyzingIds.length > 0 ||
     audioAnalyzingIds.length > 0 ||
+    qualityAnalyzingIds.length > 0 ||
     transcribingIds.length > 0 ||
     thumbnailLoadingIds.length > 0 ||
     thumbnailGeneratingIds.length > 0;
@@ -246,6 +250,28 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "音频分析失败。");
     } finally {
       setAudioAnalyzingIds((current) => current.filter((id) => id !== mediaId));
+    }
+  }
+
+  async function analyzeQuality(mediaId: string) {
+    setMediaError(null);
+    setMediaMessage(null);
+    setQualityAnalyzingIds((current) =>
+      current.includes(mediaId) ? current : [...current, mediaId],
+    );
+
+    try {
+      const updatedAsset = await analyzeProjectMediaQuality(project.id, mediaId);
+      setMediaAssets((current) =>
+        current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
+      );
+      setMediaMessage(
+        `技术质量分析完成：黑帧 ${updatedAsset.qualityAnalysis?.blackSegments.length ?? 0} 段，冻结画面 ${updatedAsset.qualityAnalysis?.freezeSegments.length ?? 0} 段。`,
+      );
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "视频技术质量分析失败。");
+    } finally {
+      setQualityAnalyzingIds((current) => current.filter((id) => id !== mediaId));
     }
   }
 
@@ -588,6 +614,38 @@ export function ProjectWorkspace({
                     <small>
                       {asset.probe ? describeMediaProbe(asset.probe) : "媒体信息尚未解析"}
                     </small>
+                    {asset.qualityAnalysis && (
+                      <div className="project-media-audio-analysis">
+                        <div className="project-media-audio-summary">
+                          <strong>技术质量信号</strong>
+                          <span>
+                            黑帧 {asset.qualityAnalysis.blackSegments.length} 段 · 冻结画面{" "}
+                            {asset.qualityAnalysis.freezeSegments.length} 段
+                          </span>
+                          <small>
+                            黑帧阈值 {asset.qualityAnalysis.blackThreshold.toFixed(2)} · 冻结阈值{" "}
+                            {asset.qualityAnalysis.freezeNoiseDb} dB /{" "}
+                            {(asset.qualityAnalysis.freezeMinimumMs / 1000).toFixed(1)} 秒
+                          </small>
+                        </div>
+                        {asset.qualityAnalysis.blackSegments.length > 0 && (
+                          <small>
+                            黑帧区间：{asset.qualityAnalysis.blackSegments
+                              .slice(0, 6)
+                              .map((segment) => `${formatMediaDuration(segment.startMs)}–${formatMediaDuration(segment.endMs)}`)
+                              .join("、")}
+                          </small>
+                        )}
+                        {asset.qualityAnalysis.freezeSegments.length > 0 && (
+                          <small>
+                            冻结区间：{asset.qualityAnalysis.freezeSegments
+                              .slice(0, 6)
+                              .map((segment) => `${formatMediaDuration(segment.startMs)}–${formatMediaDuration(segment.endMs)}`)
+                              .join("、")}
+                          </small>
+                        )}
+                      </div>
+                    )}
                     {asset.probe?.hasAudio && (
                       <div className="project-media-audio-analysis">
                         <div className="project-media-audio-summary">
@@ -801,6 +859,25 @@ export function ProjectWorkspace({
                           : asset.sceneAnalysis
                             ? "重新检测"
                             : "检测镜头变化"}
+                      </button>
+                    )}
+                    {asset.kind === "video" && (
+                      <button
+                        className="project-media-probe-button"
+                        type="button"
+                        disabled={
+                          !isMediaQualityAnalysisAvailable() ||
+                          asset.availability !== "available" ||
+                          !asset.probe?.hasVideo ||
+                          mediaOperationInProgress
+                        }
+                        onClick={() => analyzeQuality(asset.id)}
+                      >
+                        {qualityAnalyzingIds.includes(asset.id)
+                          ? "分析中…"
+                          : asset.qualityAnalysis
+                            ? "重新分析技术质量"
+                            : "分析技术质量"}
                       </button>
                     )}
                   </div>
