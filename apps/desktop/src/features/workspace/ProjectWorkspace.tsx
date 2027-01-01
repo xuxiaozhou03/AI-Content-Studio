@@ -132,6 +132,14 @@ export function ProjectWorkspace({
   const [mediaLoading, setMediaLoading] = useState(false);
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+  const mediaOperationInProgress =
+    mediaLoading ||
+    mediaProbingIds.length > 0 ||
+    sceneAnalyzingIds.length > 0 ||
+    audioAnalyzingIds.length > 0 ||
+    transcribingIds.length > 0 ||
+    thumbnailLoadingIds.length > 0 ||
+    thumbnailGeneratingIds.length > 0;
   const mediaAudioAnalysisAvailable = isMediaAudioAnalysisAvailable();
   const mediaImportAvailable = isMediaImportAvailable();
   const mediaProbeAvailable = isMediaProbeAvailable();
@@ -539,7 +547,7 @@ export function ProjectWorkspace({
               <button
                 className="studio-primary-button"
                 type="button"
-                disabled={!mediaImportAvailable || mediaLoading}
+                disabled={!mediaImportAvailable || mediaOperationInProgress}
                 onClick={importMedia}
               >
                 {mediaLoading ? "处理中…" : "导入素材"}
@@ -607,12 +615,7 @@ export function ProjectWorkspace({
                           disabled={
                             !mediaAudioAnalysisAvailable ||
                             asset.availability !== "available" ||
-                            mediaProbingIds.includes(asset.id) ||
-                            sceneAnalyzingIds.includes(asset.id) ||
-                            audioAnalyzingIds.includes(asset.id) ||
-                            transcribingIds.includes(asset.id) ||
-                            thumbnailLoadingIds.includes(asset.id) ||
-                            thumbnailGeneratingIds.includes(asset.id)
+                            mediaOperationInProgress
                           }
                           onClick={() => analyzeAudio(asset.id)}
                         >
@@ -658,12 +661,7 @@ export function ProjectWorkspace({
                           disabled={
                             !transcriptionStatus?.available ||
                             asset.availability !== "available" ||
-                            mediaProbingIds.includes(asset.id) ||
-                            sceneAnalyzingIds.includes(asset.id) ||
-                            audioAnalyzingIds.includes(asset.id) ||
-                            transcribingIds.includes(asset.id) ||
-                            thumbnailLoadingIds.includes(asset.id) ||
-                            thumbnailGeneratingIds.includes(asset.id)
+                            mediaOperationInProgress
                           }
                           onClick={() => transcribeAudio(asset.id)}
                         >
@@ -719,11 +717,7 @@ export function ProjectWorkspace({
                                   !asset.sceneAnalysis.sceneChanges.some(
                                     (scene) => scene.thumbnailFile,
                                   )) ||
-                                mediaProbingIds.includes(asset.id) ||
-                                sceneAnalyzingIds.includes(asset.id) ||
-                                audioAnalyzingIds.includes(asset.id) ||
-                                thumbnailLoadingIds.includes(asset.id) ||
-                                thumbnailGeneratingIds.includes(asset.id)
+                                mediaOperationInProgress
                               }
                               onClick={() => {
                                 const hasThumbnails = asset.sceneAnalysis?.sceneChanges.some(
@@ -781,12 +775,7 @@ export function ProjectWorkspace({
                       disabled={
                         !mediaProbeAvailable ||
                         asset.availability !== "available" ||
-                        mediaProbingIds.includes(asset.id) ||
-                        sceneAnalyzingIds.includes(asset.id) ||
-                        audioAnalyzingIds.includes(asset.id) ||
-                        transcribingIds.includes(asset.id) ||
-                        thumbnailLoadingIds.includes(asset.id) ||
-                        thumbnailGeneratingIds.includes(asset.id)
+                        mediaOperationInProgress
                       }
                       onClick={() => probeMedia(asset.id)}
                     >
@@ -804,12 +793,7 @@ export function ProjectWorkspace({
                           !mediaSceneAnalysisAvailable ||
                           asset.availability !== "available" ||
                           !asset.probe?.hasVideo ||
-                          sceneAnalyzingIds.includes(asset.id) ||
-                          audioAnalyzingIds.includes(asset.id) ||
-                          transcribingIds.includes(asset.id) ||
-                          mediaProbingIds.includes(asset.id) ||
-                          thumbnailLoadingIds.includes(asset.id) ||
-                          thumbnailGeneratingIds.includes(asset.id)
+                          mediaOperationInProgress
                         }
                         onClick={() => analyzeScenes(asset.id)}
                       >
