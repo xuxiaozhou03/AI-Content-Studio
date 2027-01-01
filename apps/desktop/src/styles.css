@@ -5140,6 +5140,23 @@ body {
   border-radius: 7px;
   background: #1c1921;
 }
+.project-media-editorial-assessment {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0;
+  padding: 7px 8px;
+  border-left: 2px solid #76618f;
+  background: #211d28;
+}
+.project-media-editorial-assessment > strong {
+  color: #d9c8ee;
+  font-size: 10px;
+}
+.project-media-editorial-assessment > small {
+  color: #aaa0b5;
+  font-size: 9px;
+  line-height: 1.5;
+}
 .project-media-match-apply,
 .project-media-match-preview,
 .project-media-match-lock,
