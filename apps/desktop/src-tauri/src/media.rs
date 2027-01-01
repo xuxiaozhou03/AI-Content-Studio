@@ -845,24 +845,24 @@ fn parse_whisper_transcription(
     let mut segments = Vec::new();
 
     for item in transcription.iter().take(MAX_TRANSCRIPTION_SEGMENTS) {
-            let start_ms = item
-                .pointer("/timestamps/offsets/from")
-                .and_then(serde_json::Value::as_u64);
-            let end_ms = item
-                .pointer("/timestamps/offsets/to")
-                .and_then(serde_json::Value::as_u64);
-            let text = item
-                .get("text")
-                .and_then(serde_json::Value::as_str)
-                .map(str::trim)
-                .filter(|text| !text.is_empty());
+        let start_ms = item
+            .pointer("/timestamps/offsets/from")
+            .and_then(serde_json::Value::as_u64);
+        let end_ms = item
+            .pointer("/timestamps/offsets/to")
+            .and_then(serde_json::Value::as_u64);
+        let text = item
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|text| !text.is_empty());
 
-            let (Some(start_ms), Some(end_ms), Some(text)) = (start_ms, end_ms, text) else {
-                continue;
-            };
-            if end_ms <= start_ms || text.len() > 8_192 {
-                continue;
-            }
+        let (Some(start_ms), Some(end_ms), Some(text)) = (start_ms, end_ms, text) else {
+            continue;
+        };
+        if end_ms <= start_ms || text.len() > 8_192 {
+            continue;
+        }
 
         segments.push(MediaTranscriptionSegment {
             start_ms,
