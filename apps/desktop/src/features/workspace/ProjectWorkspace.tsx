@@ -647,6 +647,19 @@ export function ProjectWorkspace({
                               .join("、")}
                           </small>
                         )}
+                        <small>
+                          曝光抽样：偏暗 {asset.qualityAnalysis.exposureWarnings.filter((sample) => sample.issue === "underexposed").length} 处 · 偏亮{" "}
+                          {asset.qualityAnalysis.exposureWarnings.filter((sample) => sample.issue === "overexposed").length} 处
+                          （每 5 秒抽样）
+                        </small>
+                        {asset.qualityAnalysis.exposureWarnings.length > 0 && (
+                          <small>
+                            曝光异常：{asset.qualityAnalysis.exposureWarnings
+                              .slice(0, 6)
+                              .map((sample) => `${formatMediaDuration(sample.timestampMs)} ${sample.issue === "underexposed" ? "偏暗" : "偏亮"}（Y=${sample.lumaAverage.toFixed(0)}）`)
+                              .join("、")}
+                          </small>
+                        )}
                       </div>
                     )}
                     {asset.probe?.hasAudio && (
