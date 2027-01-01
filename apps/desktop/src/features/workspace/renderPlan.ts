@@ -1,6 +1,5 @@
 
 import type { ScriptDocument } from "../script-studio/model";
-import type { AudioClipKind, ScriptLineKind, SubtitleKind } from "../script-studio/shot-composition";
 import { buildEditSequencePlan } from "./editSequencePlan";
 
 import type { RenderPlan } from "@studio/contracts";

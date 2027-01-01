@@ -465,6 +465,13 @@ mod tests {
     }
 
     #[test]
+    fn rejects_track_clips_that_reference_unknown_shots() {
+        let mut plan = valid_plan();
+        plan["video"][0]["shotId"] = json!("missing-shot");
+        assert!(validate_render_plan(&plan).is_err());
+    }
+
+    #[test]
     fn rejects_source_ranges_that_disagree_with_playback_rate() {
         let mut plan = valid_plan();
         plan["video"][0]["sourceEndMs"] = json!(4500);
