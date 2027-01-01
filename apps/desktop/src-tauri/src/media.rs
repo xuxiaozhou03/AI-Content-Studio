@@ -1523,6 +1523,12 @@ pub fn media_confirm_shot_understanding(
         items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
     };
     let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_shot_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
     if reviewed_analysis.shot_summary.trim().is_empty()
         || reviewed_analysis.shot_summary.len() > 1_200
         || !valid_list(&reviewed_analysis.subjects)
