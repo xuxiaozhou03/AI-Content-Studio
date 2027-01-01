@@ -340,7 +340,7 @@ fn runtime_media_understand(
         return Err("镜头理解上下文不能超过 5000 个字符。".into());
     }
     if request.frames.iter().any(|frame| {
-        frame.data_url.len() > 1_100_000
+        frame.data_url.len() > 700_000
             || !(frame.data_url.starts_with("data:image/jpeg;base64,")
                 || frame.data_url.starts_with("data:image/png;base64,"))
     }) {
