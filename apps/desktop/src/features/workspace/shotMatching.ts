@@ -11,6 +11,12 @@ export interface ShotMatchRequest {
   desiredDurationMs: number | null;
   currentMediaIds: string[];
   selectionLocked: boolean;
+  previousShotTitle: string | null;
+  nextShotTitle: string | null;
+  previousMediaIds: string[];
+  nextMediaIds: string[];
+  previousTransitionType: string | null;
+  nextTransitionType: string | null;
 }
 
 export interface ShotMatchCandidate {
@@ -81,35 +87,60 @@ function getShotIntent(shot: ScriptShot): string {
 
 export function buildShotMatchRequests(document: ScriptDocument): ShotMatchRequest[] {
   const beats = new Map(document.beats.map((beat) => [beat.id, beat]));
-  return document.segments.flatMap((segment) =>
-    segment.shots.flatMap((shot) => {
-      const visualClips = shot.composition?.visual ?? [];
-      const beat = beats.get(segment.beatId);
-      const targetVisualClip =
-        visualClips.find((clip) => clip.source.kind === "unresolved") ??
-        visualClips.find((clip) => clip.source.kind === "media");
-      const desiredSourceDurationMs = targetVisualClip
-        ? Math.round(targetVisualClip.durationMs * targetVisualClip.playbackRate)
-        : Math.round(segment.durationSeconds * 1000);
-      return [{
-        shotId: shot.id,
-        shotTitle: shot.title,
-        beatId: segment.beatId,
-        beatTitle: beat?.title ?? segment.title,
-        intent: [
-          getShotIntent(shot),
-          beat?.purpose ?? "",
-          beat?.emotion ?? "",
-          beat?.shotRequest ?? "",
-        ].filter(Boolean).join("。"),
-        desiredDurationMs: desiredSourceDurationMs,
-        currentMediaIds: visualClips.flatMap((clip) =>
-          clip.source.kind === "media" ? [clip.source.mediaId] : [],
-        ),
-        selectionLocked: shot.selectionLocked ?? false,
-      }];
-    }),
+  const orderedShots = document.segments.flatMap((segment) =>
+    segment.shots.map((shot) => ({ segment, shot })),
   );
+  const mediaIdsForShot = (shot: ScriptShot | undefined): string[] =>
+    shot?.composition?.visual.flatMap((clip) =>
+      clip.source.kind === "media" ? [clip.source.mediaId] : [],
+    ) ?? [];
+
+  return orderedShots.map(({ segment, shot }, index) => {
+    const previousShot = orderedShots[index - 1]?.shot;
+    const nextShot = orderedShots[index + 1]?.shot;
+    const beat = beats.get(segment.beatId);
+    const visualClips = shot.composition?.visual ?? [];
+    const targetVisualClip =
+      visualClips.find((clip) => clip.source.kind === "unresolved") ??
+      visualClips.find((clip) => clip.source.kind === "media");
+    const desiredSourceDurationMs = targetVisualClip
+      ? Math.round(targetVisualClip.durationMs * targetVisualClip.playbackRate)
+      : Math.round(segment.durationSeconds * 1000);
+    const previousTransition = previousShot
+      ? document.transitions?.find(
+          (transition) =>
+            transition.fromShotId === previousShot.id && transition.toShotId === shot.id,
+        )
+      : undefined;
+    const nextTransition = nextShot
+      ? document.transitions?.find(
+          (transition) =>
+            transition.fromShotId === shot.id && transition.toShotId === nextShot.id,
+        )
+      : undefined;
+
+    return {
+      shotId: shot.id,
+      shotTitle: shot.title,
+      beatId: segment.beatId,
+      beatTitle: beat?.title ?? segment.title,
+      intent: [
+        getShotIntent(shot),
+        beat?.purpose ?? "",
+        beat?.emotion ?? "",
+        beat?.shotRequest ?? "",
+      ].filter(Boolean).join("。"),
+      desiredDurationMs: desiredSourceDurationMs,
+      currentMediaIds: mediaIdsForShot(shot),
+      selectionLocked: shot.selectionLocked ?? false,
+      previousShotTitle: previousShot?.title ?? null,
+      nextShotTitle: nextShot?.title ?? null,
+      previousMediaIds: mediaIdsForShot(previousShot),
+      nextMediaIds: mediaIdsForShot(nextShot),
+      previousTransitionType: previousTransition?.visualType ?? null,
+      nextTransitionType: nextTransition?.visualType ?? null,
+    };
+  });
 }
 
 function inferNarrativeRoles(request: ShotMatchRequest): Set<string> {
