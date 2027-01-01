@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ScriptStudio } from "../script-studio/ScriptStudio";
+import type { PreparedRenderJob } from "@studio/contracts";
 import type { ScriptDocument } from "../script-studio/model";
 import { getAgentProviders, understandMediaFrames } from "../../services/runtime";
 import {
@@ -35,7 +36,6 @@ import {
   type MediaTranscriptionSummary,
   transcribeProjectMediaAudio,
   prepareProjectRenderJob,
-  type PreparedRenderJob,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
