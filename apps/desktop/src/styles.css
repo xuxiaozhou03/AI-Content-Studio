@@ -5012,6 +5012,12 @@ body {
   color: var(--text-primary);
   font-size: 10px;
 }
+.project-media-temporal-review-segment {
+  display: grid;
+  gap: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border-subtle);
+}
 .project-media-temporal-review-result small {
   color: var(--text-secondary);
   font-size: 10px;
