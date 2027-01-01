@@ -155,8 +155,16 @@ function inferNarrativeRoles(request: ShotMatchRequest): Set<string> {
   return roles;
 }
 
+function effectiveShotAnalysis(asset: MediaAssetSummary) {
+  const understanding = asset.shotUnderstanding;
+  if (!understanding) return null;
+  // A creator-confirmed correction is the retrieval source of truth.
+  // Keep the original model analysis untouched for provenance and audit.
+  return understanding.humanReview?.reviewedAnalysis ?? understanding.analysis;
+}
+
 function candidateText(asset: MediaAssetSummary): string {
-  const analysis = asset.shotUnderstanding?.analysis;
+  const analysis = effectiveShotAnalysis(asset);
   if (!analysis) return "";
   return [
     analysis.shotSummary,
@@ -196,7 +204,9 @@ function scoreCandidate(
   const coverage = requestTerms.size ? matchedTerms.length / requestTerms.size : 0;
   const exactPhrase = request.intent.trim().length > 0 && compact(sourceText).includes(compact(request.intent));
   const requestRoles = inferNarrativeRoles(request);
-  const candidateRoles = new Set(understanding.analysis.narrativeRoles);
+  const candidateRoles = new Set(
+    effectiveShotAnalysis(asset)?.narrativeRoles ?? [],
+  );
   const matchedRoles = [...requestRoles].filter((role) => candidateRoles.has(role));
   const roleCoverage = requestRoles.size ? matchedRoles.length / requestRoles.size : 0;
   const score = Math.min(100, Math.round(
