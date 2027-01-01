@@ -292,6 +292,15 @@ export function ProjectWorkspace({
       if (!asset || asset.kind !== "video" || asset.availability !== "available") {
         throw new Error("请先选择一个可用的视频素材。");
       }
+      if (!asset.probe?.hasVideo) {
+        asset = await probeProjectMedia(project.id, mediaId);
+        if (!asset.probe?.hasVideo) {
+          throw new Error("素材尚未识别到视频流，无法进行镜头理解。");
+        }
+        setMediaAssets((current) =>
+          current.map((item) => (item.id === mediaId ? asset! : item)),
+        );
+      }
       if (!asset.sceneAnalysis) {
         asset = await detectProjectMediaScenes(project.id, mediaId);
         setMediaAssets((current) =>
