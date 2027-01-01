@@ -640,9 +640,7 @@ export function ProjectWorkspace({
                           <strong>语音转写</strong>
                           <span>
                             {asset.transcription
-                              ? `${asset.transcription.segments.length} 段 · ${
-                                  asset.transcription.language ?? "语言未识别"
-                                } · ${asset.transcription.model}`
+                              ? `${asset.transcription.segments.length} 段 · ${asset.transcription.language ?? "语言未识别"} · ${asset.transcription.model}`
                               : transcriptionStatus?.available
                                 ? `模型已就绪 · ${transcriptionStatus.model ?? "Whisper"}`
                                 : transcriptionStatus?.message ?? "正在检查本地转写环境…"}
