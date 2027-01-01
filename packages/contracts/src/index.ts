@@ -71,6 +71,48 @@ export interface AgentRuntimeError {
 }
 
 
+
+export type OnlineAssetOrientation = "landscape" | "portrait" | "square";
+
+export interface OnlineVideoAsset {
+  id: string;
+  provider: "pexels";
+  title: string;
+  pageUrl: string;
+  previewImageUrl: string | null;
+  durationSeconds: number | null;
+  width: number | null;
+  height: number | null;
+  creatorName: string | null;
+  creatorUrl: string | null;
+  downloadUrl: string | null;
+  downloadWidth: number | null;
+  downloadHeight: number | null;
+  licenseName: string;
+  licenseUrl: string;
+  attributionRequiredByStudio: true;
+  searchQuery: string;
+}
+
+export interface OnlineVideoAssetSearchRequest {
+  query: string;
+  searchTerms: string[];
+  orientation: OnlineAssetOrientation;
+  perPage: number;
+}
+
+export interface OnlineVideoAssetSearchResponse {
+  provider: "pexels";
+  providerName: string;
+  providerUrl: string;
+  licenseUrl: string;
+  queries: string[];
+  results: OnlineVideoAsset[];
+  totalResults: number;
+  downloaded: false;
+  notice: string;
+}
+
 export interface MediaFrameInput {
   timestampMs: number;
   dataUrl: string;
