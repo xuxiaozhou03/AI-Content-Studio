@@ -34,6 +34,7 @@ export interface ShotMatchCandidate {
     analyzedAtMs: number;
   };
   technicalWarnings: string[];
+  shotLanguage?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["shotLanguage"];
 }
 
 export interface ShotMatchResult {
@@ -238,6 +239,7 @@ function scoreCandidate(
       analyzedAtMs: understanding.analyzedAtMs,
     },
     technicalWarnings: technicalWarnings(asset),
+    ...(effectiveShotAnalysis(asset)?.shotLanguage ? { shotLanguage: effectiveShotAnalysis(asset)!.shotLanguage } : {}),
   };
 }
 
