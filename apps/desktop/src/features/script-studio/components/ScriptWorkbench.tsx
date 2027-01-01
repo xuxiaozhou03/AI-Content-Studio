@@ -1,8 +1,8 @@
 import { getShotCompositionIssues } from "../shot-composition";
+import { resolveShotComposition } from "../model";
 import type {
   AudioTransitionType,
   ProjectDirection,
-  resolveShotComposition,
   ScriptSegment,
   ShotTransition,
   VisualTransitionType,
