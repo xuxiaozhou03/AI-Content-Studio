@@ -786,6 +786,53 @@ pub async fn render_sample_output_frames(
     }).await.map_err(|error| format!("成片抽帧任务异常：{error}"))?
 }
 
+
+#[tauri::command]
+pub async fn render_analyze_output_audio(
+    app: tauri::AppHandle,
+    job_id: String,
+) -> Result<serde_json::Value, String> {
+    let parsed_id = Uuid::parse_str(&job_id).map_err(|_| "渲染任务标识无效。".to_string())?;
+    let job_id = parsed_id.to_string();
+    let app_data = app.path().app_data_dir().map_err(|error| format!("无法定位渲染工作目录：{error}"))?;
+    let manifest_path = app_data.join("render-jobs").join(format!("{job_id}.json"));
+    let bytes = fs::read(&manifest_path).map_err(|error| format!("无法读取渲染任务：{error}"))?;
+    let manifest: RenderJobManifest = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("渲染任务文件损坏：{error}"))?;
+    if manifest.job_id != job_id || manifest.status != "completed" || manifest.completed_at_ms.is_none() {
+        return Err("只有已完成的渲染任务才能进行音频审查。".into());
+    }
+    let plan = validate_render_plan(&manifest.render_plan)?;
+    if plan.audio_media_ids.is_empty() {
+        return Ok(serde_json::json!({
+            "hasAudio": false,
+            "message": "本次 Composition 没有配置音轨。"
+        }));
+    }
+    let output_dir = app_data.join("render-outputs").canonicalize()
+        .map_err(|error| format!("无法确认成片目录：{error}"))?;
+    let output_path = manifest.output_path.canonicalize()
+        .map_err(|error| format!("成片文件不存在或无法读取：{error}"))?;
+    if output_path.parent() != Some(output_dir.as_path()) || !output_path.is_file() {
+        return Err("成片路径不在允许的渲染输出目录中。".into());
+    }
+    let output_size = fs::metadata(&output_path)
+        .map_err(|error| format!("无法读取成片文件状态：{error}"))?.len();
+    if output_size == 0 || manifest.output_size_bytes != Some(output_size) {
+        return Err("成片文件大小与已验收的渲染任务记录不一致。".into());
+    }
+    let ffmpeg = manifest.ffmpeg_path.canonicalize()
+        .map_err(|error| format!("原 FFmpeg 可执行文件已不可用：{error}"))?;
+    if !ffmpeg.is_file() || ffmpeg_version(&ffmpeg)? != manifest.ffmpeg_version {
+        return Err("FFmpeg 可执行文件或版本与成片渲染任务不一致。".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let duration_ms = plan.duration_ms;
+        let analysis = media::analyze_audio_file(&ffmpeg, &output_path, Some(duration_ms))?;
+        serde_json::to_value(analysis).map_err(|error| format!("无法序列化成片音频分析：{error}"))
+    }).await.map_err(|error| format!("成片音频分析任务异常：{error}"))?
+}
+
 #[tauri::command]
 pub async fn render_execute_job(
     app: tauri::AppHandle,
