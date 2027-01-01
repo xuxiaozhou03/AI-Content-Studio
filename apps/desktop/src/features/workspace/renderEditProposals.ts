@@ -140,7 +140,7 @@ export function applyReviewEditProposal(
           ? { ...clip, source: { kind: "media" as const, mediaId: proposal.sourceMediaId!, mediaKind: "video" as const, sourceStartMs: proposal.sourceStartMs, sourceEndMs: proposal.sourceEndMs } }
           : clip);
         applied = true;
-        return { ...shot, visual: proposal.sourceMediaName ?? shot.visual, assetRequest: proposal.sourceMediaName ?? shot.assetRequest, composition: { ...composition, visual } };
+        return { ...shot, composition: { ...composition, visual } };
       }
 
       if (proposal.field === "script") {
