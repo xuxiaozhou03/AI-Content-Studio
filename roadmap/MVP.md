@@ -277,17 +277,20 @@ AI Content Studio 是本地优先的 AI 视频创作生产系统。从创作者�
 #### P5-01 Composition 与渲染生产切片
 
 - **目标**：把镜头和声音决策转成稳定成片。
-- **当前进度（Render Plan 编译与任务准备）**：
-  - 将 PR #33 的 Shot Composition v2 版本化合同纳入当前分支；旧 v1 项目数据会在读取/编辑时迁移为 v2，补齐 duration、Visual mediaKind 和 Audio Script 关联。
-  - 新增 Composition → Render Plan 编译器，输出统一绝对时间线中的 Script、Video、Audio、Subtitle、Transition，并检查源时间与变速关系、裁切范围、混音参数和未解析素材。
-  - Rust 侧验证 Render Plan schema、镜头/转场引用、各轨道时间范围、素材 ID 集合；按项目边界解析 Video/Audio 素材，检查媒体流类型和已 probe 的真实源时长。
-  - 渲染任务 manifest 保存版本化 Render Plan、FFmpeg 路径/版本、素材路径快照；输出目录受限，文件名白名单校验，拒绝覆盖现有文件。
-  - Workspace 已展示 Render Plan 阻断原因，并提供“准备渲染任务”动作；准备成功只代表任务快照已验证，不代表视频已生成。
-- **当前进度（首版 FFmpeg Graph）**：Rust 已根据真实媒体探测结果编译并保存 FFmpeg filter graph：支持连续硬切视频片段、源时间裁切、播放速度、归一化裁切区域、统一输出尺寸/FPS，以及多音频轨道的增益、淡入淡出、延迟和混音。首版明确拒绝时间线空隙/重叠、Subtitle 烧录、Dissolve/Fade 和音频 Crossfade，不会静默忽略这些编辑语义。
-- **交付物**：版本化 Composition、Render Plan 编译器、Rust 校验器、媒体解析器、任务 manifest、FFmpeg Worker、预览和导出。
-- **当前边界**：目前只编译并保存 filter graph，尚未启动 FFmpeg 生成文件；任务执行/取消/进度/恢复、Subtitle 烧录、复杂转场、源文件内容指纹和成片质检仍未实现。输出尺寸沿用首个视频源的探测尺寸，FPS 优先沿用首个源帧率，缺失时回退 30 FPS。
-- **验证**：新增前端与 Rust 单元测试覆盖 schema 迁移、四轨计划编译、素材引用、源时间范围、播放速度、filter graph、音频混音、字幕/转场能力边界、路径安全和任务输入边界；当前测试尚未执行。黄金样例后续验证音画同步、时间轴、字幕、编码和故障恢复。
-- **验收标准**：不通过校验不渲染；可局部重渲染；渲染任务和成片版本可追溯。
+- **当前进度（版本化合同与 Render Plan）**：
+  - 将 PR #33 的 Shot Composition v2 合同纳入当前分支；旧 v1 项目数据会在读取/编辑时迁移为 v2，保留 PR #34 的创作者反馈和选择锁定字段。
+  - 新增 Composition → Render Plan 编译器，输出统一绝对时间线中的 Script、Video、Audio、Subtitle、Transition；校验源时间与变速关系、裁切范围、混音参数和未解析素材。
+  - Rust 校验 Render Plan schema、镜头/转场引用、轨道时间范围、素材 ID 集合；按项目边界解析 Video/Audio 素材，并检查真实 probe 时长和所需媒体流。
+- **当前进度（FFmpeg Graph 与首版 Worker）**：
+  - 编译连续硬切视频片段的 trim、setpts、crop、scale/pad、fps 和 concat；音频轨道支持增益、淡入淡出、时间延迟、amix 和全片时长补齐。
+  - Workspace 提供显式“准备渲染任务”和“开始渲染”动作；Worker 在后台线程执行 FFmpeg，输出 H.264/AAC MP4。
+  - 执行前重新验证项目素材引用、路径、FFmpeg 版本、素材文件大小/修改时间快照、源时间范围和 filter graph；不一致时拒绝执行。
+  - 任务 manifest 记录 Render Plan、filter graph、输出规格、状态、错误和成片大小；失败时清理不完整输出。
+- **首版明确边界**：只支持连续硬切/Match Cut；时间线空隙或重叠、Subtitle 烧录、Dissolve/Fade、音频 Crossfade 会被阻断，不会静默忽略。输出尺寸沿用首个视频源探测尺寸，FPS 优先沿用首个源帧率，缺失时回退 30 FPS。
+- **尚未实现**：进度事件、取消、崩溃恢复、内容级哈希指纹、复杂转场、字幕渲染、成片技术质检和局部重渲染。当前素材快照基于路径、文件大小和修改时间，不是密码学内容哈希。
+- **交付物**：版本化 Composition、Render Plan 编译器、Rust 校验器、媒体解析器、FFmpeg Graph/Worker、任务 manifest、预览和导出。
+- **验证**：新增前端与 Rust 单元测试覆盖 schema 迁移、四轨计划编译、素材引用、源时间范围、播放速度、filter graph、音频混音、字幕/转场能力边界、路径安全和任务输入边界；测试尚未执行，也未实际运行 FFmpeg 生成样片。黄金样例后续验证音画同步、时间轴、编码和故障恢复。
+- **验收标准**：不通过校验不渲染；任务状态和成片版本可追溯；失败不留下伪完成产物。
 #### P6-01 Quality 与局部返工
 
 - **目标**：系统能发现关键问题、定位并修复，而非只输出笼统评分。
