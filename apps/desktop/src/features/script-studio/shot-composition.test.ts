@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createShotCompositionPlan,
   getShotCompositionIssues,
+  migrateShotComposition,
   type ShotComposition,
 } from "./shot-composition";
 
@@ -16,7 +17,8 @@ describe("Shot composition", () => {
       durationMs: 6500,
     });
 
-    expect(composition.schemaVersion).toBe(1);
+    expect(composition.schemaVersion).toBe(2);
+    expect(composition.durationMs).toBe(6500);
     expect(composition.script[0]).toMatchObject({
       kind: "voiceover",
       text: "旁白内容",
@@ -52,6 +54,89 @@ describe("Shot composition", () => {
     expect(getShotCompositionIssues(composition)).toHaveLength(1);
   });
 
+
+  it("supports multiple timed Visual clips and independent Subtitle cues in one Shot", () => {
+    const composition = createShotCompositionPlan({
+      shotId: "shot-multi",
+      script: "",
+      scriptLines: [
+        {
+          kind: "dialogue",
+          text: "你有没有发现？",
+          speaker: "人物",
+          startMs: 0,
+          endMs: 1800,
+        },
+      ],
+      visualSearchIntent: "人物被消息打断",
+      visualClips: [
+        { searchIntent: "人物停下手中动作的中近景", timelineStartMs: 0, durationMs: 1800 },
+        { searchIntent: "手机消息提示亮起的特写", timelineStartMs: 1800, durationMs: 2200 },
+      ],
+      audioDescription: "",
+      audioLayers: [],
+      subtitleText: "",
+      subtitleCues: [
+        { text: "你有没有发现？", kind: "dialogue", startMs: 0, endMs: 1800 },
+        { text: "注意力正在被打断", kind: "emphasis", startMs: 1800, endMs: 4000 },
+      ],
+      durationMs: 4000,
+    });
+
+    expect(composition.script).toHaveLength(1);
+    expect(composition.visual).toHaveLength(2);
+    expect(composition.audio).toEqual([]);
+    expect(composition.subtitle).toHaveLength(2);
+    expect(getShotCompositionIssues(composition)).toEqual(
+      expect.arrayContaining(["画面素材待匹配：人物停下手中动作的中近景"]),
+    );
+  });
+
+  it("migrates saved version-one compositions without losing any dimension", () => {
+    const legacy = {
+      schemaVersion: 1 as const,
+      script: [],
+      visual: [
+        {
+          id: "visual-legacy",
+          source: { kind: "unresolved" as const, searchIntent: "旧镜头意图" },
+          timelineStartMs: 500,
+          durationMs: 3500,
+          playbackRate: 1,
+          crop: { x: 0, y: 0, width: 1, height: 1 },
+        },
+      ],
+      audio: [],
+      subtitle: [],
+    };
+    const migrated = migrateShotComposition(legacy, 3000);
+
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.durationMs).toBe(4000);
+    expect(migrated.visual).toEqual(legacy.visual);
+    expect(migrated.audio).toEqual([]);
+    expect(migrated.subtitle).toEqual([]);
+  });
+
+  it("rejects clips and subtitles that extend beyond the Shot duration", () => {
+    const composition = createShotCompositionPlan({
+      shotId: "shot-overflow",
+      script: "",
+      visualSearchIntent: "桌面特写",
+      visualClips: [
+        { searchIntent: "桌面特写", timelineStartMs: 3000, durationMs: 2000 },
+      ],
+      audioDescription: "",
+      subtitleText: "",
+      subtitleCues: [{ text: "超出时长", startMs: 4500, endMs: 5200 }],
+      durationMs: 5000,
+    });
+
+    expect(getShotCompositionIssues(composition)).toEqual(
+      expect.arrayContaining(["画面片段时间或播放速度无效", "字幕时间范围无效"]),
+    );
+  });
+
   it("rejects invalid timing and crop geometry", () => {
     const composition = createShotCompositionPlan({
       shotId: "shot-invalid",
@@ -71,7 +156,8 @@ describe("Shot composition", () => {
 
   it("reports no blocking issues when all visual and audio sources are resolved", () => {
     const composition: ShotComposition = {
-      schemaVersion: 1,
+      schemaVersion: 2,
+      durationMs: 5000,
       script: [],
       visual: [
         {
