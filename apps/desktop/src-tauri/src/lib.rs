@@ -561,6 +561,7 @@ pub fn run() {
             media::media_detect_scenes,
             media::media_extract_scene_thumbnails,
             media::media_scene_thumbnails,
+            media::media_sample_temporal_frames,
             media_quality::media_analyze_quality,
             media::media_save_shot_understanding,
             media::media_confirm_shot_understanding,
