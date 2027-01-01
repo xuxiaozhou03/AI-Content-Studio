@@ -316,10 +316,17 @@ export function createMockCreativeSuggestion(
         id: "shot-composition",
         label: "Shot Composition · 结构化制作计划",
         before: previousComposition
-          ? `画面 ${previousComposition.visual.length} 段 · 声音 ${previousComposition.audio.length} 段 · 字幕 ${previousComposition.subtitle.length} 条`
+          ? [
+              `画面 ${previousComposition.visual.length} 段`,
+              `声音 ${previousComposition.audio.length} 段`,
+              `字幕 ${previousComposition.subtitle.length} 条`,
+            ].join(" · ")
           : "尚未建立结构化制作计划",
-        after: `画面 ${composition.visual.length} 段（待素材匹配）· 声音 ${composition.audio.length} 段（配音待生成 / 音效与音乐待匹配）· 字幕 ${composition.subtitle.length} 条`,
-      });
+        after: [
+          `画面 ${composition.visual.length} 段（待素材匹配）`,
+          `声音 ${composition.audio.length} 段（配音待生成 / 音效与音乐待匹配）`,
+          `字幕 ${composition.subtitle.length} 条`,
+        ].join(" · "),
       targetShot.composition = composition;
       targetShot.script = composition.script.map((line) => line.text).join("\n");
       targetShot.visual = composition.visual
