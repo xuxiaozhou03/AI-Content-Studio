@@ -40,6 +40,7 @@ export interface ShotMatchCandidate {
   sourceStartMs?: number;
   sourceEndMs?: number;
   score: number;
+  durationFitScore: number;
   matchedSignals: string[];
   missingSignals: string[];
   reasons: string[];
@@ -318,8 +319,17 @@ function scoreCandidate(
   );
   const matchedRoles = [...requestRoles].filter((role) => candidateRoles.has(role));
   const roleCoverage = requestRoles.size ? matchedRoles.length / requestRoles.size : 0;
+  const candidateStartMs = confirmedActionSegment?.startMs ?? shotRecord?.startMs ?? 0;
+  const candidateEndMs = confirmedActionSegment?.endMs ?? shotRecord?.endMs ?? asset.probe.durationMs;
+  const availableDurationMs = Math.max(0, candidateEndMs - candidateStartMs);
+  // A source range shorter than the requested timeline duration cannot fill the clip
+  // without looping or inventing frames. Longer ranges remain fully usable because
+  // the editor can trim them during composition.
+  const durationFitScore = request.desiredDurationMs && request.desiredDurationMs > 0
+    ? clampScore((availableDurationMs / request.desiredDurationMs) * 100)
+    : 100;
   const score = Math.min(100, Math.round(
-    coverage * 75 + roleCoverage * 20 + (exactPhrase ? 5 : 0),
+    coverage * 65 + roleCoverage * 15 + durationFitScore * 15 + (exactPhrase ? 5 : 0),
   ));
   const missingSignals = [...requestTerms]
     .filter((term) => !candidateTerms.has(term))
@@ -329,6 +339,7 @@ function scoreCandidate(
   if (matchedTerms.length) reasons.push(`语义命中：${matchedTerms.slice(0, 6).join("、")}`);
   if (matchedRoles.length) reasons.push(`叙事用途匹配：${matchedRoles.join("、")}`);
   if (exactPhrase) reasons.push("素材描述覆盖了完整镜头意图");
+  reasons.push(`时长适配 ${durationFitScore}/100（可用 ${(availableDurationMs / 1000).toFixed(2)}s / 目标 ${request.desiredDurationMs ? (request.desiredDurationMs / 1000).toFixed(2) + "s" : "未指定"}）`);
   if (!reasons.length) reasons.push("当前只有较弱的文本或叙事线索，需要人工判断");
   if (confirmedActionSegment) reasons.push(`已人工确认动作片段：${confirmedActionSegment.action}（${confirmedActionSegment.actionPhase}，置信度 ${(confirmedActionSegment.confidence * 100).toFixed(0)}%）`);
   if (temporalSegments.length) {
@@ -356,6 +367,7 @@ function scoreCandidate(
       sourceEndMs: confirmedActionSegment?.endMs ?? shotRecord.endMs,
     } : {}),
     score,
+    durationFitScore,
     matchedSignals: [...matchedTerms.slice(0, 8), ...matchedRoles.map((role) => `叙事:${role}`)],
     missingSignals,
     reasons,
