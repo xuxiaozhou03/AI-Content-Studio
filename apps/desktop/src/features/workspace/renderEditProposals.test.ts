@@ -123,6 +123,8 @@ describe("creator-confirmed render review edits", () => {
     expect(updatedShot.composition!.visual[0]!.timelineStartMs).toBe(0);
     expect(updatedShot.composition!.visual[0]!.durationMs).toBe(5_000);
     expect(updatedShot.composition!.visual[0]!.crop).toEqual(shot.composition!.visual[0]!.crop);
+    expect(updatedShot.visual).toBe(shot.visual);
+    expect(updatedShot.assetRequest).toBe(shot.assetRequest);
     expect(updatedShot.composition!.audio).toEqual(shot.composition!.audio);
   });
 
