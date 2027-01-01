@@ -1837,7 +1837,8 @@ export function ProjectWorkspace({
                             )}
                             <div>
                               <strong>{asset.title}</strong>
-                              <small>{asset.durationSeconds ?? "时长未知"} 秒 · {asset.width ?? "?"}×{asset.height ?? "?"} · {asset.creatorName ?? "作者未标注"}</small>
+                              <small>{asset.durationSeconds ?? "时长未知"} 秒 · {asset.width ?? "?"}×{asset.height ?? "?"}</small>
+                              <small>{asset.creatorName ? <>作者：<a href={asset.creatorUrl ?? asset.pageUrl} target="_blank" rel="noreferrer">{asset.creatorName}</a></> : "作者未标注"}</small>
                               <small>搜索命中：{asset.searchQuery}</small>
                               <a href={asset.pageUrl} target="_blank" rel="noreferrer">查看原始素材与授权信息</a>
                               {asset.downloadUrl && (
