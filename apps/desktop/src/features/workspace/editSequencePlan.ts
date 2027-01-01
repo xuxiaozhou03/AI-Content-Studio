@@ -1,6 +1,5 @@
 import { resolveShotComposition, type ScriptDocument, type ScriptShot, type ShotTransition } from "../script-studio/model";
-import type {
-  AudioClip,
+import { getShotCompositionIssues, type AudioClip,
   ShotComposition,
   ShotScriptLine,
   SubtitleCue,
@@ -59,6 +58,7 @@ export interface EditSequencePlan {
 
 function compositionDuration(composition: ShotComposition): number {
   const ends = [
+    composition.durationMs,
     ...composition.visual.map((clip) => clip.timelineStartMs + clip.durationMs),
     ...composition.audio.map((clip) => clip.timelineStartMs + clip.durationMs),
     ...composition.subtitle.map((cue) => cue.endMs),
@@ -68,7 +68,7 @@ function compositionDuration(composition: ShotComposition): number {
 }
 
 function inspectComposition(shot: ScriptShot, composition: ShotComposition): string[] {
-  const warnings: string[] = [];
+  const warnings: string[] = getShotCompositionIssues(composition);
   if (composition.visual.length === 0) warnings.push("缺少 Visual 片段");
   for (const clip of composition.visual) {
     if (clip.source.kind === "unresolved") {

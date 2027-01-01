@@ -16,7 +16,7 @@ describe("Shot composition", () => {
       durationMs: 6500,
     });
 
-    expect(composition.schemaVersion).toBe(1);
+    expect(composition.schemaVersion).toBe(2);
     expect(composition.script[0]).toMatchObject({
       kind: "voiceover",
       text: "旁白内容",
@@ -71,7 +71,8 @@ describe("Shot composition", () => {
 
   it("reports no blocking issues when all visual and audio sources are resolved", () => {
     const composition: ShotComposition = {
-      schemaVersion: 1,
+      schemaVersion: 2,
+      durationMs: 5000,
       script: [],
       visual: [
         {
