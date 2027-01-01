@@ -5001,6 +5001,22 @@ body {
   color: var(--text-primary);
   font-size: 10px;
 }
+.project-media-temporal-review-result {
+  display: grid;
+  gap: 4px;
+  padding: 7px 8px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-inset);
+}
+.project-media-temporal-review-result strong {
+  color: var(--text-primary);
+  font-size: 10px;
+}
+.project-media-temporal-review-result small {
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.45;
+}
 .project-media-shot-action-candidate {
   display: grid;
   gap: 6px;
