@@ -457,7 +457,7 @@ export function ProjectWorkspace({
           "你是严谨的剪辑修改提案 Agent。针对一个已经映射到最终成片时间线的旁白/字幕问题，只能提出单个最小文本修改。",
           "只允许 field 为 script 或 subtitle。不得修改 Visual、Audio 素材、时长、源时间、镜头顺序或 Composition 结构；不得生成多个改动。",
           "itemId 必须从输入 Shot 的 composition.script[].id 或 composition.subtitle[].id 中原样选择。expectedBefore 必须逐字复制该目标当前 text；proposedAfter 是建议的新文本。禁止修改时间码、ID、音频关联和其他片段。",
-          "若没有明确且安全的 Script/Subtitle 目标，返回 {"notApplicable":true,"reason":"..."}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
+          "若没有明确且安全的 Script/Subtitle 目标，返回 {\\"notApplicable\\":true,\\"reason\\":\\"...\\"}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
           "严格 JSON 输出：{field,itemId,expectedBefore,proposedAfter,rationale}，或 notApplicable 响应。不要 Markdown，不要直接修改项目。",
         ].join("\n"),
         context: JSON.stringify({
