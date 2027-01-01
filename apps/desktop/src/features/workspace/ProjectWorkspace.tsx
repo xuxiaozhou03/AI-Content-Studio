@@ -13,6 +13,7 @@ import type {
   MediaUnderstandingAnalysis,
   PreparedRenderJob,
   RenderExecutionResult,
+  OnlineVideoAsset,
   OnlineVideoAssetSearchResponse,
 } from "@studio/contracts";
 import type { ScriptDocument } from "../script-studio/model";
@@ -24,6 +25,7 @@ import {
 } from "../../services/runtime";
 import {
   analyzeProjectMediaAudio,
+  downloadAndImportOnlineVideo,
   analyzeProjectMediaQuality,
   detectProjectMediaScenes,
   saveProjectMediaShotUnderstanding,
@@ -148,6 +150,7 @@ export function ProjectWorkspace({
     Record<string, OnlineVideoAssetSearchResponse>
   >({});
   const [onlineSearchingIds, setOnlineSearchingIds] = useState<string[]>([]);
+  const [onlineDownloadingIds, setOnlineDownloadingIds] = useState<string[]>([]);
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
@@ -186,7 +189,8 @@ export function ProjectWorkspace({
     transcribingIds.length > 0 ||
     thumbnailLoadingIds.length > 0 ||
     thumbnailGeneratingIds.length > 0 ||
-    onlineSearchingIds.length > 0;
+    onlineSearchingIds.length > 0 ||
+    onlineDownloadingIds.length > 0;
   const mediaAudioAnalysisAvailable = isMediaAudioAnalysisAvailable();
   const mediaQualityAnalysisAvailable = isMediaQualityAnalysisAvailable();
   const mediaImportAvailable = isMediaImportAvailable();
@@ -325,6 +329,39 @@ export function ProjectWorkspace({
       setMediaError(error instanceof Error ? error.message : "在线素材搜索失败。");
     } finally {
       setOnlineSearchingIds((current) => current.filter((id) => id !== request.shotId));
+    }
+  }
+
+  async function downloadOnlineAssetForShot(asset: OnlineVideoAsset) {
+    if (!asset.downloadUrl || onlineDownloadingIds.includes(asset.id)) return;
+    setOnlineDownloadingIds((current) => [...current, asset.id]);
+    setMediaError(null);
+    try {
+      const imported = await downloadAndImportOnlineVideo(project.id, asset);
+      setMediaAssets((current) => [
+        imported,
+        ...current.filter((item) => item.id !== imported.id),
+      ]);
+      setMediaMessage(
+        `已下载并加入素材库：${imported.name}。来源、作者和许可信息已随素材保存。`,
+      );
+      try {
+        const probed = await probeProjectMedia(project.id, imported.id);
+        setMediaAssets((current) => current.map((item) => item.id === probed.id ? probed : item));
+        const segmented = await detectProjectMediaScenes(project.id, imported.id);
+        setMediaAssets((current) => current.map((item) => item.id === segmented.id ? segmented : item));
+        setMediaMessage(
+          `素材已入库并完成媒体探测与镜头切分：${segmented.name}。现在可以执行镜头理解并参与脚本匹配。`,
+        );
+      } catch (analysisError) {
+        setMediaMessage(
+          `素材已安全下载并入库，但自动探测/镜头切分未完成：${analysisError instanceof Error ? analysisError.message : "未知错误"}。可在素材区重试分析。`,
+        );
+      }
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "在线素材下载或入库失败。");
+    } finally {
+      setOnlineDownloadingIds((current) => current.filter((id) => id !== asset.id));
     }
   }
 
@@ -1857,14 +1894,21 @@ export function ProjectWorkspace({
                               <small>搜索命中：{asset.searchQuery}</small>
                               <a href={asset.pageUrl} target="_blank" rel="noreferrer">查看原始素材与授权信息</a>
                               {asset.downloadUrl && (
-                                <a href={asset.downloadUrl} target="_blank" rel="noreferrer">打开视频文件（尚未导入）</a>
+                                <button
+                                  type="button"
+                                  className="project-media-probe-button"
+                                  disabled={onlineDownloadingIds.includes(asset.id)}
+                                  onClick={() => void downloadOnlineAssetForShot(asset)}
+                                >
+                                  {onlineDownloadingIds.includes(asset.id) ? "正在下载并入库…" : "下载并加入项目素材库"}
+                                </button>
                               )}
                             </div>
                           </div>
                         ))}
                         <small>
                           许可参考：<a href={onlineSearchResultsByShot[request.shotId].licenseUrl} target="_blank" rel="noreferrer">Pexels License</a>。
-                          当前只完成发现，不代表已确认具体用途授权；下载和入库尚未执行。
+                          下载前请核对具体用途许可；下载后会保留来源、作者和许可记录。
                         </small>
                       </div>
                     )}
