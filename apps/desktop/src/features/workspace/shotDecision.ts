@@ -52,7 +52,8 @@ function buildContinuityNotes(
   if (candidate && request.nextMediaIds.includes(candidate.assetId)) {
     notes.push("候选与后一镜头复用同一素材，需确认是否需要不同景别或时间区间。");
   }
-  const candidateDirection = candidate?.shotLanguage?.motionDirection;
+  const candidateLanguage = candidate?.shotLanguage;
+  const candidateDirection = candidateLanguage?.motionDirection;
   const previousDirection = request.previousShotLanguage?.motionDirection;
   const nextDirection = request.nextShotLanguage?.motionDirection;
   if (
@@ -68,6 +69,27 @@ function buildContinuityNotes(
     candidateDirection !== nextDirection
   ) {
     notes.push(`候选运动方向（${candidateDirection}）与后镜头（${nextDirection}）不同，需预览动作衔接。`);
+  }
+  const candidateScale = candidateLanguage?.shotScale;
+  const previousScale = request.previousShotLanguage?.shotScale;
+  const nextScale = request.nextShotLanguage?.shotScale;
+  const knownScale = (value?: string) => Boolean(value && value !== "unknown");
+  if (knownScale(candidateScale) && knownScale(previousScale) && candidateScale !== previousScale) {
+    notes.push(`候选景别（${candidateScale}）与前镜头（${previousScale}）不同；可能形成景别跳变，需预览确认是否有意建立节奏。`);
+  } else if (knownScale(candidateScale) && candidateScale === previousScale) {
+    notes.push(`候选与前镜头均为 ${candidateScale} 景别，注意避免连续画面缺乏视觉变化。`);
+  }
+  if (knownScale(candidateScale) && knownScale(nextScale) && candidateScale !== nextScale) {
+    notes.push(`候选景别（${candidateScale}）与后镜头（${nextScale}）不同，需检查景别变化是否自然。`);
+  }
+  const candidateMovement = candidateLanguage?.cameraMovement;
+  const previousMovement = request.previousShotLanguage?.cameraMovement;
+  const nextMovement = request.nextShotLanguage?.cameraMovement;
+  if (candidateMovement && candidateMovement !== "unknown" && previousMovement && previousMovement !== "unknown" && candidateMovement !== previousMovement) {
+    notes.push(`候选运镜（${candidateMovement}）与前镜头（${previousMovement}）不同，需确认运动衔接或有意的节奏变化。`);
+  }
+  if (candidateMovement && candidateMovement !== "unknown" && nextMovement && nextMovement !== "unknown" && candidateMovement !== nextMovement) {
+    notes.push(`候选运镜（${candidateMovement}）与后镜头（${nextMovement}）不同，需预览确认动作衔接。`);
   }
   if (
     (request.previousTransitionType === "match-cut" || request.nextTransitionType === "match-cut") &&
@@ -142,9 +164,12 @@ export function createShotDecisionProposal(
     };
   }
   const sourceDurationMs = Math.floor(candidate.sourceDurationMs);
-  const usableDurationMs = Math.min(durationMs, sourceDurationMs);
+  const availableStartMs = Math.max(0, Math.min(sourceDurationMs, Math.floor(candidate.sourceStartMs ?? 0)));
+  const availableEndMs = Math.max(availableStartMs, Math.min(sourceDurationMs, Math.floor(candidate.sourceEndMs ?? sourceDurationMs)));
+  const availableDurationMs = availableEndMs - availableStartMs;
+  const usableDurationMs = Math.min(durationMs, availableDurationMs);
   const sortedFrames = candidate.frameTimestampsMs
-    .filter((timestamp) => Number.isFinite(timestamp) && timestamp >= 0 && timestamp <= sourceDurationMs)
+    .filter((timestamp) => Number.isFinite(timestamp) && timestamp >= availableStartMs && timestamp <= availableEndMs)
     .slice()
     .sort((left, right) => left - right);
   const anchorTimestampMs = sortedFrames[Math.floor(sortedFrames.length / 2)] ?? null;
@@ -157,16 +182,18 @@ export function createShotDecisionProposal(
       confidence: 0,
       sourceRangeMs: null,
       anchorTimestampMs: null,
-      reasons: ["候选素材缺少有效时长或有效关键帧时间码。"],
+      reasons: ["候选 Shot/动作片段范围内缺少有效关键帧或可用时长。"],
       continuityNotes,
-      caveats: ["请重新解析素材并检查关键帧数据。"],
+      caveats: ["不会退回整段素材范围；请重新分析该 Shot 或动作片段。"],
       requiresHumanConfirmation: true,
     };
   }
 
-  const maximumStartMs = Math.max(0, sourceDurationMs - usableDurationMs);
-  const startMs = Math.max(0, Math.min(maximumStartMs, Math.round(anchorTimestampMs - usableDurationMs / 2)));
-  const endMs = startMs + usableDurationMs;
+  const maximumStartMs = Math.max(availableStartMs, availableEndMs - usableDurationMs);
+  const startMs = availableDurationMs <= durationMs
+    ? availableStartMs
+    : Math.max(availableStartMs, Math.min(maximumStartMs, Math.round(anchorTimestampMs - usableDurationMs / 2)));
+  const endMs = Math.min(availableEndMs, startMs + usableDurationMs);
   const hasTechnicalRisk = candidate.technicalWarnings.length > 0;
   const confidence = Math.min(hasTechnicalRisk ? 0.55 : 0.85, Math.max(0.1, candidate.score / 100));
   const language = candidate.shotLanguage;
@@ -186,7 +213,7 @@ export function createShotDecisionProposal(
     caveats.push(`仍缺少需求线索：${candidate.missingSignals.slice(0, 5).join("、")}`);
   }
   if (usableDurationMs < durationMs) {
-    caveats.push("素材短于目标时长，建议缩短镜头或寻找更长素材；不会自动拉伸。");
+    caveats.push("当前候选 Shot/动作片段短于目标时长，建议缩短镜头或寻找更长素材；不会自动拉伸，也不会越界扩展到相邻画面。");
   }
   caveats.push("检索分数不代表审美质量；需预览动作完整性、情绪表达和与前后镜头的衔接。");
 
