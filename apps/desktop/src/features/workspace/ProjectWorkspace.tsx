@@ -33,6 +33,7 @@ import {
   isMediaSceneThumbnailAvailable,
   listProjectMedia,
   listProjectMediaSceneThumbnails,
+  sampleProjectMediaTemporalFrames,
   probeProjectMedia,
   type MediaAssetSummary,
   type MediaProbeSummary,
@@ -446,17 +447,18 @@ export function ProjectWorkspace({
         );
       }
 
-      let thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
-      if (thumbnails.length === 0) {
-        asset = await extractProjectMediaThumbnails(project.id, mediaId);
-        setMediaAssets((current) =>
-          current.map((item) => (item.id === mediaId ? asset! : item)),
-        );
-        thumbnails = await listProjectMediaSceneThumbnails(project.id, mediaId);
+      const durationMs = asset.probe?.durationMs;
+      if (!durationMs || durationMs < 6) {
+        throw new Error("视频时长不足或未知，无法进行时间维度采样。");
       }
-      if (thumbnails.length === 0) {
-        throw new Error("没有可供模型理解的关键帧，请重新检测镜头变化。");
-      }
+      // Sample inside the full source range rather than relying only on scene-cut thumbnails.
+      const thumbnails = await sampleProjectMediaTemporalFrames(
+        project.id,
+        mediaId,
+        0,
+        durationMs,
+        6,
+      );
 
       const providers = await getAgentProviders();
       const provider = providers.providers.find((item) => item.executable)?.id;
@@ -482,7 +484,7 @@ export function ProjectWorkspace({
       setMediaAssets((current) =>
         current.map((item) => (item.id === mediaId ? updatedAsset : item)),
       );
-      setMediaMessage(`镜头理解已保存：分析了 ${result.frameTimestampsMs.length} 张关键帧（${result.model}）。`);
+      setMediaMessage(`镜头理解已保存：从素材时间轴均匀采样 ${result.frameTimestampsMs.length} 帧（${result.model}）。当前是时间采样，不等同于连续运动追踪。`);
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "镜头语义理解失败。");
     } finally {
