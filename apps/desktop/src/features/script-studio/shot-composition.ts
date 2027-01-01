@@ -1,4 +1,4 @@
-export const SHOT_COMPOSITION_SCHEMA_VERSION = 1 as const;
+export const SHOT_COMPOSITION_SCHEMA_VERSION = 2 as const;
 
 export type ScriptLineKind = "voiceover" | "dialogue";
 
@@ -23,18 +23,20 @@ export type VisualSource =
       sourceEndMs: number;
     };
 
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface VisualClip {
   id: string;
   source: VisualSource;
   timelineStartMs: number;
   durationMs: number;
   playbackRate: number;
-  crop: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
+  crop: CropRect;
 }
 
 export type AudioClipKind = "voiceover" | "music" | "ambience" | "sound-effect";
@@ -79,17 +81,62 @@ export interface SubtitleCue {
   };
 }
 
-export interface ShotComposition {
-  schemaVersion: typeof SHOT_COMPOSITION_SCHEMA_VERSION;
+interface ShotCompositionDimensions {
   script: ShotScriptLine[];
   visual: VisualClip[];
   audio: AudioClip[];
   subtitle: SubtitleCue[];
 }
 
+/** Previous saved shape; upgraded in memory when a Shot is read. */
+export interface LegacyShotCompositionV1 extends ShotCompositionDimensions {
+  schemaVersion: 1;
+}
+
+export interface ShotComposition extends ShotCompositionDimensions {
+  schemaVersion: typeof SHOT_COMPOSITION_SCHEMA_VERSION;
+  durationMs: number;
+}
+
+export type StoredShotComposition = ShotComposition | LegacyShotCompositionV1;
+
+export interface ScriptLinePlan {
+  id?: string;
+  kind: ScriptLineKind;
+  text: string;
+  speaker?: string;
+  startMs?: number;
+  endMs?: number;
+}
+
+export interface VisualClipPlan {
+  id?: string;
+  searchIntent: string;
+  timelineStartMs?: number;
+  durationMs?: number;
+  playbackRate?: number;
+  crop?: CropRect;
+}
+
 export interface AudioLayerPlan {
   kind: Exclude<AudioClipKind, "voiceover">;
   searchIntent: string;
+  timelineStartMs?: number;
+  durationMs?: number;
+  gainDb?: number;
+  fadeInMs?: number;
+  fadeOutMs?: number;
+}
+
+export interface SubtitleCuePlan {
+  id?: string;
+  text: string;
+  kind?: SubtitleKind;
+  startMs: number;
+  endMs: number;
+  style?: {
+    emphasis: boolean;
+  };
 }
 
 export interface ShotCompositionPlanInput {
@@ -100,6 +147,13 @@ export interface ShotCompositionPlanInput {
   audioLayers?: AudioLayerPlan[];
   subtitleText: string;
   durationMs: number;
+  scriptLines?: ScriptLinePlan[];
+  visualClips?: VisualClipPlan[];
+  subtitleCues?: SubtitleCuePlan[];
+}
+
+function safeDuration(value: number): number {
+  return Number.isFinite(value) ? Math.max(1, Math.round(value)) : 1;
 }
 
 export function createShotCompositionPlan({
@@ -110,11 +164,60 @@ export function createShotCompositionPlan({
   audioLayers,
   subtitleText,
   durationMs,
+  scriptLines,
+  visualClips,
+  subtitleCues,
 }: ShotCompositionPlanInput): ShotComposition {
-  const safeDurationMs = Math.max(1, Math.round(durationMs));
-  const audio: AudioClip[] = [];
+  const safeDurationMs = safeDuration(durationMs);
+  const normalizedScript = script.trim();
+  const scriptItems: ShotScriptLine[] =
+    scriptLines?.map((line, index) => ({
+      id: line.id ?? `${shotId}-line-${String(index + 1).padStart(2, "0")}`,
+      kind: line.kind,
+      text: line.text.trim(),
+      ...(line.speaker ? { speaker: line.speaker } : {}),
+      ...(line.startMs !== undefined ? { startMs: line.startMs } : {}),
+      ...(line.endMs !== undefined ? { endMs: line.endMs } : {}),
+    })) ??
+    (normalizedScript
+      ? [
+          {
+            id: `${shotId}-line-01`,
+            kind: "voiceover",
+            text: normalizedScript,
+            startMs: 0,
+            endMs: safeDurationMs,
+          },
+        ]
+      : []);
 
-  if (script.trim()) {
+  const visualPlans =
+    visualClips?.length
+      ? visualClips
+      : [
+          {
+            searchIntent: visualSearchIntent,
+            timelineStartMs: 0,
+            durationMs: safeDurationMs,
+          },
+        ];
+  const visual: VisualClip[] = visualPlans.map((clip, index) => ({
+    id: clip.id ?? `${shotId}-visual-${String(index + 1).padStart(2, "0")}`,
+    source: {
+      kind: "unresolved",
+      searchIntent: clip.searchIntent,
+    },
+    timelineStartMs: Math.max(0, Math.round(clip.timelineStartMs ?? 0)),
+    durationMs: safeDuration(clip.durationMs ?? safeDurationMs),
+    playbackRate:
+      clip.playbackRate !== undefined && Number.isFinite(clip.playbackRate)
+        ? clip.playbackRate
+        : 1,
+    crop: clip.crop ?? { x: 0, y: 0, width: 1, height: 1 },
+  }));
+
+  const audio: AudioClip[] = [];
+  if (scriptItems.some((line) => line.kind === "voiceover")) {
     audio.push({
       id: `${shotId}-voiceover`,
       kind: "voiceover",
@@ -138,49 +241,33 @@ export function createShotCompositionPlan({
 
   layers.forEach((layer, index) => {
     const isMusic = layer.kind === "music";
+    const timelineStartMs = Math.max(0, Math.round(layer.timelineStartMs ?? 0));
+    const clipDurationMs = safeDuration(layer.durationMs ?? safeDurationMs - timelineStartMs);
     audio.push({
-      id: `${shotId}-audio-${index + 1}`,
+      id: `${shotId}-audio-${String(index + 1).padStart(2, "0")}`,
       kind: layer.kind,
       source: {
         kind: "unresolved",
         searchIntent: layer.searchIntent,
       },
-      timelineStartMs: 0,
-      durationMs: safeDurationMs,
-      gainDb: isMusic ? -20 : -8,
-      fadeInMs: isMusic ? 800 : 120,
-      fadeOutMs: isMusic ? 1000 : 240,
+      timelineStartMs,
+      durationMs: clipDurationMs,
+      gainDb: layer.gainDb ?? (isMusic ? -20 : -8),
+      fadeInMs: Math.max(0, layer.fadeInMs ?? (isMusic ? 800 : 120)),
+      fadeOutMs: Math.max(0, layer.fadeOutMs ?? (isMusic ? 1000 : 240)),
     });
   });
 
-  return {
-    schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
-    script: script.trim()
-      ? [
-          {
-            id: `${shotId}-line-01`,
-            kind: "voiceover",
-            text: script.trim(),
-            startMs: 0,
-            endMs: safeDurationMs,
-          },
-        ]
-      : [],
-    visual: [
-      {
-        id: `${shotId}-visual-01`,
-        source: {
-          kind: "unresolved",
-          searchIntent: visualSearchIntent,
-        },
-        timelineStartMs: 0,
-        durationMs: safeDurationMs,
-        playbackRate: 1,
-        crop: { x: 0, y: 0, width: 1, height: 1 },
-      },
-    ],
-    audio,
-    subtitle: subtitleText.trim()
+  const subtitle: SubtitleCue[] =
+    subtitleCues?.map((cue, index) => ({
+      id: cue.id ?? `${shotId}-subtitle-${String(index + 1).padStart(2, "0")}`,
+      text: cue.text.trim(),
+      kind: cue.kind ?? "dialogue",
+      startMs: cue.startMs,
+      endMs: cue.endMs,
+      style: cue.style ?? { emphasis: false },
+    })) ??
+    (subtitleText.trim()
       ? [
           {
             id: `${shotId}-subtitle-01`,
@@ -191,22 +278,75 @@ export function createShotCompositionPlan({
             style: { emphasis: false },
           },
         ]
-      : [],
+      : []);
+
+  return {
+    schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
+    durationMs: safeDurationMs,
+    script: scriptItems,
+    visual,
+    audio,
+    subtitle,
   };
+}
+
+export function migrateShotComposition(
+  composition: StoredShotComposition,
+  fallbackDurationMs: number,
+): ShotComposition {
+  if (composition.schemaVersion === SHOT_COMPOSITION_SCHEMA_VERSION) {
+    return {
+      ...composition,
+      durationMs: safeDuration(composition.durationMs),
+    };
+  }
+
+  const latestEnd = Math.max(
+    0,
+    ...composition.script.map((line) => line.endMs ?? 0),
+    ...composition.visual.map((clip) => clip.timelineStartMs + clip.durationMs),
+    ...composition.audio.map((clip) => clip.timelineStartMs + clip.durationMs),
+    ...composition.subtitle.map((cue) => cue.endMs),
+  );
+
+  return {
+    ...composition,
+    schemaVersion: SHOT_COMPOSITION_SCHEMA_VERSION,
+    durationMs: safeDuration(Math.max(fallbackDurationMs, latestEnd)),
+  };
+}
+
+function isWithinDuration(startMs: number, durationMs: number, shotDurationMs: number): boolean {
+  return (
+    Number.isFinite(startMs) &&
+    Number.isFinite(durationMs) &&
+    startMs >= 0 &&
+    durationMs > 0 &&
+    startMs + durationMs <= shotDurationMs
+  );
 }
 
 export function getShotCompositionIssues(composition: ShotComposition): string[] {
   const issues: string[] = [];
+  const durationMs = composition.durationMs;
 
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    issues.push("Shot 总时长无效");
+  }
   if (composition.visual.length === 0) {
     issues.push("缺少画面片段");
   }
 
   for (const line of composition.script) {
-    if (
-      line.startMs !== undefined &&
-      line.endMs !== undefined &&
-      (line.startMs < 0 || line.endMs <= line.startMs)
+    const hasStart = line.startMs !== undefined;
+    const hasEnd = line.endMs !== undefined;
+    if (hasStart !== hasEnd) {
+      issues.push("脚本时间范围不完整");
+    } else if (
+      hasStart &&
+      hasEnd &&
+      (!isWithinDuration(line.startMs!, line.endMs! - line.startMs!, durationMs) ||
+        line.endMs! <= line.startMs!)
     ) {
       issues.push("脚本时间范围无效");
     }
@@ -216,10 +356,18 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     if (clip.source.kind === "unresolved") {
       issues.push(`画面素材待匹配：${clip.source.searchIntent}`);
     }
-    if (clip.timelineStartMs < 0 || clip.durationMs <= 0 || clip.playbackRate <= 0) {
+    if (
+      !isWithinDuration(clip.timelineStartMs, clip.durationMs, durationMs) ||
+      !Number.isFinite(clip.playbackRate) ||
+      clip.playbackRate <= 0
+    ) {
       issues.push("画面片段时间或播放速度无效");
     }
     if (
+      !Number.isFinite(clip.crop.x) ||
+      !Number.isFinite(clip.crop.y) ||
+      !Number.isFinite(clip.crop.width) ||
+      !Number.isFinite(clip.crop.height) ||
       clip.crop.x < 0 ||
       clip.crop.y < 0 ||
       clip.crop.width <= 0 ||
@@ -245,8 +393,14 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
           : `声音素材待匹配：${clip.source.searchIntent}`,
       );
     }
-    if (clip.timelineStartMs < 0 || clip.durationMs <= 0) {
-      issues.push("声音片段时间无效");
+    if (
+      !isWithinDuration(clip.timelineStartMs, clip.durationMs, durationMs) ||
+      !Number.isFinite(clip.gainDb) ||
+      clip.fadeInMs < 0 ||
+      clip.fadeOutMs < 0 ||
+      clip.fadeInMs + clip.fadeOutMs > clip.durationMs
+    ) {
+      issues.push("声音片段时间或音量参数无效");
     }
     if (
       clip.source.kind === "media" &&
@@ -257,7 +411,7 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
   }
 
   for (const cue of composition.subtitle) {
-    if (cue.startMs < 0 || cue.endMs <= cue.startMs) {
+    if (!isWithinDuration(cue.startMs, cue.endMs - cue.startMs, durationMs)) {
       issues.push("字幕时间范围无效");
     }
   }
