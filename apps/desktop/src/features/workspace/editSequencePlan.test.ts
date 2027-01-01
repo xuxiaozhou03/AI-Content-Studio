@@ -85,6 +85,8 @@ describe("multi-track edit sequence plan", () => {
 
     expect(plan.durationMs).toBe(5_000);
     expect(plan.shots.map((item) => item.timelineStartMs)).toEqual([0, 3_000]);
+    expect(plan.script.map((line) => line.startMs)).toEqual([0, 3_000]);
+    expect(plan.script.map((line) => line.endMs)).toEqual([3_000, 5_000]);
     expect(plan.visual.map((clip) => clip.timelineStartMs)).toEqual([0, 3_000]);
     expect(plan.audio.map((clip) => clip.timelineStartMs)).toEqual([0, 3_000]);
     expect(plan.subtitles.map((cue) => cue.startMs)).toEqual([0, 3_000]);
@@ -103,11 +105,16 @@ describe("multi-track edit sequence plan", () => {
   it("blocks invalid timeline and transition references", () => {
     const document = documentWith([shot("one", 3_000, true), shot("two", 2_000, true)]);
     document.transitions![0]!.toShotId = "missing-shot";
+    document.transitions!.push({
+      ...document.transitions![0]!,
+      id: "transition-duplicate",
+    });
     document.segments[0]!.shots[0]!.composition!.visual[0]!.durationMs = -1;
     const plan = buildEditSequencePlan(document);
     expect(plan.readyForRender).toBe(false);
     expect(plan.warnings.join(" ")).toContain("Visual 时间或播放速度无效");
     expect(plan.warnings.join(" ")).toContain("不存在的镜头");
+    expect(plan.warnings.join(" ")).toContain("重复转场");
   });
 
   it("does not mutate the source ScriptDocument", () => {
