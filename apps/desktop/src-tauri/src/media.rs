@@ -258,12 +258,8 @@ pub struct MediaShotUnderstandingSummary {
     analyzed_at_ms: u64,
     #[serde(default)]
     human_review: Option<MediaShotUnderstandingReview>,
-    #[serde(default)]
-    temporal_reviews: Vec<MediaTemporalReview>,
 }
 
-#[derive(Serialize, Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaTemporalReview {
@@ -279,6 +275,8 @@ pub struct MediaTemporalReview {
     analyzed_at_ms: u64,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaShotRecord {
     shot_id: String,
     start_ms: u64,
@@ -292,6 +290,8 @@ pub struct MediaShotRecord {
     analyzed_at_ms: u64,
     #[serde(default)]
     human_review: Option<MediaShotUnderstandingReview>,
+    #[serde(default)]
+    temporal_reviews: Vec<MediaTemporalReview>,
 }
 
 #[derive(Serialize, Clone)]
