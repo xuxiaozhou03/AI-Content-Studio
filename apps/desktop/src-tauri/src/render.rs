@@ -941,6 +941,25 @@ mod tests {
     }
 
     #[test]
+    fn rejects_rendered_mp4_with_incorrect_frame_rate() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: Some(1920),
+            height: Some(1080),
+            frame_rate: Some(24.0),
+            video_codec: Some("h264".into()),
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
+            has_video: true,
+            has_audio: true,
+            format_name: Some("mp4".into()),
+            probed_at_ms: 1,
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_err());
+    }
+
+    #[test]
     fn rejects_rendered_mp4_with_incorrect_duration() {
         let probe = crate::media::MediaProbeSummary {
             duration_ms: Some(2_000),
