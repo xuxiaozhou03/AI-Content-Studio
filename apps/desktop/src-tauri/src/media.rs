@@ -570,7 +570,7 @@ pub(crate) fn verify_render_output_decodable(path: &PathBuf) -> Result<(), Strin
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
     let details = stderr.lines().rev().take(12).collect::<Vec<_>>();
-    let details = details.into_iter().rev().collect::<Vec<_>>().join("\\n");
+    let details = details.into_iter().rev().collect::<Vec<_>>().join("\n");
     if details.is_empty() {
         Err(format!("FFmpeg 完整解码验收失败，退出码：{:?}", output.status.code()))
     } else {
