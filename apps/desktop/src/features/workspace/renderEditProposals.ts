@@ -51,7 +51,10 @@ export function parseReviewEditProposal(
 
   const composition = resolveShotComposition(shot, durationMs);
   const targetExists = field === "script"
-    ? composition.script.some((line) => line.id === itemId && line.text === expectedBefore)
+    ? composition.script.some((line) => line.id === itemId && line.text === expectedBefore) &&
+      !composition.audio.some((clip) =>
+        clip.scriptLineIds?.includes(itemId) && clip.source.kind === "media",
+      )
     : itemId === "legacy"
       ? !composition.subtitle.length && shot.subtitle === expectedBefore
       : composition.subtitle.some((cue) => cue.id === itemId && cue.text === expectedBefore);
@@ -86,7 +89,9 @@ export function applyReviewEditProposal(
         const index = composition.script.findIndex(
           (line) => line.id === proposal.itemId && line.text === proposal.expectedBefore,
         );
-        if (index < 0) return shot;
+        if (index < 0 || composition.audio.some((clip) =>
+          clip.scriptLineIds?.includes(proposal.itemId) && clip.source.kind === "media",
+        )) return shot;
         const script = composition.script.map((line, lineIndex) =>
           lineIndex === index ? { ...line, text: proposal.proposedAfter } : line,
         );
@@ -125,16 +130,4 @@ export function applyReviewEditProposal(
     };
   });
   return applied ? { ...document, segments } : null;
-}
-
-export function getReviewProposalCurrentValue(
-  shot: ScriptShot,
-  field: ReviewEditField,
-  itemId: string,
-  durationMs: number,
-): string | null {
-  const composition: ShotComposition = resolveShotComposition(shot, durationMs);
-  if (field === "script") return composition.script.find((line) => line.id === itemId)?.text ?? null;
-  if (itemId === "legacy") return composition.subtitle.length ? null : shot.subtitle;
-  return composition.subtitle.find((cue) => cue.id === itemId)?.text ?? null;
 }
