@@ -70,7 +70,7 @@ export function parseReviewEditProposal(
       (sourceStartMs as number) < 0 ||
       (sourceEndMs as number) <= (sourceStartMs as number) ||
       (sourceEndMs as number) > (asset.durationMs as number) ||
-      (sourceEndMs as number) - (sourceStartMs as number) + 1 < targetClip.durationMs * targetClip.playbackRate ||
+      (sourceEndMs as number) - (sourceStartMs as number) < targetClip.durationMs * targetClip.playbackRate ||
       expectedBefore !== JSON.stringify(targetClip.source) ||
       (targetClip.source.kind === "media" && targetClip.source.mediaId === sourceMediaId)
     ) return null;
@@ -130,12 +130,12 @@ export function applyReviewEditProposal(
           shot.selectionLocked ||
           !asset ||
           !Number.isFinite(asset.durationMs) ||
-          proposal.sourceStartMs === undefined ||
-          proposal.sourceEndMs === undefined ||
+          !Number.isSafeInteger(proposal.sourceStartMs) ||
+          !Number.isSafeInteger(proposal.sourceEndMs) ||
           proposal.sourceStartMs < 0 ||
           proposal.sourceEndMs <= proposal.sourceStartMs ||
           proposal.sourceEndMs > (asset.durationMs as number) ||
-          proposal.sourceEndMs - proposal.sourceStartMs + 1 < composition.visual[index]!.durationMs * composition.visual[index]!.playbackRate
+          proposal.sourceEndMs - proposal.sourceStartMs < composition.visual[index]!.durationMs * composition.visual[index]!.playbackRate
         ) return shot;
         const visual = composition.visual.map((clip, clipIndex) => clipIndex === index
           ? { ...clip, source: { kind: "media" as const, mediaId: proposal.sourceMediaId!, mediaKind: "video" as const, sourceStartMs: proposal.sourceStartMs, sourceEndMs: proposal.sourceEndMs } }
