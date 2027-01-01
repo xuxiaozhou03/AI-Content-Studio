@@ -36,6 +36,7 @@ import {
   transcribeProjectMediaAudio,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
+import { buildShotMatchRequests, matchShotRequestsToMedia } from "./shotMatching";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -154,6 +155,9 @@ export function ProjectWorkspace({
   const mediaProbeAvailable = isMediaProbeAvailable();
   const mediaSceneAnalysisAvailable = isMediaSceneAnalysisAvailable();
   const mediaSceneThumbnailAvailable = isMediaSceneThumbnailAvailable();
+  const shotMatchResults = scriptDocument
+    ? matchShotRequestsToMedia(buildShotMatchRequests(scriptDocument), mediaAssets)
+    : [];
 
   function navigateToStage(nextStage: WorkspaceStage) {
     onStageChange(nextStage);
@@ -1019,9 +1023,39 @@ export function ProjectWorkspace({
           )}
           <p className="project-media-library-note">
             镜头理解会将最多 6 张关键帧发送到已配置的模型服务；结果是待审核的语义提示，不会自动修改脚本或选片。
-            当前已支持本地素材登记、媒体信息解析、镜头变化检测、关键帧缩略图、音频信号分析和语音转写；
-            词级对齐、说话人识别、语义索引与自动素材匹配将在后续阶段接入。
+            当前已支持本地素材登记、媒体信息解析、镜头变化检测、关键帧缩略图、音频信号分析和语音转写。
           </p>
+          {scriptDocument && (
+            <div className="project-media-match-results">
+              <div className="project-media-audio-summary">
+                <strong>脚本镜头匹配</strong>
+                <span>按每个 Shot 的 Visual 意图和所属 Beat，从本地已理解素材中召回候选。</span>
+                <small>这是可解释的第一轮检索，不会自动写入 Visual，也不代表审美质量评分。</small>
+              </div>
+              {shotMatchResults.map(({ request, candidates }) => (
+                <div className="project-media-match-shot" key={request.shotId}>
+                  <strong>{request.beatTitle} · {request.shotTitle}</strong>
+                  <small>{request.intent.slice(0, 180)}{request.intent.length > 180 ? "…" : ""}</small>
+                  {candidates.length === 0 ? (
+                    <small>暂无已完成语义理解的可用素材候选。先对素材执行“理解镜头内容”。</small>
+                  ) : (
+                    candidates.slice(0, 3).map((candidate) => (
+                      <div className="project-media-match-candidate" key={candidate.assetId}>
+                        <strong>{candidate.assetName}</strong>
+                        <span>检索参考 {candidate.score}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
+                        <small>命中：{candidate.matchedSignals.join("、") || "暂无明确命中"}</small>
+                        <small>{candidate.reasons.join("；")}</small>
+                        {candidate.technicalWarnings.length > 0 && (
+                          <small>技术检查：{candidate.technicalWarnings.join("；")}</small>
+                        )}
+                        <small>来源：{candidate.provenance.provider} · {candidate.provenance.model} · {candidate.provenance.promptVersion}</small>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
