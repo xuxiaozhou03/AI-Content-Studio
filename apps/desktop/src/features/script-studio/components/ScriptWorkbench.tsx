@@ -130,7 +130,7 @@ export function ScriptWorkbench({
                 const visualSummary = composition.visual
                   .map((clip) =>
                     clip.source.kind === "media"
-                      ? clip.source.mediaId
+                      ? `${clip.source.mediaId} · ${clip.source.mediaKind ?? "video"}`
                       : clip.source.searchIntent,
                   )
                   .join("\n");
