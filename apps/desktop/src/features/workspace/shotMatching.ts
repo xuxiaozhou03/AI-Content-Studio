@@ -16,6 +16,8 @@ export interface ShotMatchRequest {
   nextMediaIds: string[];
   previousTransitionType: string | null;
   nextTransitionType: string | null;
+  previousShotLanguage?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["shotLanguage"];
+  nextShotLanguage?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["shotLanguage"];
 }
 
 export interface ShotMatchCandidate {
@@ -85,7 +87,16 @@ function getShotIntent(shot: ScriptShot): string {
     .join("。");
 }
 
-export function buildShotMatchRequests(document: ScriptDocument): ShotMatchRequest[] {
+export function buildShotMatchRequests(
+  document: ScriptDocument,
+  assets: MediaAssetSummary[] = [],
+): ShotMatchRequest[] {
+  const assetById = new Map(assets.map((asset) => [asset.id, asset]));
+  const languageForShot = (shot: ScriptShot | undefined) => {
+    const mediaId = mediaIdsForShot(shot)[0];
+    const asset = mediaId ? assetById.get(mediaId) : undefined;
+    return asset ? effectiveShotAnalysis(asset)?.shotLanguage : undefined;
+  };
   const beats = new Map(document.beats.map((beat) => [beat.id, beat]));
   const orderedShots = document.segments.flatMap((segment) =>
     segment.shots.map((shot) => ({ segment, shot })),
@@ -139,6 +150,8 @@ export function buildShotMatchRequests(document: ScriptDocument): ShotMatchReque
       nextMediaIds: mediaIdsForShot(nextShot),
       previousTransitionType: previousTransition?.visualType ?? null,
       nextTransitionType: nextTransition?.visualType ?? null,
+      previousShotLanguage: languageForShot(previousShot),
+      nextShotLanguage: languageForShot(nextShot),
     };
   });
 }
