@@ -173,10 +173,36 @@ describe("script-to-media shot retrieval", () => {
       note: "动作方向保持一致",
     }];
 
-    const request = buildShotMatchRequests(withNeighbor)[1]!;
+    const previousAsset = asset({
+      id: "media-previous",
+      shotUnderstanding: {
+        provider: "openai",
+        model: "vision-model",
+        promptVersion: "shot-understanding-v2",
+        frameTimestampsMs: [1000, 3000],
+        analyzedAtMs: 1_800_000_000_000,
+        analysis: {
+          shotSummary: "街道上的人物。",
+          subjects: ["行人"],
+          actions: ["行走"],
+          visualDetails: ["街道"],
+          narrativeRoles: ["opening"],
+          confidence: 0.8,
+          evidence: ["可见人物。"],
+          shotLanguage: {
+            shotScale: "wide",
+            cameraMovement: "tracking",
+            actionPhase: "developing",
+            motionDirection: "left-to-right",
+          },
+        },
+      },
+    });
+    const request = buildShotMatchRequests(withNeighbor, [previousAsset])[1]!;
     expect(request.previousShotTitle).toBe("街道行人");
     expect(request.previousMediaIds).toEqual(["media-previous"]);
     expect(request.previousTransitionType).toBe("match-cut");
+    expect(request.previousShotLanguage?.motionDirection).toBe("left-to-right");
   });
 
   it("ranks semantically relevant analyzed footage and explains the match", () => {
