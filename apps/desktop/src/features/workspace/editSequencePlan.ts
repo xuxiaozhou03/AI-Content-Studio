@@ -48,6 +48,14 @@ export interface PlannedShot {
 export interface EditSequencePlan {
   schemaVersion: 1;
   continuityReviews: Array<{ shotId: string; title: string; notes: string[] }>;
+  segmentTimingReviews: Array<{
+    segmentId: string;
+    title: string;
+    targetDurationMs: number;
+    actualDurationMs: number;
+    deltaMs: number;
+    status: "under" | "over";
+  }>;
   durationMs: number;
   shots: PlannedShot[];
   script: PlannedScriptLine[];
@@ -168,9 +176,11 @@ export function buildEditSequencePlan(
   const subtitles: PlannedSubtitleCue[] = [];
   const warnings: string[] = [];
   const continuityReviews: EditSequencePlan["continuityReviews"] = [];
+  const segmentTimingReviews: EditSequencePlan["segmentTimingReviews"] = [];
   let cursorMs = 0;
 
   for (const segment of document.segments) {
+    const segmentStartMs = cursorMs;
     for (const shot of segment.shots) {
       const composition = shot.composition
         ? resolveShotComposition(shot, Math.max(1, Math.round(segment.durationSeconds * 1000)))
@@ -254,6 +264,23 @@ export function buildEditSequencePlan(
       warnings.push(...shotWarnings.map((warning) => `镜头「${shot.title}」：${warning}`));
       cursorMs += durationMs;
     }
+    const targetDurationMs = Number.isFinite(segment.durationSeconds) && segment.durationSeconds > 0
+      ? Math.round(segment.durationSeconds * 1000)
+      : 0;
+    const actualDurationMs = cursorMs - segmentStartMs;
+    // Ignore sub-half-second rounding noise; keep timing reviews informational,
+    // separate from structural render blockers.
+    const deltaMs = actualDurationMs - targetDurationMs;
+    if (targetDurationMs > 0 && Math.abs(deltaMs) > 500) {
+      segmentTimingReviews.push({
+        segmentId: segment.id,
+        title: segment.title,
+        targetDurationMs,
+        actualDurationMs,
+        deltaMs,
+        status: deltaMs > 0 ? "over" : "under",
+      });
+    }
   }
 
   // Review actual adjacent Composition source reuse. Repetition may be intentional,
@@ -312,6 +339,7 @@ export function buildEditSequencePlan(
   return {
     schemaVersion: 1,
     continuityReviews,
+    segmentTimingReviews,
     durationMs: cursorMs,
     shots,
     script,
