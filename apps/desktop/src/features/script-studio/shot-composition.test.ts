@@ -118,7 +118,6 @@ describe("Shot composition", () => {
     expect(composition.subtitle[0]?.text).toBe("留意力被打断");
   });
 
-
   it("supports still-image Visual sources without video source timestamps", () => {
     const composition = createShotCompositionPlan({
       shotId: "shot-image",
