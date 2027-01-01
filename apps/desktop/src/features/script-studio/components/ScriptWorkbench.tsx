@@ -266,6 +266,15 @@ export function ScriptWorkbench({
                                       {clip.kind} · {clip.gainDb} dB · 淡入 {clip.fadeInMs}ms / 淡出{" "}
                                       {clip.fadeOutMs}ms
                                     </small>
+                                    {clip.scriptLineIds && clip.scriptLineIds.length > 0 && (
+                                      <small>
+                                        关联 Script：
+                                        {composition.script
+                                          .filter((line) => clip.scriptLineIds?.includes(line.id))
+                                          .map((line) => line.text)
+                                          .join(" / ")}
+                                      </small>
+                                    )}
                                   </div>
                                 ))
                               )}
