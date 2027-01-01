@@ -151,7 +151,6 @@ describe("local media library service", () => {
     });
   });
 
-
   it("extracts and retrieves local scene thumbnails through the Tauri host", async () => {
     isTauri.mockReturnValue(true);
     const asset = {
