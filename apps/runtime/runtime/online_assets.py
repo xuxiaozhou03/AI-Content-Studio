@@ -244,8 +244,6 @@ def search_online_video_assets(payload: Any) -> dict[str, Any]:
         "provider": "multi",
         "providerName": " / ".join(provider_names[item] for item in configured_providers),
         "providers": configured_providers,
-        "providerUrl": "https://www.pexels.com/",
-        "licenseUrl": "https://www.pexels.com/license/",
         "queries": queries,
         "results": all_results,
         "totalResults": len(all_results),
