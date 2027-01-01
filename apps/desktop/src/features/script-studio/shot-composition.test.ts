@@ -105,10 +105,13 @@ describe("Shot composition", () => {
       kind: "unresolved",
       searchIntent: "人物在桌前的中景",
     });
-    expect(composition.audio).toEqual([]);
+    expect(composition.audio).toHaveLength(1);
+    expect(composition.audio[0]).toMatchObject({
+      kind: "voiceover",
+      scriptLineIds: [composition.script[0]?.id],
+    });
     expect(composition.subtitle[0]?.text).toBe("留意力被打断");
   });
-
 
   it("links generated voice and dialogue clips to their Script lines", () => {
     const composition = createShotCompositionPlan({
