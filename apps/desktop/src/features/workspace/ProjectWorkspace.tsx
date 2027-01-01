@@ -181,7 +181,7 @@ export function ProjectWorkspace({
     }
     onScriptDocumentChange(nextDocument, "确认镜头素材");
     setMediaError(null);
-    setMediaMessage(`已将 ${candidate.assetName} 应用到镜头 Visual。脚本、音频和字幕保持不变。`);
+    setMediaMessage(`已将 ${candidate.assetName} 应用到镜头 Visual。脚本、音频和字幕保持不变；可在版本历史中恢复之前的选择。`);
   }
 
   function rejectMediaCandidate(
