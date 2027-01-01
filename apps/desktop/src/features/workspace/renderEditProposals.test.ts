@@ -54,6 +54,20 @@ describe("creator-confirmed render review edits", () => {
     expect(parseReviewEditProposal("模型建议改一下", "finding-1", "shot-1", shot, 5_000)).toBeNull();
   });
 
+  it("applies a script proposal to both the structured line and legacy projection", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const proposal = parseReviewEditProposal(JSON.stringify({
+      field: "script", itemId: "line-1", expectedBefore: "旧旁白",
+      proposedAfter: "修正后的旁白", rationale: "与成片表达保持一致",
+    }), "finding-script", "shot-1", shot, 5_000)!;
+    const updated = applyReviewEditProposal(document, proposal)!;
+    const updatedShot = updated.segments[0]!.shots[0]!;
+    expect(updatedShot.script).toBe("修正后的旁白");
+    expect(updatedShot.composition?.script[0]?.text).toBe("修正后的旁白");
+    expect(updated.segments[0]?.narration).toBe("修正后的旁白");
+    expect(updatedShot.composition?.audio[0]?.scriptLineIds).toEqual(["line-1"]);
+  });
+
   it("applies a subtitle proposal without changing visual or audio clips", () => {
     const shot = document.segments[0]!.shots[0]!;
     const proposal = parseReviewEditProposal(JSON.stringify({
