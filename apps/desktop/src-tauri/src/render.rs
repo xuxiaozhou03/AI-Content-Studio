@@ -746,8 +746,17 @@ pub async fn render_sample_output_frames(
     if output_path.parent() != Some(output_dir.as_path()) || !output_path.is_file() {
         return Err("成片路径不在允许的渲染输出目录中。".into());
     }
+    let output_size = fs::metadata(&output_path)
+        .map_err(|error| format!("无法读取成片文件状态：{error}"))?.len();
+    if output_size == 0 || manifest.output_size_bytes != Some(output_size) {
+        return Err("成片文件大小与已验收的渲染任务记录不一致。".into());
+    }
     let duration_ms = validate_render_plan(&manifest.render_plan)?.duration_ms;
-    let ffmpeg = media::find_ffmpeg()?;
+    let ffmpeg = manifest.ffmpeg_path.canonicalize()
+        .map_err(|error| format!("原 FFmpeg 可执行文件已不可用：{error}"))?;
+    if !ffmpeg.is_file() || ffmpeg_version(&ffmpeg)? != manifest.ffmpeg_version {
+        return Err("FFmpeg 可执行文件或版本与成片渲染任务不一致。".into());
+    }
     let timestamps: Vec<u64> = (0..frame_count)
         .map(|index| duration_ms.saturating_mul(index as u64 + 1) / (frame_count as u64 + 1))
         .collect();
