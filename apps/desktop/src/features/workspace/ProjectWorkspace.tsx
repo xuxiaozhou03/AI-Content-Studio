@@ -333,8 +333,9 @@ export function ProjectWorkspace({
   }
 
   async function downloadOnlineAssetForShot(asset: OnlineVideoAsset) {
-    if (!asset.downloadUrl || onlineDownloadingIds.includes(asset.id)) return;
-    setOnlineDownloadingIds((current) => [...current, asset.id]);
+    const downloadId = `${asset.provider}:${asset.id}`;
+    if (!asset.downloadUrl || onlineDownloadingIds.includes(downloadId)) return;
+    setOnlineDownloadingIds((current) => [...current, downloadId]);
     setMediaError(null);
     try {
       const imported = await downloadAndImportOnlineVideo(project.id, asset);
@@ -362,7 +363,7 @@ export function ProjectWorkspace({
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "在线素材下载或入库失败。");
     } finally {
-      setOnlineDownloadingIds((current) => current.filter((id) => id !== asset.id));
+      setOnlineDownloadingIds((current) => current.filter((id) => id !== downloadId));
     }
   }
 
@@ -1908,7 +1909,7 @@ export function ProjectWorkspace({
                           <small key={query}>搜索词：{query}</small>
                         ))}
                         {onlineSearchResultsByShot[request.shotId].results.map((asset) => (
-                          <div className="project-media-online-result" key={asset.id}>
+                          <div className="project-media-online-result" key={`${asset.provider}:${asset.id}`}>
                             {asset.previewImageUrl && (
                               <img src={asset.previewImageUrl} alt={asset.title} loading="lazy" />
                             )}
@@ -1924,10 +1925,10 @@ export function ProjectWorkspace({
                                 <button
                                   type="button"
                                   className="project-media-probe-button"
-                                  disabled={onlineDownloadingIds.includes(asset.id)}
+                                  disabled={onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`)}
                                   onClick={() => void downloadOnlineAssetForShot(asset)}
                                 >
-                                  {onlineDownloadingIds.includes(asset.id) ? "正在下载并入库…" : "下载并加入项目素材库"}
+                                  {onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`) ? "正在下载并入库…" : "下载并加入项目素材库"}
                                 </button>
                               )}
                             </div>
