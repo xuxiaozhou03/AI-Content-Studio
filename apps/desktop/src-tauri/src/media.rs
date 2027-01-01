@@ -162,6 +162,18 @@ pub struct MediaShotLanguage {
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaTemporalSegment {
+    start_ms: u64,
+    end_ms: u64,
+    action: String,
+    action_phase: String,
+    confidence: f64,
+    evidence_timestamps_ms: Vec<u64>,
+    why_useful: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaShotUnderstandingAnalysis {
     shot_summary: String,
     subjects: Vec<String>,
@@ -172,6 +184,48 @@ pub struct MediaShotUnderstandingAnalysis {
     evidence: Vec<String>,
     #[serde(default)]
     shot_language: Option<MediaShotLanguage>,
+    #[serde(default)]
+    temporal_segments: Option<Vec<MediaTemporalSegment>>,
+}
+
+fn valid_temporal_segments(
+    segments: Option<&[MediaTemporalSegment]>,
+    frame_timestamps_ms: &[u64],
+) -> bool {
+    let Some(segments) = segments else {
+        return true;
+    };
+    if segments.len() > 8 {
+        return false;
+    }
+    if segments.is_empty() {
+        return true;
+    }
+    if frame_timestamps_ms.len() < 2 {
+        return false;
+    }
+    segments.iter().all(|segment| {
+        segment.start_ms < segment.end_ms
+            && segment.start_ms >= frame_timestamps_ms[0]
+            && segment.end_ms <= *frame_timestamps_ms.last().unwrap_or(&0)
+            && !segment.action.trim().is_empty()
+            && segment.action.len() <= 200
+            && matches!(
+                segment.action_phase.as_str(),
+                "start" | "developing" | "peak" | "complete" | "static" | "unknown"
+            )
+            && segment.confidence.is_finite()
+            && (0.0..=1.0).contains(&segment.confidence)
+            && !segment.evidence_timestamps_ms.is_empty()
+            && segment.evidence_timestamps_ms.len() <= 6
+            && segment.evidence_timestamps_ms.iter().all(|timestamp| {
+                *timestamp >= segment.start_ms
+                    && *timestamp <= segment.end_ms
+                    && frame_timestamps_ms.contains(timestamp)
+            })
+            && segment.why_useful.len() <= 240
+            && !segment.why_useful.trim().is_empty()
+    })
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -1455,6 +1509,9 @@ pub fn media_save_shot_understanding(
             && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
     };
 
+    if !valid_temporal_segments(analysis.temporal_segments.as_deref(), &frame_timestamps_ms) {
+        return Err("动作片段时间范围或证据帧无效。".into());
+    }
     if analysis.shot_summary.trim().is_empty()
         || analysis.shot_summary.len() > 1_200
         || !valid_list(&analysis.subjects)
@@ -1494,7 +1551,7 @@ pub fn media_save_shot_understanding(
     snapshot.assets[index].shot_understanding = Some(MediaShotUnderstandingSummary {
         provider,
         model,
-        prompt_version: "shot-understanding-v2".into(),
+        prompt_version: "shot-understanding-v3".into(),
         frame_timestamps_ms,
         analysis,
         analyzed_at_ms: SystemTime::now()
@@ -1502,6 +1559,7 @@ pub fn media_save_shot_understanding(
             .unwrap_or_default()
             .as_millis()
             .min(u64::MAX as u128) as u64,
+        human_review: None,
     });
     save_media_library(&app, &snapshot)?;
     Ok(summarize_media_asset(&snapshot.assets[index]))
@@ -1549,6 +1607,15 @@ pub fn media_confirm_shot_understanding(
     let index = snapshot.assets.iter().position(|asset| {
         asset.project_id == project_id && asset.id == media_id
     }).ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let frame_timestamps_ms = snapshot.assets[index]
+        .shot_understanding
+        .as_ref()
+        .ok_or_else(|| "素材尚无模型镜头理解结果，无法确认。".to_string())?
+        .frame_timestamps_ms
+        .clone();
+    if !valid_temporal_segments(reviewed_analysis.temporal_segments.as_deref(), &frame_timestamps_ms) {
+        return Err("人工确认的动作片段时间范围或证据帧无效。".into());
+    }
     let current = snapshot.assets[index].shot_understanding.as_mut()
         .ok_or_else(|| "素材尚无模型镜头理解结果，无法确认。".to_string())?;
     current.human_review = Some(MediaShotUnderstandingReview {
