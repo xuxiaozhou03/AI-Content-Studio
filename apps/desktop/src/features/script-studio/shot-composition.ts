@@ -52,7 +52,7 @@ export interface VisualClipPlan {
 }
 
 export interface AudioLayerPlan {
-  kind: Exclude<AudioClipKind, "voiceover">;
+  kind: Exclude<AudioClipKind, "voiceover" | "dialogue">;
   searchIntent: string;
   timelineStartMs?: number;
   durationMs?: number;
@@ -150,21 +150,30 @@ export function createShotCompositionPlan({
   }));
 
   const audio: AudioClip[] = [];
-  if (scriptItems.some((line) => line.kind === "voiceover")) {
+  scriptItems.forEach((line, index) => {
+    const timelineStartMs = line.startMs ?? 0;
+    const clipDurationMs =
+      line.endMs !== undefined
+        ? line.endMs - timelineStartMs
+        : safeDurationMs - timelineStartMs;
     audio.push({
-      id: `${shotId}-voiceover`,
-      kind: "voiceover",
+      id: `${shotId}-${line.kind}-${String(index + 1).padStart(2, "0")}`,
+      kind: line.kind,
       source: {
         kind: "pending-generation",
-        instruction: "根据对应 Script 旁白生成配音；当前尚未生成音频文件。",
+        instruction:
+          line.kind === "voiceover"
+            ? "根据对应 Script 旁白生成配音；当前尚未生成音频文件。"
+            : "根据对应 Script 台词录制或生成角色声音；当前尚未关联音频文件。",
       },
-      timelineStartMs: 0,
-      durationMs: safeDurationMs,
+      scriptLineIds: [line.id],
+      timelineStartMs,
+      durationMs: safeDuration(clipDurationMs),
       gainDb: 0,
       fadeInMs: 0,
       fadeOutMs: 0,
     });
-  }
+  });
 
   const layers =
     audioLayers ??
@@ -183,6 +192,7 @@ export function createShotCompositionPlan({
         kind: "unresolved",
         searchIntent: layer.searchIntent,
       },
+      scriptLineIds: [],
       timelineStartMs,
       durationMs: clipDurationMs,
       gainDb: layer.gainDb ?? (isMusic ? -20 : -8),
@@ -236,6 +246,7 @@ function cloneCompositionDimensions(
     audio: composition.audio.map((clip) => ({
       ...clip,
       source: { ...clip.source },
+      ...(clip.scriptLineIds ? { scriptLineIds: [...clip.scriptLineIds] } : {}),
     })),
     subtitle: composition.subtitle.map((cue) => ({
       ...cue,
@@ -255,6 +266,14 @@ export function migrateShotComposition(
       clip.source.kind === "media"
         ? { ...clip.source, mediaKind: clip.source.mediaKind ?? "video" }
         : clip.source,
+  }));
+  dimensions.audio = dimensions.audio.map((clip) => ({
+    ...clip,
+    scriptLineIds:
+      clip.scriptLineIds ??
+      (clip.kind === "voiceover" || clip.kind === "dialogue"
+        ? dimensions.script.filter((line) => line.kind === clip.kind).map((line) => line.id)
+        : []),
   }));
   if (composition.schemaVersion === SHOT_COMPOSITION_SCHEMA_VERSION) {
     return {
@@ -355,10 +374,24 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
   }
 
   for (const clip of composition.audio) {
+    if (
+      (clip.kind === "voiceover" || clip.kind === "dialogue") &&
+      (!clip.scriptLineIds?.length ||
+        clip.scriptLineIds.some(
+          (lineId) =>
+            !composition.script.some(
+              (line) => line.id === lineId && line.kind === clip.kind,
+            ),
+        ))
+    ) {
+      issues.push("声音片段未关联对应 Script");
+    }
     if (clip.source.kind !== "media") {
       issues.push(
         clip.source.kind === "pending-generation"
-          ? "配音尚未生成"
+          ? clip.kind === "dialogue"
+            ? "台词音频尚未录制或生成"
+            : "配音尚未生成"
           : `声音素材待匹配：${clip.source.searchIntent}`,
       );
     }
