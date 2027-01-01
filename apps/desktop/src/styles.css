@@ -4987,6 +4987,56 @@ body {
   line-height: 1.5;
 }
 
+.project-media-shot-action-candidates {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--surface-muted);
+}
+.project-media-shot-action-candidates > strong {
+  color: var(--text-primary);
+  font-size: 10px;
+}
+.project-media-shot-action-candidate {
+  display: grid;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-subtle);
+}
+.project-media-shot-action-candidate > small {
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.project-media-action-frame-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+.project-media-action-frame-grid figure {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+}
+.project-media-action-frame-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--surface-inset);
+}
+.project-media-action-frame-grid figcaption {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
 .project-media-shot-review {
   display: grid;
   gap: 8px;
