@@ -16,7 +16,12 @@ import type {
   OnlineVideoAssetSearchResponse,
 } from "@studio/contracts";
 import type { ScriptDocument } from "../script-studio/model";
-import { getAgentProviders, runAgent, understandMediaFrames, searchOnlineVideoAssets } from "../../services/runtime";
+import {
+  getAgentProviders,
+  runAgent,
+  searchOnlineVideoAssets,
+  understandMediaFrames,
+} from "../../services/runtime";
 import {
   analyzeProjectMediaAudio,
   analyzeProjectMediaQuality,
@@ -139,7 +144,9 @@ export function ProjectWorkspace({
   const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
   const [mediaAssets, setMediaAssets] = useState<MediaAssetSummary[]>([]);
-  const [onlineSearchResultsByShot, setOnlineSearchResultsByShot] = useState<Record<string, OnlineVideoAssetSearchResponse>>({});
+  const [onlineSearchResultsByShot, setOnlineSearchResultsByShot] = useState<
+    Record<string, OnlineVideoAssetSearchResponse>
+  >({});
   const [onlineSearchingIds, setOnlineSearchingIds] = useState<string[]>([]);
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
@@ -268,7 +275,9 @@ export function ProjectWorkspace({
     }
   }
 
-  async function searchOnlineAssetsForShot(request: (typeof shotMatchResults)[number]["request"]) {
+  async function searchOnlineAssetsForShot(
+    request: (typeof shotMatchResults)[number]["request"],
+  ) {
     if (!request.intent.trim() || onlineSearchingIds.includes(request.shotId)) return;
     setOnlineSearchingIds((current) => [...current, request.shotId]);
     setMediaError(null);
@@ -309,7 +318,9 @@ export function ProjectWorkspace({
         perPage: 6,
       });
       setOnlineSearchResultsByShot((current) => ({ ...current, [request.shotId]: result }));
-      setMediaMessage(`已在 ${result.queries.length} 组搜索词中找到 ${result.totalResults} 个在线候选。候选尚未下载、分析或应用。`);
+      setMediaMessage(
+        `已在 ${result.queries.length} 组搜索词中找到 ${result.totalResults} 个在线候选。候选尚未下载、分析或应用。`,
+      );
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "在线素材搜索失败。");
     } finally {
@@ -1824,7 +1835,9 @@ export function ProjectWorkspace({
                     {onlineSearchResultsByShot[request.shotId] && (
                       <div className="project-media-online-results">
                         <div className="project-media-online-source">
-                          <strong>在线候选 · Pexels · {onlineSearchResultsByShot[request.shotId].totalResults} 个结果</strong>
+                          <strong>
+                            在线候选 · Pexels · {onlineSearchResultsByShot[request.shotId].totalResults} 个结果
+                          </strong>
                           <a href="https://www.pexels.com/" target="_blank" rel="noreferrer">Pexels 素材来源</a>
                         </div>
                         {onlineSearchResultsByShot[request.shotId].queries.map((query) => (
@@ -1837,7 +1850,9 @@ export function ProjectWorkspace({
                             )}
                             <div>
                               <strong>{asset.title}</strong>
-                              <small>{asset.durationSeconds ?? "时长未知"} 秒 · {asset.width ?? "?"}×{asset.height ?? "?"}</small>
+                              <small>
+                                {asset.durationSeconds ?? "时长未知"} 秒 · {asset.width ?? "?"}×{asset.height ?? "?"}
+                              </small>
                               <small>{asset.creatorName ? <>作者：<a href={asset.creatorUrl ?? asset.pageUrl} target="_blank" rel="noreferrer">{asset.creatorName}</a></> : "作者未标注"}</small>
                               <small>搜索命中：{asset.searchQuery}</small>
                               <a href={asset.pageUrl} target="_blank" rel="noreferrer">查看原始素材与授权信息</a>
