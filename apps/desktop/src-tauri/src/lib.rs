@@ -567,6 +567,7 @@ pub fn run() {
             media::media_confirm_shot_understanding,
             media::media_save_shot_record,
             media::media_confirm_shot_record,
+            media::media_save_temporal_review,
             render::render_prepare_job,
             render::render_execute_job
         ])
