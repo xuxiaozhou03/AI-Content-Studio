@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { MediaTemporalReview } from "@studio/contracts";
+import type { MediaConfirmedActionSegment, MediaTemporalReview } from "@studio/contracts";
 import type {
   MediaUnderstandingAnalysis,
   MediaUnderstandingResponse,
@@ -130,6 +130,7 @@ export interface MediaShotRecord {
   analyzedAtMs: number;
   humanReview?: MediaShotUnderstandingReview | null;
   temporalReviews?: MediaTemporalReview[];
+  confirmedActionSegments?: MediaConfirmedActionSegment[];
 }
 
 export interface MediaAssetSummary {
@@ -263,6 +264,19 @@ export async function saveProjectMediaTemporalReview(
   if (!isTauri()) throw new Error("动作片段复核仅在桌面应用中可保存。");
   return invoke<MediaAssetSummary>("media_save_temporal_review", {
     projectId, mediaId, shotId, review,
+  });
+}
+
+export async function confirmProjectMediaTemporalReview(
+  projectId: string,
+  mediaId: string,
+  shotId: string,
+  reviewId: string,
+  verifiedSegmentIndex: number,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) throw new Error("动作片段人工确认仅在桌面应用中可保存。");
+  return invoke<MediaAssetSummary>("media_confirm_temporal_review", {
+    projectId, mediaId, shotId, reviewId, verifiedSegmentIndex,
   });
 }
 
