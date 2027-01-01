@@ -64,7 +64,7 @@ import {
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
-import { buildMediaShotRanges, type MediaShotRange } from "./mediaShotRanges";
+import { buildMediaShotRanges, selectLongestMediaShotRanges, type MediaShotRange } from "./mediaShotRanges";
 import { createShotDecisionProposal } from "./shotDecision";
 import { buildEditSequencePlan } from "./editSequencePlan";
 import { compileRenderPlan } from "./renderPlan";
@@ -778,10 +778,7 @@ export function ProjectWorkspace({
           segmented.sceneAnalysis?.sceneChanges,
           segmented.probe?.durationMs,
         );
-        const rangesForUnderstanding = [...detectedRanges]
-          .sort((left, right) => right.durationMs - left.durationMs)
-          .slice(0, 8)
-          .sort((left, right) => left.startMs - right.startMs);
+        const rangesForUnderstanding = selectLongestMediaShotRanges(detectedRanges, 8);
         for (const range of rangesForUnderstanding) {
           await understandShotRange(imported.id, range);
         }
