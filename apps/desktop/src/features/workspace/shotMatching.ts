@@ -166,7 +166,7 @@ function scoreCandidate(
   const candidateTerms = terms(sourceText);
   const matchedTerms = [...requestTerms].filter((term) => candidateTerms.has(term));
   const coverage = requestTerms.size ? matchedTerms.length / requestTerms.size : 0;
-  const exactPhrase = compact(sourceText).includes(compact(request.intent));
+  const exactPhrase = request.intent.trim().length > 0 && compact(sourceText).includes(compact(request.intent));
   const requestRoles = inferNarrativeRoles(request);
   const candidateRoles = new Set(understanding.analysis.narrativeRoles);
   const matchedRoles = [...requestRoles].filter((role) => candidateRoles.has(role));
