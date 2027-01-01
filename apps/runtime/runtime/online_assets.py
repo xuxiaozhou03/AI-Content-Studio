@@ -143,3 +143,101 @@ def search_online_video_assets(payload: Any) -> dict[str, Any]:
         "downloaded": False,
         "notice": "搜索结果仅代表候选素材；下载前仍需核对素材许可、使用场景与平台要求。素材尚未下载或加入项目素材库。",
     }
+
+
+MAX_DOWNLOAD_BYTES = 350 * 1024 * 1024
+DOWNLOAD_TIMEOUT_SECONDS = 90
+ALLOWED_VIDEO_HOSTS = {"videos.pexels.com"}
+
+
+class _PexelsRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        _validate_video_url(new_url)
+        return super().redirect_request(request, response, code, message, headers, new_url)
+
+
+def _validate_video_url(value: Any) -> str:
+    if not isinstance(value, str) or len(value) > 4096:
+        raise AgentError("invalid_download_url", "视频下载地址无效。")
+    parsed = urllib.parse.urlsplit(value)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in ALLOWED_VIDEO_HOSTS
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.port not in (None, 443)
+        or not parsed.path.startswith("/video-files/")
+    ):
+        raise AgentError("unsafe_download_url", "只允许下载 Pexels 官方视频 CDN 提供的 HTTPS MP4 文件。")
+    return value
+
+
+def download_online_video_asset(payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise AgentError("invalid_request", "视频下载请求格式无效。")
+    url = _validate_video_url(payload.get("downloadUrl"))
+    destination = payload.get("destinationPath")
+    if not isinstance(destination, str) or not destination or len(destination) > 4096:
+        raise AgentError("invalid_destination", "视频保存位置无效。")
+    import os.path
+    import tempfile
+
+    directory = os.path.dirname(destination)
+    if not directory:
+        raise AgentError("invalid_destination", "视频保存目录无效。")
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    if os.path.exists(destination):
+        raise AgentError("destination_exists", "目标素材文件已存在，请重新尝试下载。")
+    descriptor, temporary = tempfile.mkstemp(prefix=".pexels-", suffix=".part", dir=directory)
+    total = 0
+    try:
+        opener = urllib.request.build_opener(_PexelsRedirectHandler())
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": "AI-Content-Studio/0.1", "Accept": "video/mp4"},
+        )
+        with os.fdopen(descriptor, "wb") as output:
+            with opener.open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
+                content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                if content_type not in {"video/mp4", "application/octet-stream", "binary/octet-stream"}:
+                    raise AgentError("invalid_download_type", "Pexels 返回的文件不是 MP4 视频。", 415)
+                declared_length = response.headers.get("Content-Length")
+                if declared_length:
+                    try:
+                        if int(declared_length) > MAX_DOWNLOAD_BYTES:
+                            raise AgentError("download_too_large", "视频文件超过 350 MB 下载限制。", 413)
+                    except ValueError:
+                        raise AgentError("invalid_download_response", "视频服务器返回了无效文件长度。", 502) from None
+                prefix = b""
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_DOWNLOAD_BYTES:
+                        raise AgentError("download_too_large", "视频文件超过 350 MB 下载限制。", 413)
+                    if len(prefix) < 64:
+                        prefix += chunk[: 64 - len(prefix)]
+                    output.write(chunk)
+            output.flush()
+            os.fsync(output.fileno())
+        if total < 12 or b"ftyp" not in prefix:
+            raise AgentError("invalid_mp4", "下载内容不符合 MP4 文件格式。", 415)
+        if os.path.exists(destination):
+            raise AgentError("destination_exists", "目标素材文件已存在，请重新尝试下载。")
+        os.replace(temporary, destination)
+        return {
+            "downloaded": True,
+            "sizeBytes": total,
+            "destinationPath": destination,
+            "provider": "pexels",
+        }
+    except urllib.error.HTTPError as error:
+        raise AgentError("download_failed", f"Pexels 视频下载失败（HTTP {error.code}）。", 502) from error
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise AgentError("download_failed", "视频下载失败，请检查网络和本地磁盘空间后重试。", 502) from error
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
