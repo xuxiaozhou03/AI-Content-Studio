@@ -165,15 +165,15 @@ fn analyze(path: &PathBuf) -> Result<MediaQualityAnalysis, String> {
     let output = Command::new(ffmpeg)
         .args(["-hide_banner", "-nostdin", "-loglevel", "info", "-i"])
         .arg(path)
-        .args([
-            "-map", "0:v:0", "-vf",
-            "blackdetect=d=0.1:pix_th=0.10,freezedetect=n=-50dB:d=2,fps=1/5,signalstats,metadata=mode=print",
-            "-an", "-sn", "-dn", "-f", "null", "-",
-        ])
+        .args(["-map", "0:v:0", "-vf"])
+        .arg(format!(
+            "blackdetect=d=0.1:pix_th=0.10,freezedetect=n=-50dB:d=2,fps={EXPOSURE_SAMPLE_INTERVAL},signalstats,metadata=mode=print"
+        ))
+        .args(["-an", "-sn", "-dn", "-f", "null", "-"])
         .output()
         .map_err(|error| format!("无法启动视频质量分析：{error}"))?;
     if !output.status.success() {
-        return Err("ffmpeg 无法完成黑帧/冻结画面分析，请检查视频编码和文件完整性。".into());
+        return Err("ffmpeg 无法完成视频技术质量分析，请检查视频编码和文件完整性。".into());
     }
     if output.stderr.len() > MAX_LOG_BYTES {
         return Err("视频质量分析日志超过 4 MB 安全限制。".into());
@@ -181,7 +181,7 @@ fn analyze(path: &PathBuf) -> Result<MediaQualityAnalysis, String> {
     let log = String::from_utf8_lossy(&output.stderr);
     Ok(MediaQualityAnalysis {
         analyzer: "ffmpeg".into(),
-        analyzer_version: "blackdetect+freezedetect-v1".into(),
+        analyzer_version: "blackdetect+freezedetect+signalstats-v1".into(),
         black_threshold: 0.10,
         black_minimum_ms: 100,
         freeze_noise_db: -50.0,
