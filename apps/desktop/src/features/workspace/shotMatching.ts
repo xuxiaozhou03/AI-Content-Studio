@@ -70,7 +70,6 @@ function getShotIntent(shot: ScriptShot): string {
     shot.assetRequest,
     shot.shotRequest,
     ...(unresolved ?? []),
-    ...(shot.composition?.script.map((line) => line.text) ?? []),
   ]
     .filter(Boolean)
     .join("。");
@@ -98,7 +97,6 @@ export function buildShotMatchRequests(document: ScriptDocument): ShotMatchReque
           beat?.purpose ?? "",
           beat?.emotion ?? "",
           beat?.shotRequest ?? "",
-          document.direction.visualStyle,
         ].filter(Boolean).join("。"),
         desiredDurationMs: unresolvedDurations.length
           ? unresolvedDurations.reduce((sum, duration) => sum + duration, 0)
