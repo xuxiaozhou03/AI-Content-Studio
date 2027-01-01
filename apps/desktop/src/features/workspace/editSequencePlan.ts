@@ -64,7 +64,7 @@ function compositionDuration(composition: ShotComposition): number {
     ...composition.subtitle.map((cue) => cue.endMs),
     ...composition.script.map((line) => line.endMs ?? 0),
   ];
-  return Math.max(0, ...ends);
+  return Math.max(0, ...ends.filter(Number.isFinite));
 }
 
 function inspectComposition(shot: ScriptShot, composition: ShotComposition): string[] {
@@ -276,7 +276,9 @@ export function buildEditSequencePlan(
     warning.includes("缺少 Visual") ||
     warning.includes("没有有效时间长度") ||
     warning.includes("缺少结构化 Composition") ||
-    warning.includes("不存在的镜头"),
+    warning.includes("不存在的镜头") ||
+    warning.includes("不是相邻镜头") ||
+    warning.includes("重复转场"),
   );
 
   return {
