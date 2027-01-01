@@ -35,6 +35,8 @@ struct MediaAssetRecord {
     transcription: Option<MediaTranscriptionSummary>,
     #[serde(default)]
     quality_analysis: Option<MediaQualityAnalysisSummary>,
+    #[serde(default)]
+    shot_understanding: Option<MediaShotUnderstandingSummary>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -149,6 +151,28 @@ pub struct MediaQualityAnalysisSummary {
     analyzed_at_ms: u64,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaShotUnderstandingAnalysis {
+    shot_summary: String,
+    subjects: Vec<String>,
+    actions: Vec<String>,
+    visual_details: Vec<String>,
+    narrative_roles: Vec<String>,
+    confidence: f64,
+    evidence: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaShotUnderstandingSummary {
+    provider: String,
+    model: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+    analyzed_at_ms: u64,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAssetSummary {
@@ -165,6 +189,7 @@ pub struct MediaAssetSummary {
     audio_analysis: Option<MediaAudioAnalysisSummary>,
     transcription: Option<MediaTranscriptionSummary>,
     quality_analysis: Option<MediaQualityAnalysisSummary>,
+    shot_understanding: Option<MediaShotUnderstandingSummary>,
 }
 
 #[derive(Serialize)]
@@ -289,6 +314,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         audio_analysis: record.audio_analysis.clone(),
         transcription: record.transcription.clone(),
         quality_analysis: record.quality_analysis.clone(),
+        shot_understanding: record.shot_understanding.clone(),
     }
 }
 
@@ -474,6 +500,7 @@ pub fn media_probe(
     snapshot.assets[index].audio_analysis = None;
     snapshot.assets[index].transcription = None;
     snapshot.assets[index].quality_analysis = None;
+    snapshot.assets[index].shot_understanding = None;
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
@@ -617,6 +644,7 @@ pub fn media_detect_scenes(
 
     let ffmpeg = find_ffmpeg()?;
     let scene_changes = detect_scene_changes(&ffmpeg, &path)?;
+    snapshot.assets[index].shot_understanding = None;
     snapshot.assets[index].scene_analysis = Some(MediaSceneAnalysisSummary {
         threshold: SCENE_DETECTION_THRESHOLD,
         scene_changes,
@@ -1361,6 +1389,81 @@ pub fn media_scene_thumbnails(
     Ok(thumbnails)
 }
 
+#[tauri::command]
+pub fn media_save_shot_understanding(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    provider: String,
+    model: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    let provider = provider.trim().to_string();
+    let model = model.trim().to_string();
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+    if !matches!(provider.as_str(), "openai" | "anthropic")
+        || model.is_empty()
+        || model.len() > 128
+    {
+        return Err("镜头理解 Provider 或模型标识无效。".into());
+    }
+    if frame_timestamps_ms.is_empty()
+        || frame_timestamps_ms.len() > 6
+        || !frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
+    {
+        return Err("镜头理解关键帧时间码无效。".into());
+    }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    if analysis.shot_summary.trim().is_empty()
+        || analysis.shot_summary.len() > 1_200
+        || !valid_list(&analysis.subjects)
+        || !valid_list(&analysis.actions)
+        || !valid_list(&analysis.visual_details)
+        || !valid_list(&analysis.evidence)
+        || analysis.narrative_roles.len() > 7
+        || !analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || !analysis.confidence.is_finite()
+        || !(0.0..=1.0).contains(&analysis.confidence)
+    {
+        return Err("镜头理解结果字段无效或超出安全限制。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot
+        .assets
+        .iter()
+        .position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    if snapshot.assets[index].kind != "video" || !snapshot.assets[index].path.is_file() {
+        return Err("镜头理解结果只能保存到可用的视频素材。".into());
+    }
+    snapshot.assets[index].shot_understanding = Some(MediaShotUnderstandingSummary {
+        provider,
+        model,
+        frame_timestamps_ms,
+        analysis,
+        analyzed_at_ms: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(u64::MAX as u128) as u64,
+    });
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
 #[cfg(target_os = "macos")]
 fn pick_media_files() -> Result<Vec<PathBuf>, String> {
     const SCRIPT: &str = concat!(
@@ -1498,6 +1601,7 @@ pub fn media_import_files(
             audio_analysis: None,
             transcription: None,
             quality_analysis: None,
+            shot_understanding: None,
         });
         imported_count += 1;
     }
