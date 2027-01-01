@@ -557,6 +557,27 @@ pub(crate) fn probe_render_output(path: &PathBuf) -> Result<MediaProbeSummary, S
     probe_media_file(&ffprobe, path)
 }
 
+pub(crate) fn verify_render_output_decodable(path: &PathBuf) -> Result<(), String> {
+    let ffmpeg = find_ffmpeg()?;
+    let output = Command::new(ffmpeg)
+        .args(["-hide_banner", "-v", "error", "-xerror", "-nostdin", "-i"])
+        .arg(path)
+        .args(["-map", "0:v?", "-map", "0:a?", "-f", "null", "-"])
+        .output()
+        .map_err(|error| format!("无法启动 FFmpeg 完整解码验收：{error}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let details = stderr.lines().rev().take(12).collect::<Vec<_>>();
+    let details = details.into_iter().rev().collect::<Vec<_>>().join("\\n");
+    if details.is_empty() {
+        Err(format!("FFmpeg 完整解码验收失败，退出码：{:?}", output.status.code()))
+    } else {
+        Err(format!("FFmpeg 无法完整解码成片：{details}"))
+    }
+}
+
 fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSummary, String> {
     let output = Command::new(ffprobe)
         .args([
