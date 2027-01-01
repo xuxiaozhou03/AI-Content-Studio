@@ -1,7 +1,7 @@
 import type { ScriptDocument, ScriptShot } from "../script-studio/model";
 import { resolveShotComposition } from "../script-studio/model";
 
-export type ReviewEditField = "script" | "subtitle" | "visual-source";
+export type ReviewEditField = "script" | "subtitle" | "visual-source" | "audio-mix";
 
 export interface ReviewEditProposal {
   id: string;
@@ -16,6 +16,9 @@ export interface ReviewEditProposal {
   sourceMediaName?: string;
   sourceStartMs?: number;
   sourceEndMs?: number;
+  audioGainDb?: number;
+  audioFadeInMs?: number;
+  audioFadeOutMs?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,7 +48,7 @@ export function parseReviewEditProposal(
   } catch {
     return null;
   }
-  if (!isRecord(value) || (value.field !== "script" && value.field !== "subtitle" && value.field !== "visual-source")) return null;
+  if (!isRecord(value) || (value.field !== "script" && value.field !== "subtitle" && value.field !== "visual-source" && value.field !== "audio-mix")) return null;
   const field = value.field;
   const itemId = boundedText(value.itemId, 160);
   const expectedBefore = exactText(value.expectedBefore, 2_000);
@@ -81,6 +84,40 @@ export function parseReviewEditProposal(
       sourceMediaName: asset.name,
       sourceStartMs: sourceStartMs as number,
       sourceEndMs: sourceEndMs as number,
+    };
+  }
+
+  if (field === "audio-mix") {
+    const targetClip = composition.audio.find((clip) => clip.id === itemId);
+    const audioGainDb = value.audioGainDb;
+    const audioFadeInMs = value.audioFadeInMs;
+    const audioFadeOutMs = value.audioFadeOutMs;
+    const expectedMix = targetClip ? JSON.stringify({
+      gainDb: targetClip.gainDb,
+      fadeInMs: targetClip.fadeInMs,
+      fadeOutMs: targetClip.fadeOutMs,
+    }) : "";
+    if (
+      !targetClip ||
+      (targetClip.kind !== "music" && targetClip.kind !== "ambience" && targetClip.kind !== "sound-effect") ||
+      expectedBefore !== expectedMix ||
+      !Number.isFinite(audioGainDb) ||
+      (audioGainDb as number) < -60 ||
+      (audioGainDb as number) > 12 ||
+      !Number.isSafeInteger(audioFadeInMs) ||
+      !Number.isSafeInteger(audioFadeOutMs) ||
+      (audioFadeInMs as number) < 0 ||
+      (audioFadeOutMs as number) < 0 ||
+      (audioFadeInMs as number) > targetClip.durationMs ||
+      (audioFadeOutMs as number) > targetClip.durationMs ||
+      (audioGainDb === targetClip.gainDb && audioFadeInMs === targetClip.fadeInMs && audioFadeOutMs === targetClip.fadeOutMs)
+    ) return null;
+    return {
+      id: `review-edit-${findingId}-${shotId}-${itemId}`,
+      findingId, shotId, field, itemId, expectedBefore, proposedAfter, rationale,
+      audioGainDb: audioGainDb as number,
+      audioFadeInMs: audioFadeInMs as number,
+      audioFadeOutMs: audioFadeOutMs as number,
     };
   }
 
@@ -142,6 +179,29 @@ export function applyReviewEditProposal(
           : clip);
         applied = true;
         return { ...shot, composition: { ...composition, visual } };
+      }
+
+      if (proposal.field === "audio-mix") {
+        const index = composition.audio.findIndex((clip) =>
+          clip.id === proposal.itemId &&
+          JSON.stringify({ gainDb: clip.gainDb, fadeInMs: clip.fadeInMs, fadeOutMs: clip.fadeOutMs }) === proposal.expectedBefore &&
+          (clip.kind === "music" || clip.kind === "ambience" || clip.kind === "sound-effect")
+        );
+        const clip = composition.audio[index];
+        if (
+          index < 0 || !clip ||
+          !Number.isFinite(proposal.audioGainDb) ||
+          proposal.audioGainDb! < -60 || proposal.audioGainDb! > 12 ||
+          !Number.isSafeInteger(proposal.audioFadeInMs) ||
+          !Number.isSafeInteger(proposal.audioFadeOutMs) ||
+          proposal.audioFadeInMs! < 0 || proposal.audioFadeOutMs! < 0 ||
+          proposal.audioFadeInMs! > clip.durationMs || proposal.audioFadeOutMs! > clip.durationMs
+        ) return shot;
+        const audio = composition.audio.map((item, clipIndex) => clipIndex === index
+          ? { ...item, gainDb: proposal.audioGainDb!, fadeInMs: proposal.audioFadeInMs!, fadeOutMs: proposal.audioFadeOutMs! }
+          : item);
+        applied = true;
+        return { ...shot, composition: { ...composition, audio } };
       }
 
       if (proposal.field === "script") {
