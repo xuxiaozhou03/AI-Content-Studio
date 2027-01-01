@@ -36,7 +36,7 @@ export function parseReviewEditProposal(
   shotId: string,
   shot: ScriptShot,
   durationMs: number,
-  availableVideoAssets: Array<{ id: string; durationMs: number | null }>=[],
+  availableVideoAssets: Array<{ id: string; name: string; durationMs: number | null }> = [],
 ): ReviewEditProposal | null {
   const normalized = raw.trim().replace(/^\u0060{3}(?:json)?\s*/i, "").replace(/\s*\u0060{3}$/, "");
   let value: unknown;
