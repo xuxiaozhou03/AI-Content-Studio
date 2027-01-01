@@ -33,6 +33,17 @@ export interface NarrativeBeat {
   shotRequest: string;
 }
 
+export type ShotMatchFeedbackDecision = "accepted" | "rejected";
+
+export interface ShotMatchFeedback {
+  mediaId: string;
+  decision: ShotMatchFeedbackDecision;
+  reason: string;
+  score: number;
+  matchedSignals: string[];
+  recordedAtMs: number;
+}
+
 export interface ScriptShot {
   id: string;
   title: string;
@@ -44,6 +55,10 @@ export interface ScriptShot {
   assetRequest: string;
   /** Structured production data; legacy text fields remain readable for older saved projects. */
   composition?: ShotComposition;
+  /** Creator-confirmed retrieval feedback; retained with the script document. */
+  matchFeedback?: ShotMatchFeedback[];
+  /** Prevent accidental replacement of a confirmed Visual source. */
+  selectionLocked?: boolean;
 }
 
 export type VisualTransitionType = "cut" | "dissolve" | "fade" | "match-cut";
