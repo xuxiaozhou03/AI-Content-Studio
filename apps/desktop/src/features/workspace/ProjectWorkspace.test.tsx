@@ -4,11 +4,13 @@ import { ProjectWorkspace } from "./ProjectWorkspace";
 
 const {
   analyzeProjectMediaAudio,
+  analyzeProjectMediaQuality,
   detectProjectMediaScenes,
   extractProjectMediaThumbnails,
   getMediaTranscriptionStatus,
   importProjectMedia,
   isMediaAudioAnalysisAvailable,
+  isMediaQualityAnalysisAvailable,
   isMediaImportAvailable,
   isMediaProbeAvailable,
   isMediaSceneAnalysisAvailable,
@@ -22,8 +24,10 @@ const {
   understandMediaFrames,
 } = vi.hoisted(() => ({
   analyzeProjectMediaAudio: vi.fn(),
+  analyzeProjectMediaQuality: vi.fn(),
   importProjectMedia: vi.fn(),
   isMediaAudioAnalysisAvailable: vi.fn(() => false),
+  isMediaQualityAnalysisAvailable: vi.fn(() => false),
   isMediaImportAvailable: vi.fn(() => false),
   isMediaProbeAvailable: vi.fn(() => false),
   isMediaSceneAnalysisAvailable: vi.fn(() => false),
@@ -47,7 +51,9 @@ vi.mock("../../services/runtime", () => ({
 
 vi.mock("../../services/mediaLibrary", () => ({
   analyzeProjectMediaAudio,
+  analyzeProjectMediaQuality,
   isMediaAudioAnalysisAvailable,
+  isMediaQualityAnalysisAvailable,
   importProjectMedia,
   isMediaImportAvailable,
   isMediaProbeAvailable,
@@ -105,6 +111,7 @@ function renderWorkspace() {
 describe("ProjectWorkspace media library", () => {
   beforeEach(() => {
     analyzeProjectMediaAudio.mockReset();
+    analyzeProjectMediaQuality.mockReset();
     getMediaTranscriptionStatus.mockReset().mockResolvedValue({
       available: false,
       message: "本地转写未配置",
@@ -114,6 +121,7 @@ describe("ProjectWorkspace media library", () => {
     importProjectMedia.mockReset();
     listProjectMedia.mockReset().mockResolvedValue([]);
     isMediaAudioAnalysisAvailable.mockReturnValue(false);
+    isMediaQualityAnalysisAvailable.mockReturnValue(false);
     isMediaImportAvailable.mockReturnValue(false);
     isMediaProbeAvailable.mockReturnValue(false);
     isMediaSceneAnalysisAvailable.mockReturnValue(false);
