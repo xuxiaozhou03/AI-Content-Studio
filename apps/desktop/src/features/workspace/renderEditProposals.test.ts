@@ -68,6 +68,24 @@ describe("creator-confirmed render review edits", () => {
     expect(updatedShot.composition?.audio).toEqual(shot.composition?.audio);
   });
 
+  it("rejects script changes that would leave confirmed voiceover media out of sync", () => {
+    const shot = document.segments[0]!.shots[0]!;
+    const withRecordedVoice = {
+      ...shot,
+      composition: {
+        ...shot.composition!,
+        audio: shot.composition!.audio.map((clip) => ({
+          ...clip,
+          source: { kind: "media" as const, mediaId: "voice-1", sourceStartMs: 0, sourceEndMs: 5_000 },
+        })),
+      },
+    };
+    expect(parseReviewEditProposal(JSON.stringify({
+      field: "script", itemId: "line-1", expectedBefore: "旧旁白",
+      proposedAfter: "新旁白", rationale: "修正漏读",
+    }), "finding-voice", "shot-1", withRecordedVoice, 5_000)).toBeNull();
+  });
+
   it("refuses stale proposals after the creator has changed the same line", () => {
     const shot = document.segments[0]!.shots[0]!;
     const proposal = parseReviewEditProposal(JSON.stringify({
