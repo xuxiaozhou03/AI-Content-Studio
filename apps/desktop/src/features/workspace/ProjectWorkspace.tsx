@@ -546,6 +546,39 @@ export function ProjectWorkspace({
     }
   }
 
+  async function loadTemporalSegmentPreview(
+    mediaId: string,
+    shotId: string,
+    shotStartMs: number,
+    shotEndMs: number,
+    segment: { startMs: number; endMs: number },
+    segmentIndex: number,
+  ) {
+    const startMs = Math.max(shotStartMs, segment.startMs);
+    const endMs = Math.min(shotEndMs, segment.endMs);
+    const previewKey = `${mediaId}:${shotId}:segment-${segmentIndex}`;
+    if (endMs <= startMs) {
+      setMediaError("动作片段范围无效，无法进行二次采样。");
+      return;
+    }
+    if (candidateThumbnailsByKey[previewKey] || thumbnailLoadingIds.includes(previewKey)) return;
+    setMediaError(null);
+    setMediaMessage(null);
+    setThumbnailLoadingIds((current) => [...current, previewKey]);
+    try {
+      const frameCount = Math.min(12, Math.max(4, Math.ceil((endMs - startMs) / 500)));
+      const frames = await sampleProjectMediaTemporalFrames(
+        project.id, mediaId, startMs, endMs, frameCount,
+      );
+      setCandidateThumbnailsByKey((current) => ({ ...current, [previewKey]: frames }));
+      setMediaMessage(`动作片段二次采样完成：${frames.length} 帧，${formatMediaDuration(startMs)}–${formatMediaDuration(endMs)}。请逐帧确认动作是否真实发生及建议边界。`);
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "动作片段二次采样失败。");
+    } finally {
+      setThumbnailLoadingIds((current) => current.filter((id) => id !== previewKey));
+    }
+  }
+
   async function confirmShotRecord(mediaId: string, shotId: string) {
     const asset = mediaAssets.find((item) => item.id === mediaId);
     const shot = asset?.shots?.find((item) => item.shotId === shotId);
@@ -1360,6 +1393,47 @@ export function ProjectWorkspace({
                                     <small>
                                       {storedShot.humanReview ? "已人工确认" : "模型待审核"} · {storedShot.analysis.shotSummary}
                                     </small>
+                                    {(storedShot.analysis.temporalSegments?.length ?? 0) > 0 && (
+                                      <div className="project-media-shot-action-candidates">
+                                        <strong>动作候选 · 二次密集采样复核</strong>
+                                        {storedShot.analysis.temporalSegments?.map((segment, segmentIndex) => {
+                                          const previewKey = `${asset.id}:${shotId}:segment-${segmentIndex}`;
+                                          const frames = candidateThumbnailsByKey[previewKey] ?? [];
+                                          const isLoading = thumbnailLoadingIds.includes(previewKey);
+                                          return (
+                                            <div className="project-media-shot-action-candidate" key={previewKey}>
+                                              <small>
+                                                {formatMediaDuration(segment.startMs)}–{formatMediaDuration(segment.endMs)} ·
+                                                {segment.action} · {segment.actionPhase} ·
+                                                置信度 {(segment.confidence * 100).toFixed(0)}%
+                                              </small>
+                                              <button
+                                                className="project-media-probe-button"
+                                                type="button"
+                                                disabled={mediaOperationInProgress || isLoading}
+                                                onClick={() => void loadTemporalSegmentPreview(
+                                                  asset.id, shotId, storedShot.startMs, storedShot.endMs,
+                                                  segment, segmentIndex,
+                                                )}
+                                              >
+                                                {isLoading ? "采样中…" : frames.length > 0 ? "重新采样" : "密集复核此动作段"}
+                                              </button>
+                                              {frames.length > 0 && (
+                                                <div className="project-media-action-frame-grid">
+                                                  {frames.map((frame) => (
+                                                    <figure key={frame.timestampMs}>
+                                                      <img src={frame.dataUrl} alt={`动作候选帧 ${formatMediaDuration(frame.timestampMs)}`} />
+                                                      <figcaption>{formatMediaDuration(frame.timestampMs)}</figcaption>
+                                                    </figure>
+                                                  ))}
+                                                </div>
+                                              )}
+                                              <small>模型给出的候选时间段，不是已确认的动作边界；密集采样仅用于复核，不会自动改写 Shot 或剪辑入出点。</small>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
                                     {!storedShot.humanReview && (
                                       <button
                                         className="project-media-probe-button"
