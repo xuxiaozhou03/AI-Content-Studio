@@ -1568,6 +1568,18 @@ export function ProjectWorkspace({
                       <div className="project-media-match-candidate" key={`${candidate.assetId}:${candidate.shotId ?? "asset"}`}>
                         <strong>{candidate.assetName}{candidate.shotId ? ` · Shot ${formatMediaDuration(candidate.sourceStartMs)}–${formatMediaDuration(candidate.sourceEndMs)}` : ""}</strong>
                         <span>检索参考 {candidate.score}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
+                        <div className="project-media-editorial-assessment">
+                          <strong>剪辑准备度参考 {candidate.editorialAssessment.readinessScore}/100</strong>
+                          <small>
+                            动作信息 {candidate.editorialAssessment.actionEvidence} ·
+                            画面具体度 {candidate.editorialAssessment.visualSpecificity} ·
+                            叙事用途 {candidate.editorialAssessment.narrativeUtility} ·
+                            模型置信度 {candidate.editorialAssessment.evidenceConfidence} ·
+                            技术完整度 {candidate.editorialAssessment.technicalIntegrity}
+                          </small>
+                          <small>{candidate.editorialAssessment.reasons.join("；")}</small>
+                          <small>这是基于现有理解字段的规则化完整度参考，不代表审美评分或自动精彩度判断。</small>
+                        </div>
                         <small>命中：{candidate.matchedSignals.join("、") || "暂无明确命中"}</small>
                         <small>{candidate.reasons.join("；")}</small>
                         {(candidate.temporalSegments?.length ?? 0) > 0 && (
