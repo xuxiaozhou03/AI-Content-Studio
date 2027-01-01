@@ -141,6 +141,23 @@ const mediaKindLabels: Record<MediaAssetSummary["kind"], string> = {
   image: "图片",
 };
 
+function describeReviewProposalBefore(
+  proposal: ReviewEditProposal,
+  assets: MediaAssetSummary[],
+): string {
+  if (proposal.field !== "visual-source") return proposal.expectedBefore;
+  try {
+    const source = JSON.parse(proposal.expectedBefore) as { kind?: string; mediaId?: string; searchIntent?: string };
+    if (source.kind === "media" && source.mediaId) {
+      return assets.find((asset) => asset.id === source.mediaId)?.name ?? source.mediaId;
+    }
+    if (source.kind === "unresolved") return source.searchIntent ?? "未匹配素材";
+  } catch {
+    // Preserve the original source payload when it cannot be decoded.
+  }
+  return proposal.expectedBefore;
+}
+
 export function ProjectWorkspace({
   project,
   stage,
@@ -2420,8 +2437,8 @@ export function ProjectWorkspace({
                                                           {proposal ? (
                                                             <>
                                                               <div className="project-media-review-proposal-diff">
-                                                                <div><small>{proposal.field === "visual-source" ? "当前画面源" : "修改前"}</small><p>{proposal.expectedBefore}</p></div>
-                                                                <div><small>{proposal.field === "visual-source" ? "建议替换" : "建议修改后"}</small><p>{proposal.proposedAfter}</p></div>
+                                                                <div><small>{proposal.field === "visual-source" ? "当前画面素材" : "修改前"}</small><p>{describeReviewProposalBefore(proposal, mediaAssets)}</p></div>
+                                                                <div><small>{proposal.field === "visual-source" ? "替换为" : "建议修改后"}</small><p>{proposal.field === "visual-source" ? proposal.sourceMediaName : proposal.proposedAfter}</p></div>
                                                               </div>
                                                               {proposal.field === "visual-source" && (
                                                                 <small>目标素材：{proposal.sourceMediaName} · 源区间 {formatMediaDuration(proposal.sourceStartMs ?? 0)} – {formatMediaDuration(proposal.sourceEndMs ?? 0)}。只替换源素材，不改变时间线位置、镜头时长、裁切或播放速度。</small>
