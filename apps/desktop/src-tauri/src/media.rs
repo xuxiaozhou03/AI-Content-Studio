@@ -272,6 +272,7 @@ pub struct MediaTemporalReview {
     prompt_version: String,
     frame_timestamps_ms: Vec<u64>,
     analysis: MediaShotUnderstandingAnalysis,
+    #[serde(default)]
     analyzed_at_ms: u64,
 }
 
