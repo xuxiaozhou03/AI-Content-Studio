@@ -17,6 +17,7 @@ const {
   listProjectMediaSceneThumbnails,
   probeProjectMedia,
   transcribeProjectMediaAudio,
+  saveProjectMediaShotUnderstanding,
   getAgentProviders,
   understandMediaFrames,
 } = vi.hoisted(() => ({
@@ -33,6 +34,7 @@ const {
   detectProjectMediaScenes: vi.fn(),
   getMediaTranscriptionStatus: vi.fn(),
   transcribeProjectMediaAudio: vi.fn(),
+  saveProjectMediaShotUnderstanding: vi.fn(),
   probeProjectMedia: vi.fn(),
   getAgentProviders: vi.fn(),
   understandMediaFrames: vi.fn(),
@@ -58,6 +60,7 @@ vi.mock("../../services/mediaLibrary", () => ({
   detectProjectMediaScenes,
   getMediaTranscriptionStatus,
   transcribeProjectMediaAudio,
+  saveProjectMediaShotUnderstanding,
 }));
 
 const project = {
@@ -121,6 +124,7 @@ describe("ProjectWorkspace media library", () => {
     detectProjectMediaScenes.mockReset();
     getAgentProviders.mockReset();
     understandMediaFrames.mockReset();
+    saveProjectMediaShotUnderstanding.mockReset();
   });
 
 
@@ -161,6 +165,24 @@ describe("ProjectWorkspace media library", () => {
     getAgentProviders.mockResolvedValue({
       providers: [{ id: "openai", executable: true }],
     });
+    saveProjectMediaShotUnderstanding.mockResolvedValue({
+      ...mediaAsset,
+      shotUnderstanding: {
+        provider: "openai",
+        model: "vision-model",
+        frameTimestampsMs: [1_000, 5_000],
+        analyzedAtMs: 1_800_000_000_100,
+        analysis: {
+          shotSummary: "一名行人穿过街道。",
+          subjects: ["行人"],
+          actions: ["行走"],
+          visualDetails: ["街道"],
+          narrativeRoles: ["atmosphere"],
+          confidence: 0.8,
+          evidence: ["画面中可见行人。"],
+        },
+      },
+    });
     understandMediaFrames.mockResolvedValue({
       requestId: "request-1",
       status: "completed",
@@ -185,6 +207,11 @@ describe("ProjectWorkspace media library", () => {
     fireEvent.click(await screen.findByRole("button", { name: "理解镜头内容" }));
 
     expect(await screen.findByText("一名行人穿过街道。")).toBeInTheDocument();
+    expect(saveProjectMediaShotUnderstanding).toHaveBeenCalledWith(
+      project.id,
+      mediaAsset.id,
+      expect.objectContaining({ model: "vision-model" }),
+    );
     expect(understandMediaFrames).toHaveBeenCalledWith({
       provider: "openai",
       context: expect.stringContaining(project.title),
