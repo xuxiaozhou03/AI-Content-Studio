@@ -535,7 +535,7 @@ export function ProjectWorkspace({
       asset.shotUnderstanding.analysis;
     const listField = key !== "shotSummary" && key !== "confidence";
     const parsed = value
-      .split(/[，,、;；\\n]/)
+      .split(/[，,、;；\n]/)
       .map((item) => item.trim())
       .filter(Boolean);
     setUnderstandingDrafts((current) => ({
