@@ -1002,7 +1002,7 @@ const MAX_TRANSCRIPTION_WAV_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_TRANSCRIPTION_JSON_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_TRANSCRIPTION_SEGMENTS: usize = 20_000;
 
-fn find_whisper_cli() -> Result<PathBuf, String> {
+pub(crate) fn find_whisper_cli() -> Result<PathBuf, String> {
     if let Some(configured) = env::var_os("AI_CONTENT_STUDIO_WHISPER_CLI") {
         let path = PathBuf::from(configured);
         if path.is_file() {
@@ -1041,7 +1041,7 @@ fn find_whisper_cli() -> Result<PathBuf, String> {
     )
 }
 
-fn find_whisper_model() -> Result<PathBuf, String> {
+pub(crate) fn find_whisper_model() -> Result<PathBuf, String> {
     let configured = env::var_os("AI_CONTENT_STUDIO_WHISPER_MODEL").ok_or_else(|| {
         "未配置 Whisper 模型。请设置 AI_CONTENT_STUDIO_WHISPER_MODEL 指向本地 GGML 模型文件。"
             .to_string()
@@ -1143,7 +1143,7 @@ fn parse_whisper_transcription(
     })
 }
 
-fn transcribe_audio_file(
+pub(crate) fn transcribe_audio_file(
     app: &tauri::AppHandle,
     ffmpeg: &PathBuf,
     whisper_cli: &PathBuf,
