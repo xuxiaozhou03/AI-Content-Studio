@@ -253,6 +253,7 @@ export function applyShotMatchCandidate(
           : composition.visual.findIndex((clip) => clip.source.kind === "media");
         if (targetIndex < 0) return shot;
         const target = composition.visual[targetIndex];
+        if (!target) return shot;
         const desiredDuration = Math.max(1, Math.round(target.durationMs * target.playbackRate));
         const sourceSpanMs = Math.min(desiredDuration, candidate.sourceDurationMs);
         if (!Number.isFinite(sourceSpanMs) || sourceSpanMs <= 0) return shot;
