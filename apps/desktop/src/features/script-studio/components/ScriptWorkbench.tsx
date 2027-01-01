@@ -1,11 +1,11 @@
 import { getShotCompositionIssues } from "../shot-composition";
-import { resolveShotComposition } from "../model";
-import type {
-  AudioTransitionType,
-  ProjectDirection,
-  ScriptSegment,
-  ShotTransition,
-  VisualTransitionType,
+import {
+  resolveShotComposition,
+  type AudioTransitionType,
+  type ProjectDirection,
+  type ScriptSegment,
+  type ShotTransition,
+  type VisualTransitionType,
 } from "../model";
 
 interface ScriptWorkbenchProps {
