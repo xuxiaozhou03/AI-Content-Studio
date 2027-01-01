@@ -36,7 +36,7 @@ import {
   transcribeProjectMediaAudio,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
-import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia } from "./shotMatching";
+import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -182,6 +182,36 @@ export function ProjectWorkspace({
     onScriptDocumentChange(nextDocument, "确认镜头素材");
     setMediaError(null);
     setMediaMessage(`已将 ${candidate.assetName} 应用到镜头 Visual。脚本、音频和字幕保持不变。`);
+  }
+
+  function rejectMediaCandidate(
+    shotId: string,
+    candidate: Parameters<typeof recordShotMatchRejection>[2],
+    reason: string,
+  ) {
+    if (!scriptDocument) return;
+    const nextDocument = recordShotMatchRejection(scriptDocument, shotId, candidate, reason);
+    if (!nextDocument) return;
+    onScriptDocumentChange(nextDocument, "记录镜头候选反馈");
+    setMediaMessage(`已记录「${candidate.assetName}」不适合该镜头：${reason}。`);
+  }
+
+  function toggleShotLock(shotId: string, locked: boolean) {
+    if (!scriptDocument) return;
+    const nextDocument = setShotSelectionLocked(scriptDocument, shotId, locked);
+    if (!nextDocument) return;
+    onScriptDocumentChange(nextDocument, locked ? "锁定镜头选择" : "解除镜头选择锁定");
+    setMediaMessage(locked ? "已锁定当前镜头素材，暂停候选替换。" : "已解除锁定，可以重新比较和替换候选。");
+  }
+
+  function candidateFeedbackReason(shotId: string, mediaId: string): string | null {
+    const shot = scriptDocument?.segments
+      .flatMap((segment) => segment.shots)
+      .find((item) => item.id === shotId);
+    const feedback = shot?.matchFeedback?.filter(
+      (item) => item.mediaId === mediaId && item.decision === "rejected",
+    ).at(-1);
+    return feedback?.reason ?? null;
   }
 
   function navigateToStage(nextStage: WorkspaceStage) {
@@ -1061,7 +1091,21 @@ export function ProjectWorkspace({
                 <div className="project-media-match-shot" key={request.shotId}>
                   <strong>{request.beatTitle} · {request.shotTitle}</strong>
                   <small>{request.intent.slice(0, 180)}{request.intent.length > 180 ? "…" : ""}</small>
-                  {candidates.length === 0 ? (
+                  {request.currentMediaIds.length > 0 && (
+                    <div className="project-media-match-current">
+                      <small>当前 Visual：{request.currentMediaIds.map((id) => mediaAssets.find((asset) => asset.id === id)?.name ?? id).join("、")}</small>
+                      <button
+                        type="button"
+                        className="project-media-match-lock"
+                        onClick={() => toggleShotLock(request.shotId, !request.selectionLocked)}
+                      >
+                        {request.selectionLocked ? "解除锁定" : "锁定当前选择"}
+                      </button>
+                    </div>
+                  )}
+                  {request.selectionLocked ? (
+                    <small>当前选择已锁定，候选替换已暂停。</small>
+                  ) : candidates.length === 0 ? (
                     <small>暂无已完成语义理解的可用素材候选。先对素材执行“理解镜头内容”。</small>
                   ) : (
                     candidates.slice(0, 3).map((candidate) => (
@@ -1093,13 +1137,28 @@ export function ProjectWorkspace({
                               loading="lazy"
                             />
                           ))}
+                        {candidateFeedbackReason(request.shotId, candidate.assetId) && (
+                          <small>上次反馈：不适合 · {candidateFeedbackReason(request.shotId, candidate.assetId)}</small>
+                        )}
                         <button
                           type="button"
                           className="project-media-match-apply"
                           onClick={() => applyMediaCandidate(request.shotId, candidate)}
                         >
-                          应用到 Visual
+                          {request.currentMediaIds.length > 0 ? "替换 Visual" : "应用到 Visual"}
                         </button>
+                        <div className="project-media-match-feedback">
+                          <small>不适合：</small>
+                          {["内容不符", "叙事用途不符", "画面质量不合适"].map((reason) => (
+                            <button
+                              key={reason}
+                              type="button"
+                              onClick={() => rejectMediaCandidate(request.shotId, candidate, reason)}
+                            >
+                              {reason}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     ))
                   )}
