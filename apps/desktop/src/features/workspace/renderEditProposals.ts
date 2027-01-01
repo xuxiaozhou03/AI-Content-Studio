@@ -127,6 +127,7 @@ export function applyReviewEditProposal(
         const asset = availableVideoAssets.find((item) => item.id === proposal.sourceMediaId);
         if (
           index < 0 ||
+          shot.selectionLocked ||
           !asset ||
           !Number.isFinite(asset.durationMs) ||
           proposal.sourceStartMs === undefined ||
