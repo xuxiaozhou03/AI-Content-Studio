@@ -76,15 +76,23 @@ describe("mock creative suggestion builder", () => {
       "第二个 Shot 的原始脚本",
     );
     expect(suggestion.proposedDocument.segments[1]!.shots[0]!.composition).toMatchObject({
-      schemaVersion: 1,
-      visual: [{ source: { kind: "unresolved" } }],
+      schemaVersion: 2,
+      durationMs: 30_000,
+      visual: [
+        { source: { kind: "unresolved" }, timelineStartMs: 0 },
+        { source: { kind: "unresolved" }, timelineStartMs: 16_500 },
+      ],
       audio: [
         { kind: "voiceover", source: { kind: "pending-generation" } },
         { kind: "sound-effect", source: { kind: "unresolved" } },
         { kind: "music", source: { kind: "unresolved" } },
       ],
-      subtitle: [{ text: "忙了一整天，重要的事却没推进？" }],
+      subtitle: [
+        { text: "忙了一整天", kind: "emphasis" },
+        { text: "重要的事却没推进？", kind: "dialogue" },
+      ],
     });
+    expect(suggestion.proposedDocument.segments[1]!.shots[0]!.composition?.visual).toHaveLength(2);
     expect(current.segments[1]!.shots[0]!.visual).not.toContain("消息提示");
   });
 
