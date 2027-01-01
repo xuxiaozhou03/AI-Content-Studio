@@ -1782,7 +1782,22 @@ pub fn media_save_temporal_review(
     {
         return Err("动作片段复核记录的标识、范围或采样帧无效。".into());
     }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
     if review.analysis.shot_summary.trim().is_empty() || review.analysis.shot_summary.len() > 1200
+        || !valid_list(&review.analysis.subjects) || !valid_list(&review.analysis.actions)
+        || !valid_list(&review.analysis.visual_details) || !valid_list(&review.analysis.evidence)
+        || review.analysis.narrative_roles.len() > 7
+        || !review.analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || review.analysis.shot_language.as_ref().map_or(false, |language| !valid_language(language))
         || !valid_temporal_segments(review.analysis.temporal_segments.as_deref(), &review.frame_timestamps_ms)
         || !review.analysis.confidence.is_finite() || !(0.0..=1.0).contains(&review.analysis.confidence)
     {
