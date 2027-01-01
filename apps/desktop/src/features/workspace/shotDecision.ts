@@ -145,8 +145,13 @@ export function createShotDecisionProposal(
   const endMs = startMs + usableDurationMs;
   const hasTechnicalRisk = candidate.technicalWarnings.length > 0;
   const confidence = Math.min(hasTechnicalRisk ? 0.55 : 0.85, Math.max(0.1, candidate.score / 100));
+  const language = candidate.shotLanguage;
+  const languageSummary = language
+    ? `景别 ${language.shotScale}、运镜 ${language.cameraMovement}、动作阶段 ${language.actionPhase}、运动方向 ${language.motionDirection}`
+    : "尚无结构化镜头语言证据";
   const reasons = [
     `检索语义参考 ${candidate.score}/100，命中：${candidate.matchedSignals.join("、") || "尚无明确语义命中"}。`,
+    `镜头语言参考：${languageSummary}。`,
     `建议承担「${continuityRole}」叙事功能，关键帧锚点为 ${anchorTimestampMs}ms。`,
     `建议源区间 ${startMs}–${endMs}ms，时长 ${usableDurationMs}ms。`,
   ];
