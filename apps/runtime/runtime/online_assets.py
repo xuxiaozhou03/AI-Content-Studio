@@ -72,11 +72,19 @@ def _search_pexels(query: str, orientation: str, per_page: int) -> list[dict[str
     except (ValueError, UnicodeDecodeError):
         raise AgentError("invalid_provider_response", "Pexels 返回了无法解析的数据。", 502) from None
 
+    if not isinstance(payload, dict) or not isinstance(payload.get("videos", []), list):
+        raise AgentError("invalid_provider_response", "Pexels 返回了无法识别的视频列表。", 502)
+
     results = []
     for video in payload.get("videos", []):
         if not isinstance(video, dict):
             continue
+        video_id = video.get("id")
+        if not isinstance(video_id, (int, str)) or not str(video_id):
+            continue
         files = video.get("video_files", [])
+        if not isinstance(files, list):
+            files = []
         usable_files = [
             item for item in files
             if isinstance(item, dict)
@@ -93,11 +101,11 @@ def _search_pexels(query: str, orientation: str, per_page: int) -> list[dict[str
         )
         creator = video.get("user") if isinstance(video.get("user"), dict) else {}
         results.append({
-            "id": str(video.get("id", "")),
+            "id": str(video_id),
             "provider": "pexels",
-            "title": f"Pexels video {video.get('id', '')}",
-            "pageUrl": video.get("url"),
-            "previewImageUrl": video.get("image"),
+            "title": f"Pexels video {video_id}",
+            "pageUrl": video.get("url") or f"https://www.pexels.com/video/{video_id}/",
+            "previewImageUrl": video.get("image") if isinstance(video.get("image"), str) else None,
             "durationSeconds": video.get("duration"),
             "width": video.get("width"),
             "height": video.get("height"),
