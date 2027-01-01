@@ -47,17 +47,17 @@ struct MediaAssetRecord {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaProbeSummary {
-    duration_ms: Option<u64>,
-    width: Option<u32>,
-    height: Option<u32>,
+    pub(crate) duration_ms: Option<u64>,
+    pub(crate) width: Option<u32>,
+    pub(crate) height: Option<u32>,
     frame_rate: Option<f64>,
     video_codec: Option<String>,
     audio_codec: Option<String>,
     sample_rate: Option<u32>,
     channels: Option<u32>,
-    has_video: bool,
-    has_audio: bool,
-    format_name: Option<String>,
+    pub(crate) has_video: bool,
+    pub(crate) has_audio: bool,
+    pub(crate) format_name: Option<String>,
     probed_at_ms: u64,
 }
 
@@ -550,6 +550,11 @@ fn parse_u32(value: Option<&serde_json::Value>) -> Option<u32> {
         .and_then(serde_json::Value::as_u64)
         .and_then(|value| u32::try_from(value).ok())
         .or_else(|| value_as_text(value).and_then(|value| value.parse::<u32>().ok()))
+}
+
+pub(crate) fn probe_render_output(path: &PathBuf) -> Result<MediaProbeSummary, String> {
+    let ffprobe = find_ffprobe()?;
+    probe_media_file(&ffprobe, path)
 }
 
 fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSummary, String> {
