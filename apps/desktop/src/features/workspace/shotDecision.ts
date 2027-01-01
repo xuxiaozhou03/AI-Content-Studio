@@ -52,7 +52,31 @@ function buildContinuityNotes(
   if (candidate && request.nextMediaIds.includes(candidate.assetId)) {
     notes.push("候选与后一镜头复用同一素材，需确认是否需要不同景别或时间区间。");
   }
-  if (request.previousTransitionType === "match-cut" || request.nextTransitionType === "match-cut") {
+  const candidateDirection = candidate?.shotLanguage?.motionDirection;
+  const previousDirection = request.previousShotLanguage?.motionDirection;
+  const nextDirection = request.nextShotLanguage?.motionDirection;
+  if (
+    candidateDirection && previousDirection &&
+    candidateDirection !== "unknown" && previousDirection !== "unknown" &&
+    candidateDirection !== previousDirection
+  ) {
+    notes.push(`候选运动方向（${candidateDirection}）与前镜头（${previousDirection}）不同，需确认是否为有意反向剪辑。`);
+  }
+  if (
+    candidateDirection && nextDirection &&
+    candidateDirection !== "unknown" && nextDirection !== "unknown" &&
+    candidateDirection !== nextDirection
+  ) {
+    notes.push(`候选运动方向（${candidateDirection}）与后镜头（${nextDirection}）不同，需预览动作衔接。`);
+  }
+  if (
+    (request.previousTransitionType === "match-cut" || request.nextTransitionType === "match-cut") &&
+    (!candidateDirection || candidateDirection === "unknown" ||
+      (request.previousTransitionType === "match-cut" && (!previousDirection || previousDirection === "unknown")) ||
+      (request.nextTransitionType === "match-cut" && (!nextDirection || nextDirection === "unknown")))
+  ) {
+    notes.push("相邻转场要求 Match Cut，但运动方向证据不足；需人工核对主体位置、运动方向或形状关系。");
+  } else if (request.previousTransitionType === "match-cut" || request.nextTransitionType === "match-cut") {
     notes.push("相邻转场要求 Match Cut，预览时需核对主体位置、运动方向或形状关系。");
   }
   return notes;
