@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MediaAssetSummary } from "../../services/mediaLibrary";
 import type { ScriptDocument } from "../script-studio/model";
-import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia } from "./shotMatching";
+import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
 
 const document: ScriptDocument = {
   brief: {
@@ -114,7 +114,7 @@ describe("script-to-media shot retrieval", () => {
     expect(request.desiredDurationMs).toBe(5000);
   });
 
-  it("does not request alternatives for a Shot whose Visual source is already resolved", () => {
+  it("keeps resolved Visual shots in the review flow and excludes their current asset", () => {
     const resolved = structuredClone(document);
     resolved.segments[0].shots[0].composition!.visual[0].source = {
       kind: "media",
@@ -122,7 +122,9 @@ describe("script-to-media shot retrieval", () => {
       sourceStartMs: 0,
       sourceEndMs: 5000,
     };
-    expect(buildShotMatchRequests(resolved)).toEqual([]);
+    const [request] = buildShotMatchRequests(resolved);
+    expect(request.currentMediaIds).toEqual(["media-existing"]);
+    expect(matchShotRequestsToMedia([request], [asset({ id: "media-existing" }), asset({ id: "alternative" })])[0].candidates.map((item) => item.assetId)).toEqual(["alternative"]);
   });
 
   it("ranks semantically relevant analyzed footage and explains the match", () => {
@@ -185,6 +187,28 @@ describe("script-to-media shot retrieval", () => {
       sourceEndMs: 5000,
     };
     expect(applyShotMatchCandidate(resolved, "shot-1", candidate)).toBeNull();
+  });
+
+  it("records explicit rejection reasons on the script shot", () => {
+    const [request] = buildShotMatchRequests(document);
+    const [candidate] = matchShotRequestsToMedia([request], [asset()])[0].candidates;
+    const updated = recordShotMatchRejection(document, "shot-1", candidate, "叙事用途不符");
+    expect(updated?.segments[0].shots[0].matchFeedback?.at(-1)).toMatchObject({
+      mediaId: "media-1",
+      decision: "rejected",
+      reason: "叙事用途不符",
+    });
+    expect(document.segments[0].shots[0].matchFeedback).toBeUndefined();
+  });
+
+  it("locks and unlocks confirmed selection decisions", () => {
+    const locked = setShotSelectionLocked(document, "shot-1", true);
+    expect(locked?.segments[0].shots[0].selectionLocked).toBe(true);
+    const [request] = buildShotMatchRequests(locked!);
+    expect(request.selectionLocked).toBe(true);
+    expect(matchShotRequestsToMedia([request], [asset()])[0].candidates).toEqual([]);
+    const unlocked = setShotSelectionLocked(locked!, "shot-1", false);
+    expect(unlocked?.segments[0].shots[0].selectionLocked).toBe(false);
   });
 
   it("does not treat unavailable or unanalyzed assets as candidates", () => {
