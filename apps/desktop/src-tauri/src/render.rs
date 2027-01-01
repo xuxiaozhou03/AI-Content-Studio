@@ -829,7 +829,12 @@ pub async fn render_analyze_output_audio(
     tauri::async_runtime::spawn_blocking(move || {
         let duration_ms = plan.duration_ms;
         let analysis = media::analyze_audio_file(&ffmpeg, &output_path, Some(duration_ms))?;
-        serde_json::to_value(analysis).map_err(|error| format!("无法序列化成片音频分析：{error}"))
+        let audio_analysis = serde_json::to_value(analysis)
+            .map_err(|error| format!("无法序列化成片音频分析：{error}"))?;
+        Ok(serde_json::json!({
+            "hasAudio": true,
+            "audioAnalysis": audio_analysis
+        }))
     }).await.map_err(|error| format!("成片音频分析任务异常：{error}"))?
 }
 
