@@ -2445,9 +2445,22 @@ export function ProjectWorkspace({
                                                                   <small>目标素材：{proposal.sourceMediaName} · 源区间 {formatMediaDuration(proposal.sourceStartMs ?? 0)} – {formatMediaDuration(proposal.sourceEndMs ?? 0)}。只替换源素材，不改变时间线位置、镜头时长、裁切或播放速度。</small>
                                                                   {(() => {
                                                                     const asset = mediaAssets.find((item) => item.id === proposal.sourceMediaId);
-                                                                    return asset?.source ? (
-                                                                      <small>来源：{asset.source.provider} · 作者：{asset.source.creatorName ?? "未提供"} · 许可：{asset.source.licenseName}。请在正式发布前核对具体使用条件。</small>
-                                                                    ) : <small>来源：项目本地素材库。请确认该素材具备当前发布用途的使用权。</small>;
+                                                                    if (!asset) return <small>素材信息已不可用，请拒绝该提案并重新生成。</small>;
+                                                                    const evidence = asset.shots?.slice(0, 3).map((item) => {
+                                                                      const analysis = item.humanReview?.reviewedAnalysis ?? item.analysis;
+                                                                      return analysis.shotSummary;
+                                                                    }).filter(Boolean);
+                                                                    const assetSummary = asset.shotUnderstanding
+                                                                      ? (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).shotSummary
+                                                                      : "";
+                                                                    return (
+                                                                      <>
+                                                                        <small>素材理解：{evidence?.length ? evidence.join("；") : assetSummary || "尚无可用的镜头理解摘要"}。请在播放器中人工预览后再确认。</small>
+                                                                        {asset.source ? (
+                                                                          <small>来源：{asset.source.provider} · 作者：{asset.source.creatorName ?? "未提供"} · 许可：{asset.source.licenseName}。请在正式发布前核对具体使用条件。</small>
+                                                                        ) : <small>来源：项目本地素材库。请确认该素材具备当前发布用途的使用权。</small>}
+                                                                      </>
+                                                                    );
                                                                   })()}
                                                                 </>
                                                               )}
