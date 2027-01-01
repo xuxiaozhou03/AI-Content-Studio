@@ -2238,7 +2238,8 @@ pub(crate) fn import_downloaded_online_asset(
         || source.provider_asset_id.trim().is_empty()
         || source.provider_asset_id.len() > 64
         || !source.source_page_url.starts_with("https://www.pexels.com/video/")
-        || !source.license_url.eq("https://www.pexels.com/license/")
+        || source.license_name != "Pexels License"
+        || source.license_url != "https://www.pexels.com/license/"
         || source.search_query.trim().is_empty()
         || source.search_query.chars().count() > 180
         || source.creator_name.as_ref().is_some_and(|value| value.len() > 256)
