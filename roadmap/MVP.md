@@ -585,3 +585,11 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **范围 Scope**：探测 Display Matrix rotation 与旧式 rotate tag；90°/270°显示方向交换探测宽高；拒绝非 90°倍数旋转，避免错误裁切；渲染输入恢复 FFmpeg 默认 autorotate，再按显示方向尺寸应用 crop/scale。
 - **验证 Verification**：新增旋转元数据解析单测（90°/180°/无旋转/非正交旋转）；尚未执行 Rust 测试、FFprobe 实际样本探测或 MP4 视觉验收。
 - **状态**：源码与测试已提交；尚未进行设备素材验收。
+
+
+#### P4-02F 在线素材请求参数类型防御
+
+- **目标 Objective**：外部/桥接 JSON 参数类型异常时返回稳定的领域错误，不让 Python `set`/`dict` 成员检查抛出未处理 `TypeError`。
+- **范围 Scope**：在线搜索 `orientation` 与下载 `provider` 在枚举成员检查前显式校验字符串类型；增加 list/dict/int 等畸形值测试。
+- **验证 Verification**：Python 单测已编写，尚未执行；不代表真实 API 搜索/下载验证。
+- **状态**：代码与测试已提交。
