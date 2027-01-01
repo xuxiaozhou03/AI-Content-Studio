@@ -792,6 +792,13 @@ fn find_whisper_model() -> Result<PathBuf, String> {
     if !path.is_file() {
         return Err("AI_CONTENT_STUDIO_WHISPER_MODEL 指向的模型文件不存在。".into());
     }
+    if fs::metadata(&path)
+        .map_err(|error| format!("无法读取 Whisper 模型文件：{error}"))?
+        .len()
+        == 0
+    {
+        return Err("AI_CONTENT_STUDIO_WHISPER_MODEL 指向的模型文件为空。".into());
+    }
     path.canonicalize()
         .map_err(|error| format!("无法解析 Whisper 模型路径：{error}"))
 }
