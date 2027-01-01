@@ -373,6 +373,18 @@ export function getShotCompositionIssues(composition: ShotComposition): string[]
     }
   }
 
+  const linkedScriptLineIds = new Set(
+    composition.audio.flatMap((clip) => clip.scriptLineIds ?? []),
+  );
+  for (const line of composition.script) {
+    if (
+      (line.kind === "voiceover" || line.kind === "dialogue") &&
+      !linkedScriptLineIds.has(line.id)
+    ) {
+      issues.push("Script 语音片段缺少对应 Audio");
+    }
+  }
+
   for (const clip of composition.audio) {
     if (
       (clip.kind === "voiceover" || clip.kind === "dialogue") &&
