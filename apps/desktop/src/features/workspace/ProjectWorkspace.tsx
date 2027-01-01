@@ -267,7 +267,7 @@ export function ProjectWorkspace({
         current.map((asset) => (asset.id === mediaId ? updatedAsset : asset)),
       );
       setMediaMessage(
-        `技术质量分析完成：黑帧 ${updatedAsset.qualityAnalysis?.blackSegments.length ?? 0} 段，冻结画面 ${updatedAsset.qualityAnalysis?.freezeSegments.length ?? 0} 段。`,
+        `技术质量分析完成：黑帧 ${updatedAsset.qualityAnalysis?.blackSegments.length ?? 0} 段，冻结画面 ${updatedAsset.qualityAnalysis?.freezeSegments.length ?? 0} 段，曝光候选 ${updatedAsset.qualityAnalysis?.exposureWarnings.length ?? 0} 处。`,
       );
     } catch (error) {
       setMediaError(error instanceof Error ? error.message : "视频技术质量分析失败。");
