@@ -596,7 +596,7 @@ mod tests {
     }
 
     fn test_input(id: &str, kind: &str) -> crate::media::RenderInputAsset {
-        media::RenderInputAsset {
+        crate::media::RenderInputAsset {
             id: id.into(), name: format!("{id}.media"),
             path: std::path::PathBuf::from(format!("/{id}.media")),
             kind: kind.into(), duration_ms: Some(10_000),
