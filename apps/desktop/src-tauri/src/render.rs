@@ -861,9 +861,15 @@ mod tests {
             duration_ms: Some(4_000),
             width: Some(1920),
             height: Some(1080),
+            frame_rate: Some(30.0),
+            video_codec: Some("h264".into()),
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
             has_video: true,
             has_audio: true,
             format_name: Some("mov,mp4,m4a,3gp,3g2,mj2".into()),
+            probed_at_ms: 1,
         };
         assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_ok());
     }
@@ -874,11 +880,17 @@ mod tests {
             duration_ms: Some(4_000),
             width: Some(1920),
             height: Some(1080),
+            frame_rate: Some(30.0),
+            video_codec: Some("h264".into()),
+            audio_codec: None,
+            sample_rate: None,
+            channels: None,
             has_video: true,
             has_audio: false,
             format_name: Some("mp4".into()),
+            probed_at_ms: 1,
         };
-        let error = validate_render_output(&probe, &valid_plan(), 1920, 1080, 4_000).unwrap_err();
+        let error = validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).unwrap_err();
         assert!(error.contains("缺少音频流"));
     }
 
@@ -926,11 +938,17 @@ mod tests {
             duration_ms: Some(2_000),
             width: Some(1920),
             height: Some(1080),
+            frame_rate: Some(30.0),
+            video_codec: Some("h264".into()),
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
             has_video: true,
             has_audio: true,
             format_name: Some("mp4".into()),
+            probed_at_ms: 1,
         };
-        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 4_000).is_err());
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_err());
     }
 
     #[test]
