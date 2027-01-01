@@ -548,12 +548,25 @@ fn runtime_request(
         .map_err(|error| format!("读取 Runtime 响应失败：{error}"))?;
     let response = String::from_utf8(response)
         .map_err(|error| format!("Runtime 响应不是有效 UTF-8：{error}"))?;
-    let response_body = response
+    let (response_head, response_body) = response
         .split_once("\r\n\r\n")
-        .map(|(_, body)| body)
         .ok_or_else(|| "Runtime 响应缺少 HTTP 正文。".to_string())?;
-    serde_json::from_str(response_body)
-        .map_err(|error| format!("Runtime 响应不是有效 JSON：{error}"))
+    let status = response_head
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|value| value.parse::<u16>().ok())
+        .ok_or_else(|| "Runtime 响应状态无效。".to_string())?;
+    let payload: serde_json::Value = serde_json::from_str(response_body)
+        .map_err(|error| format!("Runtime 响应不是有效 JSON：{error}"))?;
+    if !(200..300).contains(&status) {
+        let message = payload
+            .pointer("/error/message")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("本地 Runtime 请求失败。");
+        return Err(message.to_string());
+    }
+    Ok(payload)
 }
 
 fn runtime_connection(process: &RuntimeProcess) -> Result<(u16, String), String> {
