@@ -210,6 +210,48 @@ describe("script-to-media shot retrieval", () => {
     expect(results[0]!.candidates[0]!.provenance.model).toBe("vision-model");
   });
 
+  it("uses creator-reviewed shot semantics for retrieval while retaining model provenance", () => {
+    const corrected = asset({
+      shotUnderstanding: {
+        provider: "openai",
+        model: "vision-model",
+        promptVersion: "shot-understanding-v1",
+        frameTimestampsMs: [1000, 3000],
+        analyzedAtMs: 1_800_000_000_000,
+        analysis: {
+          shotSummary: "空荡的室内房间。",
+          subjects: ["房间"],
+          actions: ["静止"],
+          visualDetails: ["墙壁", "窗户"],
+          narrativeRoles: ["atmosphere"],
+          confidence: 0.82,
+          evidence: ["模型原始结果：空房间。"],
+        },
+        humanReview: {
+          reviewedAnalysis: {
+            shotSummary: "一名行人在城市街道上穿过马路。",
+            subjects: ["行人", "城市街道"],
+            actions: ["穿过马路", "行走"],
+            visualDetails: ["斑马线", "自然光"],
+            narrativeRoles: ["opening", "atmosphere"],
+            confidence: 0.82,
+            evidence: ["人工确认：画面中可见行人和斑马线。"],
+          },
+          reviewedAtMs: 1_800_000_000_200,
+        },
+      },
+    });
+
+    const [result] = matchShotRequestsToMedia(buildShotMatchRequests(document), [corrected]);
+    expect(result!.candidates[0]!.score).toBeGreaterThan(0);
+    expect(result!.candidates[0]!.reasons.join(" ")).toContain("行人");
+    expect(result!.candidates[0]!.provenance).toMatchObject({
+      provider: "openai",
+      model: "vision-model",
+      promptVersion: "shot-understanding-v1",
+    });
+  });
+
   it("applies an explicitly selected candidate to Visual without changing Script, Audio or Subtitle", () => {
     const request = buildShotMatchRequests(document)[0]!;
     const candidate = matchShotRequestsToMedia([request], [asset()])[0]!.candidates[0]!;
