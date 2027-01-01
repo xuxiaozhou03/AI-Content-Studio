@@ -1,0 +1,300 @@
+import { resolveShotComposition, type ScriptDocument, type ScriptShot, type ShotTransition } from "../script-studio/model";
+import { getShotCompositionIssues } from "../script-studio/shot-composition";
+import type {
+  AudioClip,
+  ShotComposition,
+  ShotScriptLine,
+  SubtitleCue,
+  VisualClip,
+} from "../script-studio/shot-composition";
+import type { ShotDecisionProposal } from "./shotDecision";
+
+export interface PlannedVisualClip extends Omit<VisualClip, "timelineStartMs"> {
+  shotId: string;
+  timelineStartMs: number;
+}
+
+export interface PlannedAudioClip extends Omit<AudioClip, "timelineStartMs"> {
+  shotId: string;
+  timelineStartMs: number;
+}
+
+export interface PlannedSubtitleCue extends SubtitleCue {
+  shotId: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface PlannedScriptLine extends ShotScriptLine {
+  shotId: string;
+  startMs?: number;
+  endMs?: number;
+}
+
+export interface PlannedShot {
+  shotId: string;
+  title: string;
+  beatId: string;
+  timelineStartMs: number;
+  durationMs: number;
+  sourceStatus: "resolved" | "pending" | "empty";
+  visualClipCount: number;
+  audioClipCount: number;
+  subtitleCueCount: number;
+  decisionStatus: ShotDecisionProposal["status"] | "not-reviewed";
+  warnings: string[];
+}
+
+export interface EditSequencePlan {
+  schemaVersion: 1;
+  durationMs: number;
+  shots: PlannedShot[];
+  script: PlannedScriptLine[];
+  visual: PlannedVisualClip[];
+  audio: PlannedAudioClip[];
+  subtitles: PlannedSubtitleCue[];
+  transitions: ShotTransition[];
+  warnings: string[];
+  compositionComplete: boolean;
+}
+
+function compositionDuration(composition: ShotComposition): number {
+  const ends = [
+    composition.durationMs,
+    ...composition.visual.map((clip) => clip.timelineStartMs + clip.durationMs),
+    ...composition.audio.map((clip) => clip.timelineStartMs + clip.durationMs),
+    ...composition.subtitle.map((cue) => cue.endMs),
+    ...composition.script.map((line) => line.endMs ?? 0),
+  ];
+  return Math.max(0, ...ends.filter(Number.isFinite));
+}
+
+function inspectComposition(shot: ScriptShot, composition: ShotComposition): string[] {
+  const warnings: string[] = getShotCompositionIssues(composition);
+  if (composition.visual.length === 0) warnings.push("缺少 Visual 片段");
+  for (const clip of composition.visual) {
+    if (clip.source.kind === "unresolved") {
+      warnings.push(`Visual 待匹配：${clip.source.searchIntent}`);
+    } else if (
+      !Number.isFinite(clip.source.sourceStartMs) ||
+      !Number.isFinite(clip.source.sourceEndMs) ||
+      clip.source.sourceStartMs < 0 ||
+      clip.source.sourceEndMs <= clip.source.sourceStartMs
+    ) {
+      warnings.push("Visual 源时间范围无效");
+    }
+    if (
+      !Number.isFinite(clip.timelineStartMs) ||
+      !Number.isFinite(clip.durationMs) ||
+      !Number.isFinite(clip.playbackRate) ||
+      clip.timelineStartMs < 0 ||
+      clip.durationMs <= 0 ||
+      clip.playbackRate <= 0
+    ) {
+      warnings.push("Visual 时间或播放速度无效");
+    }
+    if (
+      !Number.isFinite(clip.crop.x) ||
+      !Number.isFinite(clip.crop.y) ||
+      !Number.isFinite(clip.crop.width) ||
+      !Number.isFinite(clip.crop.height) ||
+      clip.crop.x < 0 ||
+      clip.crop.y < 0 ||
+      clip.crop.width <= 0 ||
+      clip.crop.height <= 0 ||
+      clip.crop.x + clip.crop.width > 1 ||
+      clip.crop.y + clip.crop.height > 1
+    ) {
+      warnings.push("Visual 裁切范围无效");
+    }
+  }
+  for (const clip of composition.audio) {
+    if (clip.source.kind === "pending-generation") {
+      warnings.push("Audio 配音待生成");
+    } else if (clip.source.kind === "unresolved") {
+      warnings.push(`Audio 待匹配：${clip.source.searchIntent}`);
+    } else if (
+      !Number.isFinite(clip.source.sourceStartMs) ||
+      !Number.isFinite(clip.source.sourceEndMs) ||
+      clip.source.sourceStartMs < 0 ||
+      clip.source.sourceEndMs <= clip.source.sourceStartMs
+    ) {
+      warnings.push("Audio 源时间范围无效");
+    }
+    if (
+      !Number.isFinite(clip.timelineStartMs) ||
+      !Number.isFinite(clip.durationMs) ||
+      clip.timelineStartMs < 0 ||
+      clip.durationMs <= 0
+    ) {
+      warnings.push("Audio 时间范围无效");
+    }
+  }
+  for (const cue of composition.subtitle) {
+    if (
+      !Number.isFinite(cue.startMs) ||
+      !Number.isFinite(cue.endMs) ||
+      cue.startMs < 0 ||
+      cue.endMs <= cue.startMs
+    ) warnings.push("Subtitle 时间范围无效");
+  }
+  for (const line of composition.script) {
+    if (
+      (line.startMs !== undefined && (!Number.isFinite(line.startMs) || line.startMs < 0)) ||
+      (line.endMs !== undefined && (!Number.isFinite(line.endMs) || line.endMs < 0)) ||
+      (line.startMs !== undefined && line.endMs !== undefined && line.endMs <= line.startMs)
+    ) warnings.push("Script 时间范围无效");
+  }
+  if (!shot.script.trim() && composition.script.length === 0) {
+    warnings.push("没有 Script 旁白或对白内容");
+  }
+  return [...new Set(warnings)];
+}
+
+/**
+ * Builds a normalized, read-only multi-track timeline projection.
+ * It preserves the four composition dimensions and transition metadata;
+ * it does not invent transition overlap semantics or mutate the source document.
+ */
+export function buildEditSequencePlan(
+  document: ScriptDocument,
+  proposals: ReadonlyMap<string, ShotDecisionProposal> = new Map(),
+): EditSequencePlan {
+  const shots: PlannedShot[] = [];
+  const script: PlannedScriptLine[] = [];
+  const visual: PlannedVisualClip[] = [];
+  const audio: PlannedAudioClip[] = [];
+  const subtitles: PlannedSubtitleCue[] = [];
+  const warnings: string[] = [];
+  let cursorMs = 0;
+
+  for (const segment of document.segments) {
+    for (const shot of segment.shots) {
+      const composition = shot.composition
+        ? resolveShotComposition(shot, Math.max(1, Math.round(segment.durationSeconds * 1000)))
+        : undefined;
+      if (!composition) {
+        const warning = `镜头「${shot.title}」缺少结构化 Composition，无法安全生成时间线。`;
+        warnings.push(warning);
+        shots.push({
+          shotId: shot.id,
+          title: shot.title,
+          beatId: segment.beatId,
+          timelineStartMs: cursorMs,
+          durationMs: 0,
+          sourceStatus: "empty",
+          visualClipCount: 0,
+          audioClipCount: 0,
+          subtitleCueCount: 0,
+          decisionStatus: proposals.get(shot.id)?.status ?? "not-reviewed",
+          warnings: [warning],
+        });
+        continue;
+      }
+
+      const durationMs = compositionDuration(composition);
+      const shotWarnings = inspectComposition(shot, composition);
+      if (durationMs <= 0) shotWarnings.push("镜头没有有效时间长度");
+      const hasUnresolvedVisual = composition.visual.some((clip) => clip.source.kind === "unresolved");
+      const sourceStatus = composition.visual.length === 0
+        ? "empty"
+        : hasUnresolvedVisual
+          ? "pending"
+          : "resolved";
+      const timelineStartMs = cursorMs;
+
+      for (const line of composition.script) {
+        script.push({
+          ...line,
+          shotId: shot.id,
+          ...(line.startMs !== undefined ? { startMs: timelineStartMs + line.startMs } : {}),
+          ...(line.endMs !== undefined ? { endMs: timelineStartMs + line.endMs } : {}),
+        });
+      }
+      for (const clip of composition.visual) {
+        visual.push({
+          ...clip,
+          shotId: shot.id,
+          timelineStartMs: timelineStartMs + clip.timelineStartMs,
+        });
+      }
+      for (const clip of composition.audio) {
+        audio.push({
+          ...clip,
+          shotId: shot.id,
+          timelineStartMs: timelineStartMs + clip.timelineStartMs,
+        });
+      }
+      for (const cue of composition.subtitle) {
+        subtitles.push({
+          ...cue,
+          shotId: shot.id,
+          startMs: timelineStartMs + cue.startMs,
+          endMs: timelineStartMs + cue.endMs,
+        });
+      }
+
+      shots.push({
+        shotId: shot.id,
+        title: shot.title,
+        beatId: segment.beatId,
+        timelineStartMs,
+        durationMs,
+        sourceStatus,
+        visualClipCount: composition.visual.length,
+        audioClipCount: composition.audio.length,
+        subtitleCueCount: composition.subtitle.length,
+        decisionStatus: proposals.get(shot.id)?.status ?? "not-reviewed",
+        warnings: shotWarnings,
+      });
+      warnings.push(...shotWarnings.map((warning) => `镜头「${shot.title}」：${warning}`));
+      cursorMs += durationMs;
+    }
+  }
+
+  const transitions = document.transitions ?? [];
+  const orderedShotIds = shots.map((shot) => shot.shotId);
+  const shotPositions = new Map(orderedShotIds.map((shotId, index) => [shotId, index]));
+  const shotIds = new Set(orderedShotIds);
+  const seenTransitions = new Set<string>();
+  for (const transition of transitions) {
+    if (!shotIds.has(transition.fromShotId) || !shotIds.has(transition.toShotId)) {
+      warnings.push(`转场「${transition.id}」引用了不存在的镜头。`);
+    } else if (
+      shotPositions.get(transition.toShotId)! - shotPositions.get(transition.fromShotId)! !== 1
+    ) {
+      warnings.push(`转场「${transition.id}」不是相邻镜头之间的衔接。`);
+    }
+    const pairKey = `${transition.fromShotId}->${transition.toShotId}`;
+    if (seenTransitions.has(pairKey)) warnings.push(`镜头对 ${pairKey} 存在重复转场。`);
+    seenTransitions.add(pairKey);
+    if (!Number.isFinite(transition.durationSeconds) || transition.durationSeconds < 0) {
+      warnings.push(`转场「${transition.id}」时长无效。`);
+    }
+  }
+
+  const hasPendingVisual = shots.some((shot) => shot.sourceStatus !== "resolved");
+  const hasPendingAudio = audio.some((clip) => clip.source.kind !== "media");
+  const hasStructuralErrors = warnings.some((warning) =>
+    warning.includes("无效") ||
+    warning.includes("缺少 Visual") ||
+    warning.includes("没有有效时间长度") ||
+    warning.includes("缺少结构化 Composition") ||
+    warning.includes("不存在的镜头") ||
+    warning.includes("不是相邻镜头") ||
+    warning.includes("重复转场"),
+  );
+
+  return {
+    schemaVersion: 1,
+    durationMs: cursorMs,
+    shots,
+    script,
+    visual,
+    audio,
+    subtitles,
+    transitions,
+    warnings: [...new Set(warnings)],
+    compositionComplete: shots.length > 0 && !hasPendingVisual && !hasPendingAudio && !hasStructuralErrors,
+  };
+}

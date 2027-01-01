@@ -12,6 +12,8 @@ use std::{
 use tauri::{Manager, State};
 
 mod media;
+mod media_quality;
+mod render;
 use uuid::Uuid;
 const CONTRACT: &str = "1.0.0";
 #[derive(Default)]
@@ -312,6 +314,51 @@ struct AgentRunRequest {
     context: Option<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MediaFrameInput {
+    timestamp_ms: u64,
+    data_url: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MediaUnderstandingRequest {
+    provider: Option<String>,
+    context: Option<String>,
+    frames: Vec<MediaFrameInput>,
+}
+
+#[tauri::command]
+fn runtime_media_understand(
+    process: State<'_, RuntimeProcess>,
+    request: MediaUnderstandingRequest,
+) -> Result<serde_json::Value, String> {
+    if request.frames.is_empty() || request.frames.len() > 6 {
+        return Err("镜头理解需要提供 1 到 6 张关键帧。".into());
+    }
+    if request.context.as_ref().is_some_and(|value| value.len() > 5_000) {
+        return Err("镜头理解上下文不能超过 5000 个字符。".into());
+    }
+    if request.frames.iter().any(|frame| {
+        frame.data_url.len() > 700_000
+            || !(frame.data_url.starts_with("data:image/jpeg;base64,")
+                || frame.data_url.starts_with("data:image/png;base64,"))
+    }) {
+        return Err("关键帧必须是大小受限的 JPEG 或 PNG 图片。".into());
+    }
+    let (port, token) = runtime_connection(&process)?;
+    let payload = serde_json::json!({
+        "provider": request.provider,
+        "context": request.context.unwrap_or_default(),
+        "frames": request.frames.into_iter().map(|frame| serde_json::json!({
+            "timestampMs": frame.timestamp_ms,
+            "dataUrl": frame.data_url,
+        })).collect::<Vec<_>>(),
+    });
+    runtime_request(port, &token, "POST", "/v1/media/understand", Some(payload))
+}
+
 fn runtime_request(
     port: u16,
     token: &str,
@@ -502,6 +549,7 @@ pub fn run() {
             runtime_stop,
             runtime_agent_providers,
             runtime_agent_run,
+            runtime_media_understand,
             workspace_load,
             workspace_save,
             media::media_list,
@@ -512,7 +560,17 @@ pub fn run() {
             media::media_transcribe_audio,
             media::media_detect_scenes,
             media::media_extract_scene_thumbnails,
-            media::media_scene_thumbnails
+            media::media_scene_thumbnails,
+            media::media_sample_temporal_frames,
+            media_quality::media_analyze_quality,
+            media::media_save_shot_understanding,
+            media::media_confirm_shot_understanding,
+            media::media_save_shot_record,
+            media::media_confirm_shot_record,
+            media::media_save_temporal_review,
+            media::media_confirm_temporal_review,
+            render::render_prepare_job,
+            render::render_execute_job
         ])
         .build(tauri::generate_context!())
         .expect("error while building AI Content Studio")

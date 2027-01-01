@@ -1,4 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import type { MediaConfirmedActionSegment, MediaTemporalReview } from "@studio/contracts";
+import type {
+  MediaUnderstandingAnalysis,
+  MediaUnderstandingResponse,
+  PreparedRenderJob,
+  RenderPlan,
+  RenderExecutionResult,
+} from "@studio/contracts";
 
 export type MediaAssetKind = "video" | "audio" | "image";
 export type MediaAvailability = "available" | "missing";
@@ -48,6 +56,32 @@ export interface MediaAudioAnalysisSummary {
   analyzedAtMs: number;
 }
 
+export interface MediaQualityInterval {
+  startMs: number;
+  endMs: number;
+}
+
+export interface MediaExposureWarning {
+  timestampMs: number;
+  lumaAverage: number;
+  issue: "underexposed" | "overexposed";
+}
+
+export interface MediaQualityAnalysisSummary {
+  analyzer: string;
+  analyzerVersion: string;
+  blackThreshold: number;
+  blackMinimumMs: number;
+  freezeNoiseDb: number;
+  freezeMinimumMs: number;
+  blackSegments: MediaQualityInterval[];
+  freezeSegments: MediaQualityInterval[];
+  underexposedLumaThreshold: number;
+  overexposedLumaThreshold: number;
+  exposureWarnings: MediaExposureWarning[];
+  analyzedAtMs: number;
+}
+
 export interface MediaTranscriptionSegment {
   startMs: number;
   endMs: number;
@@ -68,6 +102,37 @@ export interface MediaTranscriptionStatus {
   model: string | null;
 }
 
+export interface MediaShotUnderstandingReview {
+  reviewedAnalysis: MediaUnderstandingAnalysis;
+  reviewedAtMs: number;
+}
+
+export interface MediaShotUnderstandingSummary {
+  provider: "openai" | "anthropic";
+  model: string;
+  promptVersion: string;
+  frameTimestampsMs: number[];
+  analysis: MediaUnderstandingAnalysis;
+  analyzedAtMs: number;
+  humanReview?: MediaShotUnderstandingReview | null;
+}
+
+export interface MediaShotRecord {
+  shotId: string;
+  startMs: number;
+  endMs: number;
+  boundarySource: "scene-detection" | "manual";
+  provider: "openai" | "anthropic";
+  model: string;
+  promptVersion: string;
+  frameTimestampsMs: number[];
+  analysis: MediaUnderstandingAnalysis;
+  analyzedAtMs: number;
+  humanReview?: MediaShotUnderstandingReview | null;
+  temporalReviews?: MediaTemporalReview[];
+  confirmedActionSegments?: MediaConfirmedActionSegment[];
+}
+
 export interface MediaAssetSummary {
   id: string;
   projectId: string;
@@ -81,6 +146,9 @@ export interface MediaAssetSummary {
   sceneAnalysis?: MediaSceneAnalysisSummary | null;
   audioAnalysis?: MediaAudioAnalysisSummary | null;
   transcription?: MediaTranscriptionSummary | null;
+  qualityAnalysis?: MediaQualityAnalysisSummary | null;
+  shotUnderstanding?: MediaShotUnderstandingSummary | null;
+  shots?: MediaShotRecord[];
 }
 
 export interface MediaImportResult {
@@ -125,6 +193,123 @@ export async function detectProjectMediaScenes(
     throw new Error("本地镜头变化分析仅在桌面应用中可用。");
   }
   return invoke<MediaAssetSummary>("media_detect_scenes", { projectId, mediaId });
+}
+
+export function isMediaQualityAnalysisAvailable(): boolean {
+  return isTauri();
+}
+
+export async function analyzeProjectMediaQuality(
+  projectId: string,
+  mediaId: string,
+): Promise<MediaAssetSummary> {
+  if (!isMediaQualityAnalysisAvailable()) {
+    throw new Error("本地视频技术质量分析仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("media_analyze_quality", { projectId, mediaId });
+}
+
+export async function saveProjectMediaShotUnderstanding(
+  projectId: string,
+  mediaId: string,
+  result: MediaUnderstandingResponse,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("镜头理解结果仅在桌面应用中可保存。");
+  }
+  return invoke<MediaAssetSummary>("media_save_shot_understanding", {
+    projectId,
+    mediaId,
+    provider: result.provider,
+    model: result.model,
+    frameTimestampsMs: result.frameTimestampsMs,
+    analysis: result.analysis,
+  });
+}
+
+export async function saveProjectMediaShotRecord(
+  projectId: string,
+  mediaId: string,
+  shot: {
+    shotId: string;
+    startMs: number;
+    endMs: number;
+    boundarySource: "scene-detection" | "manual";
+    result: MediaUnderstandingResponse;
+  },
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("Shot 理解结果仅在桌面应用中可保存。");
+  }
+  return invoke<MediaAssetSummary>("media_save_shot_record", {
+    projectId,
+    mediaId,
+    shotId: shot.shotId,
+    startMs: shot.startMs,
+    endMs: shot.endMs,
+    boundarySource: shot.boundarySource,
+    provider: shot.result.provider,
+    model: shot.result.model,
+    frameTimestampsMs: shot.result.frameTimestampsMs,
+    analysis: shot.result.analysis,
+  });
+}
+
+export async function saveProjectMediaTemporalReview(
+  projectId: string,
+  mediaId: string,
+  shotId: string,
+  review: Omit<MediaTemporalReview, "reviewId" | "analyzedAtMs">,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) throw new Error("动作片段复核仅在桌面应用中可保存。");
+  return invoke<MediaAssetSummary>("media_save_temporal_review", {
+    projectId, mediaId, shotId, review,
+  });
+}
+
+export async function confirmProjectMediaTemporalReview(
+  projectId: string,
+  mediaId: string,
+  shotId: string,
+  reviewId: string,
+  verifiedSegmentIndex: number,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) throw new Error("动作片段人工确认仅在桌面应用中可保存。");
+  return invoke<MediaAssetSummary>("media_confirm_temporal_review", {
+    projectId, mediaId, shotId, reviewId, verifiedSegmentIndex,
+  });
+}
+
+export async function confirmProjectMediaShotRecord(
+  projectId: string,
+  mediaId: string,
+  shotId: string,
+  reviewedAnalysis: MediaUnderstandingAnalysis,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("Shot 人工确认仅在桌面应用中可保存。");
+  }
+  return invoke<MediaAssetSummary>("media_confirm_shot_record", {
+    projectId,
+    mediaId,
+    shotId,
+    reviewedAnalysis,
+  });
+}
+
+export async function confirmProjectMediaShotUnderstanding(
+  projectId: string,
+  mediaId: string,
+  reviewedAnalysis: MediaUnderstandingAnalysis,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("人工确认镜头理解结果仅在桌面应用中可保存。");
+  }
+  return invoke<MediaAssetSummary>("media_confirm_shot_understanding", {
+    projectId,
+    mediaId,
+    reviewedAnalysis,
+  });
 }
 
 export function isMediaAudioAnalysisAvailable(): boolean {
@@ -179,6 +364,25 @@ export async function extractProjectMediaThumbnails(
   });
 }
 
+export async function sampleProjectMediaTemporalFrames(
+  projectId: string,
+  mediaId: string,
+  startMs: number,
+  endMs: number,
+  frameCount = 6,
+): Promise<MediaSceneThumbnailSummary[]> {
+  if (!isTauri()) {
+    throw new Error("视频时间采样仅在桌面应用中可用。");
+  }
+  return invoke<MediaSceneThumbnailSummary[]>("media_sample_temporal_frames", {
+    projectId,
+    mediaId,
+    startMs,
+    endMs,
+    frameCount,
+  });
+}
+
 export async function listProjectMediaSceneThumbnails(
   projectId: string,
   mediaId: string,
@@ -197,4 +401,25 @@ export async function importProjectMedia(projectId: string): Promise<MediaImport
     throw new Error("本地素材导入当前仅支持 macOS 桌面应用。");
   }
   return invoke<MediaImportResult>("media_import_files", { projectId });
+}
+
+
+export async function prepareProjectRenderJob(
+  projectId: string,
+  renderPlan: RenderPlan,
+  outputFileName: string,
+): Promise<PreparedRenderJob> {
+  if (!isTauri()) {
+    throw new Error("渲染任务准备仅在桌面应用中可用。");
+  }
+  return invoke<PreparedRenderJob>("render_prepare_job", {
+    request: { projectId, renderPlan, outputFileName },
+  });
+}
+
+export async function executeProjectRenderJob(jobId: string): Promise<RenderExecutionResult> {
+  if (!isTauri()) {
+    throw new Error("渲染执行仅在桌面应用中可用。");
+  }
+  return invoke<RenderExecutionResult>("render_execute_job", { jobId });
 }

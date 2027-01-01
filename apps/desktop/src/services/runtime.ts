@@ -5,6 +5,8 @@ import {
   type AgentRunRequest,
   type AgentRunResponse,
   type AgentRuntimeError,
+  type MediaUnderstandingRequest,
+  type MediaUnderstandingResponse,
   type RuntimeCommandResult,
   type RuntimeStatus,
 } from "@studio/contracts";
@@ -45,4 +47,15 @@ export async function runAgent(
     throw new Error("Agent Runtime 仅在桌面应用中可用。");
   }
   return invoke<AgentRunResponse | AgentRuntimeError>("runtime_agent_run", { request });
+}
+
+export async function understandMediaFrames(
+  request: MediaUnderstandingRequest,
+): Promise<MediaUnderstandingResponse | AgentRuntimeError> {
+  if (!isTauri()) {
+    throw new Error("镜头语义理解仅在桌面应用中可用。");
+  }
+  return invoke<MediaUnderstandingResponse | AgentRuntimeError>("runtime_media_understand", {
+    request,
+  });
 }

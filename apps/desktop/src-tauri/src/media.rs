@@ -33,6 +33,12 @@ struct MediaAssetRecord {
     audio_analysis: Option<MediaAudioAnalysisSummary>,
     #[serde(default)]
     transcription: Option<MediaTranscriptionSummary>,
+    #[serde(default)]
+    quality_analysis: Option<MediaQualityAnalysisSummary>,
+    #[serde(default)]
+    shot_understanding: Option<MediaShotUnderstandingSummary>,
+    #[serde(default)]
+    shots: Vec<MediaShotRecord>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -112,6 +118,200 @@ pub struct MediaSceneAnalysisSummary {
     analyzed_at_ms: u64,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaQualityInterval {
+    start_ms: u64,
+    end_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaExposureWarning {
+    timestamp_ms: u64,
+    luma_average: f64,
+    issue: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaQualityAnalysisSummary {
+    analyzer: String,
+    analyzer_version: String,
+    black_threshold: f64,
+    black_minimum_ms: u64,
+    freeze_noise_db: f64,
+    freeze_minimum_ms: u64,
+    black_segments: Vec<MediaQualityInterval>,
+    freeze_segments: Vec<MediaQualityInterval>,
+    #[serde(default)]
+    underexposed_luma_threshold: f64,
+    #[serde(default)]
+    overexposed_luma_threshold: f64,
+    #[serde(default)]
+    exposure_warnings: Vec<MediaExposureWarning>,
+    analyzed_at_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaShotLanguage {
+    shot_scale: String,
+    camera_movement: String,
+    action_phase: String,
+    motion_direction: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaTemporalSegment {
+    start_ms: u64,
+    end_ms: u64,
+    action: String,
+    action_phase: String,
+    confidence: f64,
+    evidence_timestamps_ms: Vec<u64>,
+    why_useful: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaShotUnderstandingAnalysis {
+    shot_summary: String,
+    subjects: Vec<String>,
+    actions: Vec<String>,
+    visual_details: Vec<String>,
+    narrative_roles: Vec<String>,
+    confidence: f64,
+    evidence: Vec<String>,
+    #[serde(default)]
+    shot_language: Option<MediaShotLanguage>,
+    #[serde(default)]
+    temporal_segments: Option<Vec<MediaTemporalSegment>>,
+}
+
+fn valid_frame_timestamps(frame_timestamps_ms: &[u64], duration_ms: u64) -> bool {
+    !frame_timestamps_ms.is_empty()
+        && frame_timestamps_ms.len() <= 12
+        && frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
+        && frame_timestamps_ms.iter().all(|timestamp| *timestamp < duration_ms)
+}
+
+fn valid_temporal_segments(
+    segments: Option<&[MediaTemporalSegment]>,
+    frame_timestamps_ms: &[u64],
+) -> bool {
+    let Some(segments) = segments else {
+        return true;
+    };
+    if segments.len() > 8 {
+        return false;
+    }
+    if segments.is_empty() {
+        return true;
+    }
+    if frame_timestamps_ms.len() < 2 {
+        return false;
+    }
+    segments.iter().all(|segment| {
+        segment.start_ms < segment.end_ms
+            && segment.start_ms >= frame_timestamps_ms[0]
+            && segment.end_ms <= *frame_timestamps_ms.last().unwrap_or(&0)
+            && !segment.action.trim().is_empty()
+            && segment.action.len() <= 200
+            && matches!(
+                segment.action_phase.as_str(),
+                "start" | "developing" | "peak" | "complete" | "static" | "unknown"
+            )
+            && segment.confidence.is_finite()
+            && (0.0..=1.0).contains(&segment.confidence)
+            && !segment.evidence_timestamps_ms.is_empty()
+            && segment.evidence_timestamps_ms.len() <= 12
+            && segment.evidence_timestamps_ms.iter().all(|timestamp| {
+                *timestamp >= segment.start_ms
+                    && *timestamp <= segment.end_ms
+                    && frame_timestamps_ms.contains(timestamp)
+            })
+            && segment.evidence_timestamps_ms.iter().enumerate().all(|(index, timestamp)| {
+                !segment.evidence_timestamps_ms[..index].contains(timestamp)
+            })
+            && segment.why_useful.len() <= 240
+            && !segment.why_useful.trim().is_empty()
+    })
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaShotUnderstandingReview {
+    reviewed_analysis: MediaShotUnderstandingAnalysis,
+    reviewed_at_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaShotUnderstandingSummary {
+    provider: String,
+    model: String,
+    prompt_version: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+    analyzed_at_ms: u64,
+    #[serde(default)]
+    human_review: Option<MediaShotUnderstandingReview>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaConfirmedActionSegment {
+    segment_id: String,
+    source_review_id: String,
+    segment_index: usize,
+    start_ms: u64,
+    end_ms: u64,
+    action: String,
+    action_phase: String,
+    confidence: f64,
+    evidence_timestamps_ms: Vec<u64>,
+    confirmed_at_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaTemporalReview {
+    review_id: String,
+    segment_index: usize,
+    candidate_start_ms: u64,
+    candidate_end_ms: u64,
+    provider: String,
+    model: String,
+    prompt_version: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+    #[serde(default)]
+    analyzed_at_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaShotRecord {
+    shot_id: String,
+    start_ms: u64,
+    end_ms: u64,
+    boundary_source: String,
+    provider: String,
+    model: String,
+    prompt_version: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+    analyzed_at_ms: u64,
+    #[serde(default)]
+    human_review: Option<MediaShotUnderstandingReview>,
+    #[serde(default)]
+    temporal_reviews: Vec<MediaTemporalReview>,
+    #[serde(default)]
+    confirmed_action_segments: Vec<MediaConfirmedActionSegment>,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAssetSummary {
@@ -127,6 +327,9 @@ pub struct MediaAssetSummary {
     scene_analysis: Option<MediaSceneAnalysisSummary>,
     audio_analysis: Option<MediaAudioAnalysisSummary>,
     transcription: Option<MediaTranscriptionSummary>,
+    quality_analysis: Option<MediaQualityAnalysisSummary>,
+    shot_understanding: Option<MediaShotUnderstandingSummary>,
+    shots: Vec<MediaShotRecord>,
 }
 
 #[derive(Serialize)]
@@ -250,6 +453,9 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         scene_analysis: record.scene_analysis.clone(),
         audio_analysis: record.audio_analysis.clone(),
         transcription: record.transcription.clone(),
+        quality_analysis: record.quality_analysis.clone(),
+        shot_understanding: record.shot_understanding.clone(),
+        shots: record.shots.clone(),
     }
 }
 
@@ -434,6 +640,8 @@ pub fn media_probe(
     snapshot.assets[index].scene_analysis = None;
     snapshot.assets[index].audio_analysis = None;
     snapshot.assets[index].transcription = None;
+    snapshot.assets[index].quality_analysis = None;
+    snapshot.assets[index].shot_understanding = None;
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
     Ok(summarize_media_asset(&snapshot.assets[index]))
@@ -443,7 +651,7 @@ const MAX_FFMPEG_LOG_BYTES: usize = 4 * 1024 * 1024;
 const MAX_SCENE_CHANGES: usize = 200;
 const SCENE_DETECTION_THRESHOLD: f64 = 0.35;
 
-fn find_ffmpeg() -> Result<PathBuf, String> {
+pub(crate) fn find_ffmpeg() -> Result<PathBuf, String> {
     if let Some(configured) = env::var_os("AI_CONTENT_STUDIO_FFMPEG") {
         let path = PathBuf::from(configured);
         if path.is_file() {
@@ -577,6 +785,7 @@ pub fn media_detect_scenes(
 
     let ffmpeg = find_ffmpeg()?;
     let scene_changes = detect_scene_changes(&ffmpeg, &path)?;
+    snapshot.assets[index].shot_understanding = None;
     snapshot.assets[index].scene_analysis = Some(MediaSceneAnalysisSummary {
         threshold: SCENE_DETECTION_THRESHOLD,
         scene_changes,
@@ -585,6 +794,7 @@ pub fn media_detect_scenes(
             .unwrap_or_default()
             .as_millis()
             .min(u64::MAX as u128) as u64,
+        human_review: None,
     });
     save_media_library(&app, &snapshot)?;
     let _ = remove_media_thumbnails(&app, &media_id);
@@ -1265,6 +1475,72 @@ pub fn media_extract_scene_thumbnails(
     Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
+fn sample_temporal_timestamps(start_ms: u64, end_ms: u64, count: usize) -> Vec<u64> {
+    if count < 2 || end_ms <= start_ms {
+        return Vec::new();
+    }
+    let span = end_ms - start_ms;
+    if span <= count as u64 {
+        return Vec::new();
+    }
+    (0..count)
+        .map(|index| start_ms + span * (index as u64 + 1) / (count as u64 + 1))
+        .collect()
+}
+
+#[tauri::command]
+pub fn media_sample_temporal_frames(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    start_ms: u64,
+    end_ms: u64,
+    frame_count: usize,
+) -> Result<Vec<MediaSceneThumbnailSummary>, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256
+        || media_id.is_empty() || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+    if !(2..=12).contains(&frame_count) || end_ms <= start_ms {
+        return Err("时间采样范围或帧数无效（每次需采样 2–12 帧）。".into());
+    }
+
+    let snapshot = load_media_library(&app)?;
+    let asset = snapshot.assets.iter()
+        .find(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    if asset.kind != "video" || asset.availability != "available" {
+        return Err("只能对可用的视频素材进行时间采样。".into());
+    }
+    let duration_ms = asset.probe.as_ref().and_then(|probe| probe.duration_ms)
+        .ok_or_else(|| "请先完成视频探测，确认素材时长。".to_string())?;
+    if end_ms > duration_ms {
+        return Err("采样结束时间超出视频时长。".into());
+    }
+    let source = asset.path.clone();
+    if !source.is_file() {
+        return Err("源文件已不存在，请重新连接原始素材文件。".into());
+    }
+
+    let timestamps = sample_temporal_timestamps(start_ms, end_ms, frame_count);
+    if timestamps.len() != frame_count {
+        return Err("采样区间过短，无法生成足够的不同时间点。".into());
+    }
+    let ffmpeg = find_ffmpeg()?;
+    let mut frames = Vec::with_capacity(frame_count);
+    for timestamp_ms in timestamps {
+        let bytes = extract_scene_thumbnail(&ffmpeg, &source, timestamp_ms)?;
+        frames.push(MediaSceneThumbnailSummary {
+            timestamp_ms,
+            data_url: format!("data:image/jpeg;base64,{}", encode_base64(&bytes)),
+        });
+    }
+    Ok(frames)
+}
+
 #[tauri::command]
 pub fn media_scene_thumbnails(
     app: tauri::AppHandle,
@@ -1319,6 +1595,450 @@ pub fn media_scene_thumbnails(
     }
 
     Ok(thumbnails)
+}
+
+#[tauri::command]
+pub fn media_save_shot_understanding(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    provider: String,
+    model: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    let provider = provider.trim().to_string();
+    let model = model.trim().to_string();
+    if project_id.is_empty()
+        || project_id.len() > 256
+        || media_id.is_empty()
+        || media_id.len() > 256
+    {
+        return Err("项目或素材标识无效。".into());
+    }
+    if !matches!(provider.as_str(), "openai" | "anthropic")
+        || model.is_empty()
+        || model.len() > 128
+    {
+        return Err("镜头理解 Provider 或模型标识无效。".into());
+    }
+    if frame_timestamps_ms.is_empty() || frame_timestamps_ms.len() > 12
+        || !frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
+    {
+        return Err("镜头理解关键帧时间码无效。".into());
+    }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_shot_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
+
+    if !valid_temporal_segments(analysis.temporal_segments.as_deref(), &frame_timestamps_ms) {
+        return Err("动作片段时间范围或证据帧无效。".into());
+    }
+    if analysis.shot_summary.trim().is_empty()
+        || analysis.shot_summary.len() > 1_200
+        || !valid_list(&analysis.subjects)
+        || !valid_list(&analysis.actions)
+        || !valid_list(&analysis.visual_details)
+        || !valid_list(&analysis.evidence)
+        || analysis.narrative_roles.len() > 7
+        || !analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || analysis.shot_language.as_ref().map_or(false, |language| !valid_shot_language(language))
+        || !analysis.confidence.is_finite()
+        || !(0.0..=1.0).contains(&analysis.confidence)
+    {
+        return Err("镜头理解结果字段无效或超出安全限制。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot
+        .assets
+        .iter()
+        .position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    if snapshot.assets[index].kind != "video" || !snapshot.assets[index].path.is_file() {
+        return Err("镜头理解结果只能保存到可用的视频素材。".into());
+    }
+    let duration_ms = snapshot.assets[index]
+        .probe
+        .as_ref()
+        .and_then(|probe| probe.duration_ms)
+        .ok_or_else(|| "素材尚未完成时长探测，无法校验镜头理解时间码。".to_string())?;
+    if !valid_frame_timestamps(&frame_timestamps_ms, duration_ms) {
+        return Err("镜头理解时间码必须严格递增且位于素材时长范围内。".into());
+    }
+    snapshot.assets[index].shot_understanding = Some(MediaShotUnderstandingSummary {
+        provider,
+        model,
+        prompt_version: "shot-understanding-v4".into(),
+        frame_timestamps_ms,
+        analysis,
+        analyzed_at_ms: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(u64::MAX as u128) as u64,
+        human_review: None,
+    });
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+
+#[tauri::command]
+pub fn media_save_shot_record(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    shot_id: String,
+    start_ms: u64,
+    end_ms: u64,
+    boundary_source: String,
+    provider: String,
+    model: String,
+    frame_timestamps_ms: Vec<u64>,
+    analysis: MediaShotUnderstandingAnalysis,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    let shot_id = shot_id.trim().to_string();
+    let boundary_source = boundary_source.trim().to_string();
+    let provider = provider.trim().to_string();
+    let model = model.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256 || media_id.is_empty() || media_id.len() > 256
+        || shot_id.is_empty() || shot_id.len() > 128
+    {
+        return Err("项目、素材或 Shot 标识无效。".into());
+    }
+    if start_ms >= end_ms || !matches!(boundary_source.as_str(), "scene-detection" | "manual")
+        || !matches!(provider.as_str(), "openai" | "anthropic") || model.is_empty() || model.len() > 128
+        || frame_timestamps_ms.len() < 2 || frame_timestamps_ms.len() > 12
+        || !frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
+        || frame_timestamps_ms.iter().any(|timestamp| *timestamp < start_ms || *timestamp >= end_ms)
+    {
+        return Err("Shot 时间范围、来源或采样帧无效。".into());
+    }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_shot_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
+    if !valid_temporal_segments(analysis.temporal_segments.as_deref(), &frame_timestamps_ms)
+        || analysis.shot_summary.trim().is_empty() || analysis.shot_summary.len() > 1_200
+        || !valid_list(&analysis.subjects) || !valid_list(&analysis.actions)
+        || !valid_list(&analysis.visual_details) || !valid_list(&analysis.evidence)
+        || analysis.narrative_roles.len() > 7
+        || !analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || analysis.shot_language.as_ref().map_or(false, |language| !valid_shot_language(language))
+        || !analysis.confidence.is_finite() || !(0.0..=1.0).contains(&analysis.confidence)
+    {
+        return Err("Shot 理解结果字段无效或超出安全限制。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot.assets.iter().position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let duration_ms = snapshot.assets[index].probe.as_ref().and_then(|probe| probe.duration_ms)
+        .ok_or_else(|| "素材尚未完成时长探测。".to_string())?;
+    if end_ms > duration_ms || !snapshot.assets[index].path.is_file() || snapshot.assets[index].kind != "video" {
+        return Err("Shot 范围超出可用视频素材。".into());
+    }
+    let analyzed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+        .as_millis().min(u64::MAX as u128) as u64;
+    let mut record = MediaShotRecord {
+        shot_id: shot_id.clone(), start_ms, end_ms, boundary_source, provider, model,
+        prompt_version: "shot-understanding-v4".into(), frame_timestamps_ms, analysis,
+        analyzed_at_ms, human_review: None, temporal_reviews: Vec::new(), confirmed_action_segments: Vec::new(),
+    };
+    let shots = &mut snapshot.assets[index].shots;
+    if let Some(existing) = shots.iter_mut().find(|shot| shot.shot_id == shot_id) {
+        // Keep second-pass evidence only when the refreshed first-pass candidate
+        // still has the exact same index and source range.
+        record.temporal_reviews = existing.temporal_reviews.iter().filter(|review| {
+            record.analysis.temporal_segments.as_ref()
+                .and_then(|segments| segments.get(review.segment_index))
+                .map_or(false, |segment| {
+                    segment.start_ms == review.candidate_start_ms
+                        && segment.end_ms == review.candidate_end_ms
+                })
+        }).cloned().collect();
+        record.confirmed_action_segments = existing.confirmed_action_segments.iter().filter(|confirmed| {
+            record.temporal_reviews.iter().any(|review| review.review_id == confirmed.source_review_id)
+        }).cloned().collect();
+        *existing = record;
+    } else {
+        if shots.len() >= 2_000 {
+            return Err("单个素材的 Shot 数量超过安全限制。".into());
+        }
+        shots.push(record);
+        shots.sort_by_key(|shot| (shot.start_ms, shot.end_ms));
+    }
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+#[tauri::command]
+pub fn media_save_temporal_review(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    shot_id: String,
+    review: MediaTemporalReview,
+) -> Result<MediaAssetSummary, String> {
+    if project_id.trim().is_empty() || project_id.len() > 256
+        || media_id.trim().is_empty() || media_id.len() > 256
+        || shot_id.trim().is_empty() || shot_id.len() > 128
+        || review.review_id.trim().is_empty() || review.review_id.len() > 128
+        || (review.provider != "openai" && review.provider != "anthropic")
+        || review.model.trim().is_empty() || review.model.len() > 128
+        || review.prompt_version != "temporal-review-v1"
+        || review.candidate_start_ms >= review.candidate_end_ms
+        || review.frame_timestamps_ms.len() < 2 || review.frame_timestamps_ms.len() > 12
+        || !review.frame_timestamps_ms.windows(2).all(|pair| pair[0] < pair[1])
+        || review.frame_timestamps_ms.iter().any(|t| *t < review.candidate_start_ms || *t >= review.candidate_end_ms)
+    {
+        return Err("动作片段复核记录的标识、范围或采样帧无效。".into());
+    }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
+    if review.analysis.shot_summary.trim().is_empty() || review.analysis.shot_summary.len() > 1200
+        || !valid_list(&review.analysis.subjects) || !valid_list(&review.analysis.actions)
+        || !valid_list(&review.analysis.visual_details) || !valid_list(&review.analysis.evidence)
+        || review.analysis.narrative_roles.len() > 7
+        || !review.analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || review.analysis.shot_language.as_ref().map_or(false, |language| !valid_language(language))
+        || !valid_temporal_segments(review.analysis.temporal_segments.as_deref(), &review.frame_timestamps_ms)
+        || !review.analysis.confidence.is_finite() || !(0.0..=1.0).contains(&review.analysis.confidence)
+    {
+        return Err("动作片段复核结果无效，或证据帧未引用本次输入。".into());
+    }
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot.assets.iter().position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let shot = snapshot.assets[index].shots.iter_mut().find(|shot| shot.shot_id == shot_id)
+        .ok_or_else(|| "指定 Shot 尚无模型理解结果。".to_string())?;
+    if review.candidate_start_ms < shot.start_ms || review.candidate_end_ms > shot.end_ms
+        || review.candidate_end_ms <= review.candidate_start_ms
+        || review.frame_timestamps_ms.iter().any(|t| *t < shot.start_ms || *t >= shot.end_ms)
+    {
+        return Err("动作复核范围必须完全位于所属 Shot 内。".into());
+    }
+    let original = shot.analysis.temporal_segments.as_ref().and_then(|items| items.get(review.segment_index))
+        .ok_or_else(|| "原始 Shot 中不存在对应的动作候选。".to_string())?;
+    if original.start_ms != review.candidate_start_ms || original.end_ms != review.candidate_end_ms {
+        return Err("动作候选索引与原始模型时间范围不匹配。".into());
+    }
+    if shot.temporal_reviews.len() >= 100 {
+        return Err("单个 Shot 的动作复核记录超过安全限制。".into());
+    }
+    let mut saved = review;
+    saved.analyzed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+        .as_millis().min(u64::MAX as u128) as u64;
+    shot.temporal_reviews.retain(|item| item.segment_index != saved.segment_index);
+    shot.temporal_reviews.push(saved);
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+#[tauri::command]
+pub fn media_confirm_temporal_review(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    shot_id: String,
+    review_id: String,
+    verified_segment_index: usize,
+) -> Result<MediaAssetSummary, String> {
+    if project_id.trim().is_empty() || project_id.len() > 256
+        || media_id.trim().is_empty() || media_id.len() > 256
+        || shot_id.trim().is_empty() || shot_id.len() > 128
+        || review_id.trim().is_empty() || review_id.len() > 128
+    {
+        return Err("动作片段确认标识无效。".into());
+    }
+    let mut snapshot = load_media_library(&app)?;
+    let asset_index = snapshot.assets.iter().position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let shot = snapshot.assets[asset_index].shots.iter_mut().find(|shot| shot.shot_id == shot_id)
+        .ok_or_else(|| "指定 Shot 不存在。".to_string())?;
+    let review = shot.temporal_reviews.iter().find(|review| review.review_id == review_id)
+        .ok_or_else(|| "指定动作复核记录不存在。".to_string())?;
+    let verified = review.analysis.temporal_segments.as_ref()
+        .and_then(|segments| segments.get(verified_segment_index))
+        .ok_or_else(|| "复核结果没有可确认的动作片段。".to_string())?;
+    if verified.start_ms < review.candidate_start_ms || verified.end_ms > review.candidate_end_ms
+        || verified.start_ms < shot.start_ms || verified.end_ms > shot.end_ms
+        || verified.end_ms <= verified.start_ms
+        || verified.evidence_timestamps_ms.len() < 2
+        || verified.evidence_timestamps_ms.iter().any(|timestamp| {
+            !review.frame_timestamps_ms.contains(timestamp)
+                || *timestamp < verified.start_ms || *timestamp > verified.end_ms
+        })
+        || verified.action.trim().is_empty() || verified.action.len() > 200
+        || !["start", "developing", "peak", "complete", "static", "unknown"].contains(&verified.action_phase.as_str())
+        || !verified.confidence.is_finite() || !(0.0..=1.0).contains(&verified.confidence)
+    {
+        return Err("复核动作片段的范围或证据不足，不能人工确认。".into());
+    }
+    let confirmed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+        .as_millis().min(u64::MAX as u128) as u64;
+    let record = MediaConfirmedActionSegment {
+        segment_id: format!("{}-{}", review_id, verified_segment_index),
+        source_review_id: review_id.to_string(),
+        segment_index: verified_segment_index,
+        start_ms: verified.start_ms,
+        end_ms: verified.end_ms,
+        action: verified.action.clone(),
+        action_phase: verified.action_phase.clone(),
+        confidence: verified.confidence,
+        evidence_timestamps_ms: verified.evidence_timestamps_ms.clone(),
+        confirmed_at_ms,
+    };
+    if let Some(existing) = shot.confirmed_action_segments.iter_mut().find(|item| item.segment_id == record.segment_id) {
+        *existing = record;
+    } else {
+        if shot.confirmed_action_segments.len() >= 500 {
+            return Err("单个 Shot 的已确认动作片段超过安全限制。".into());
+        }
+        shot.confirmed_action_segments.push(record);
+        shot.confirmed_action_segments.sort_by_key(|item| (item.start_ms, item.end_ms));
+    }
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[asset_index]))
+}
+
+#[tauri::command]
+pub fn media_confirm_shot_record(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    shot_id: String,
+    reviewed_analysis: MediaShotUnderstandingAnalysis,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    let shot_id = shot_id.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256
+        || media_id.is_empty() || media_id.len() > 256
+        || shot_id.is_empty() || shot_id.len() > 128
+    {
+        return Err("项目、素材或 Shot 标识无效。".into());
+    }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_shot_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
+    if reviewed_analysis.shot_summary.trim().is_empty() || reviewed_analysis.shot_summary.len() > 1_200
+        || !valid_list(&reviewed_analysis.subjects) || !valid_list(&reviewed_analysis.actions)
+        || !valid_list(&reviewed_analysis.visual_details) || !valid_list(&reviewed_analysis.evidence)
+        || reviewed_analysis.narrative_roles.len() > 7
+        || !reviewed_analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || reviewed_analysis.shot_language.as_ref().map_or(false, |language| !valid_shot_language(language))
+        || !reviewed_analysis.confidence.is_finite() || !(0.0..=1.0).contains(&reviewed_analysis.confidence)
+    {
+        return Err("人工确认的 Shot 理解结果无效。".into());
+    }
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot.assets.iter().position(|asset| asset.project_id == project_id && asset.id == media_id)
+        .ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let shot = snapshot.assets[index].shots.iter_mut().find(|shot| shot.shot_id == shot_id)
+        .ok_or_else(|| "指定 Shot 尚无模型理解结果。".to_string())?;
+    if !valid_temporal_segments( reviewed_analysis.temporal_segments.as_deref(), &shot.frame_timestamps_ms) {
+        return Err("人工确认的动作片段范围或证据帧无效。".into());
+    }
+    let reviewed_at_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+        .as_millis().min(u64::MAX as u128) as u64;
+    shot.human_review = Some(MediaShotUnderstandingReview { reviewed_analysis, reviewed_at_ms });
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
+}
+
+#[tauri::command]
+pub fn media_confirm_shot_understanding(
+    app: tauri::AppHandle,
+    project_id: String,
+    media_id: String,
+    reviewed_analysis: MediaShotUnderstandingAnalysis,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim().to_string();
+    let media_id = media_id.trim().to_string();
+    if project_id.is_empty() || project_id.len() > 256 || media_id.is_empty() || media_id.len() > 256 {
+        return Err("项目或素材标识无效。".into());
+    }
+    let valid_list = |items: &[String]| {
+        items.len() <= 12 && items.iter().all(|item| !item.trim().is_empty() && item.len() <= 300)
+    };
+    let valid_roles = ["opening", "evidence", "emotion", "transition", "ending", "atmosphere", "unknown"];
+    let valid_shot_language = |language: &MediaShotLanguage| {
+        ["extreme-wide", "wide", "medium", "close-up", "extreme-close-up", "unknown"].contains(&language.shot_scale.as_str())
+            && ["static", "push-in", "pull-out", "pan", "tilt", "tracking", "handheld", "zoom", "unknown"].contains(&language.camera_movement.as_str())
+            && ["start", "developing", "peak", "complete", "static", "unknown"].contains(&language.action_phase.as_str())
+            && ["left-to-right", "right-to-left", "toward-camera", "away-camera", "vertical", "circular", "mixed", "unknown"].contains(&language.motion_direction.as_str())
+    };
+    if reviewed_analysis.shot_summary.trim().is_empty()
+        || reviewed_analysis.shot_summary.len() > 1_200
+        || !valid_list(&reviewed_analysis.subjects)
+        || !valid_list(&reviewed_analysis.actions)
+        || !valid_list(&reviewed_analysis.visual_details)
+        || !valid_list(&reviewed_analysis.evidence)
+        || reviewed_analysis.narrative_roles.len() > 7
+        || !reviewed_analysis.narrative_roles.iter().all(|role| valid_roles.contains(&role.as_str()))
+        || reviewed_analysis.shot_language.as_ref().map_or(false, |language| !valid_shot_language(language))
+        || !reviewed_analysis.confidence.is_finite()
+        || !(0.0..=1.0).contains(&reviewed_analysis.confidence)
+    {
+        return Err("人工确认的镜头理解字段无效或超出安全限制。".into());
+    }
+
+    let mut snapshot = load_media_library(&app)?;
+    let index = snapshot.assets.iter().position(|asset| {
+        asset.project_id == project_id && asset.id == media_id
+    }).ok_or_else(|| "项目素材不存在或已被移除。".to_string())?;
+    let frame_timestamps_ms = snapshot.assets[index]
+        .shot_understanding
+        .as_ref()
+        .ok_or_else(|| "素材尚无模型镜头理解结果，无法确认。".to_string())?
+        .frame_timestamps_ms
+        .clone();
+    if !valid_temporal_segments(reviewed_analysis.temporal_segments.as_deref(), &frame_timestamps_ms) {
+        return Err("人工确认的动作片段时间范围或证据帧无效。".into());
+    }
+    let current = snapshot.assets[index].shot_understanding.as_mut()
+        .ok_or_else(|| "素材尚无模型镜头理解结果，无法确认。".to_string())?;
+    current.human_review = Some(MediaShotUnderstandingReview {
+        reviewed_analysis,
+        reviewed_at_ms: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+            .as_millis().min(u64::MAX as u128) as u64,
+    });
+    save_media_library(&app, &snapshot)?;
+    Ok(summarize_media_asset(&snapshot.assets[index]))
 }
 
 #[cfg(target_os = "macos")]
@@ -1457,6 +2177,9 @@ pub fn media_import_files(
             scene_analysis: None,
             audio_analysis: None,
             transcription: None,
+            quality_analysis: None,
+            shot_understanding: None,
+            shots: Vec::new(),
         });
         imported_count += 1;
     }
@@ -1478,6 +2201,64 @@ pub fn media_import_files(
         skipped_count,
         cancelled,
     })
+}
+
+
+#[derive(Clone)]
+pub(crate) struct RenderInputAsset {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) path: PathBuf,
+    pub(crate) kind: String,
+    pub(crate) duration_ms: Option<u64>,
+    pub(crate) width: Option<u32>,
+    pub(crate) height: Option<u32>,
+    pub(crate) frame_rate: Option<f64>,
+}
+
+pub(crate) fn resolve_render_inputs(
+    app: &tauri::AppHandle,
+    project_id: &str,
+    media_ids: &[String],
+    expected_kind: &str,
+) -> Result<Vec<RenderInputAsset>, String> {
+    let snapshot = load_media_library(app)?;
+    let mut inputs = Vec::with_capacity(media_ids.len());
+    for media_id in media_ids {
+        let record = snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.project_id.as_str() == project_id && asset.id.as_str() == media_id.as_str())
+            .ok_or_else(|| format!("素材 {media_id} 不属于当前项目或已被移除。"))?;
+        let kind_matches = match expected_kind {
+            "video" => record.kind == "video",
+            "audio" => record.kind == "audio"
+                || (record.kind == "video"
+                    && record.probe.as_ref().map(|probe| probe.has_audio).unwrap_or(false)),
+            _ => false,
+        };
+        if !kind_matches {
+            return Err(format!("素材「{}」不包含所需的 {expected_kind} 流。", record.name));
+        }
+        let canonical_path = record
+            .path
+            .canonicalize()
+            .map_err(|error| format!("无法定位素材「{}」：{error}", record.name))?;
+        if !canonical_path.is_file() {
+            return Err(format!("素材「{}」不是可读取的文件。", record.name));
+        }
+        inputs.push(RenderInputAsset {
+            id: record.id.clone(),
+            name: record.name.clone(),
+            path: canonical_path,
+            kind: expected_kind.to_string(),
+            duration_ms: record.probe.as_ref().and_then(|probe| probe.duration_ms),
+            width: record.probe.as_ref().and_then(|probe| probe.width),
+            height: record.probe.as_ref().and_then(|probe| probe.height),
+            frame_rate: record.probe.as_ref().and_then(|probe| probe.frame_rate),
+        });
+    }
+    Ok(inputs)
 }
 
 #[cfg(test)]
@@ -1607,10 +2388,82 @@ mod media_analysis_tests {
     }
 
     #[test]
+    fn validates_temporal_frame_timestamps_against_media_duration() {
+        assert!(valid_frame_timestamps(&[1_000, 2_000, 3_000], 4_000));
+        assert!(!valid_frame_timestamps(&[], 4_000));
+        assert!(!valid_frame_timestamps(&[2_000, 1_000], 4_000));
+        assert!(!valid_frame_timestamps(&[1_000, 4_000], 4_000));
+        assert!(valid_frame_timestamps(&(1..=12).map(|value| value * 500).collect::<Vec<_>>(), 7_000));\n        assert!(!valid_frame_timestamps(&(1..=13).map(|value| value * 500).collect::<Vec<_>>(), 8_000));
+    }
+
+    #[test]
+    fn samples_unique_evenly_spaced_timestamps_inside_half_open_range() {
+        assert_eq!(
+            sample_temporal_timestamps(1_000, 6_000, 6),
+            vec![1_714, 2_428, 3_142, 3_857, 4_571, 5_285]
+        );
+        assert_eq!(sample_temporal_timestamps(0, 6, 6), Vec::<u64>::new());
+        assert_eq!(sample_temporal_timestamps(500, 500, 3), Vec::<u64>::new());
+        assert_eq!(sample_temporal_timestamps(0, 1_000, 1), Vec::<u64>::new());\n        assert_eq!(sample_temporal_timestamps(0, 13_000, 12).len(), 12);
+    }
+
+    #[test]
+    fn legacy_shot_record_loads_without_temporal_reviews() {
+        let legacy = serde_json::json!({
+            "shotId": "shot-100-5000",
+            "startMs": 100,
+            "endMs": 5000,
+            "boundarySource": "scene-detection",
+            "provider": "openai",
+            "model": "test-model",
+            "promptVersion": "shot-understanding-v4",
+            "frameTimestampsMs": [500, 1500],
+            "analysis": {
+                "shotSummary": "人物走动",
+                "subjects": ["人物"],
+                "actions": ["走动"],
+                "visualDetails": [],
+                "narrativeRoles": ["unknown"],
+                "confidence": 0.7,
+                "evidence": []
+            },
+            "analyzedAtMs": 6000,
+            "humanReview": null
+        });
+        let parsed: super::MediaShotRecord =
+            serde_json::from_value(legacy).expect("legacy Shot remains readable");
+        assert!(parsed.temporal_reviews.is_empty());
+        assert!(parsed.confirmed_action_segments.is_empty());
+    }
+
+    #[test]
     fn encodes_binary_data_as_base64() {
         assert_eq!(encode_base64(b""), "");
         assert_eq!(encode_base64(b"f"), "Zg==");
         assert_eq!(encode_base64(b"fo"), "Zm8=");
         assert_eq!(encode_base64(b"foo"), "Zm9v");
+    }
+
+    #[test]
+    fn legacy_shot_understanding_loads_without_human_review() {
+        let legacy = serde_json::json!({
+            "provider": "openai",
+            "model": "test-model",
+            "promptVersion": "shot-understanding-v1",
+            "frameTimestampsMs": [1000],
+            "analysis": {
+                "shotSummary": "人物走进房间",
+                "subjects": ["人物"],
+                "actions": ["走进"],
+                "visualDetails": ["室内"],
+                "narrativeRoles": ["opening"],
+                "confidence": 0.8,
+                "evidence": ["关键帧 1000ms"]
+            },
+            "analyzedAtMs": 2000
+        });
+        let parsed: super::MediaShotUnderstandingSummary =
+            serde_json::from_value(legacy).expect("legacy summary remains readable");
+        assert!(parsed.human_review.is_none());
     }
 }

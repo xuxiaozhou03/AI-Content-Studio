@@ -1,4 +1,9 @@
-import { createShotCompositionPlan, type ShotComposition } from "./shot-composition";
+import {
+  createShotCompositionPlan,
+  migrateShotComposition,
+  type ShotComposition,
+  type StoredShotComposition,
+} from "./shot-composition";
 
 export type ScriptStage = "brief" | "thesis" | "narrative" | "script";
 
@@ -33,6 +38,17 @@ export interface NarrativeBeat {
   shotRequest: string;
 }
 
+export type ShotMatchFeedbackDecision = "accepted" | "rejected";
+
+export interface ShotMatchFeedback {
+  mediaId: string;
+  decision: ShotMatchFeedbackDecision;
+  reason: string;
+  score: number;
+  matchedSignals: string[];
+  recordedAtMs: number;
+}
+
 export interface ScriptShot {
   id: string;
   title: string;
@@ -43,8 +59,28 @@ export interface ScriptShot {
   subtitle: string;
   assetRequest: string;
   /** Structured production data; legacy text fields remain readable for older saved projects. */
-  composition?: ShotComposition;
+  composition?: StoredShotComposition;
+  /** Creator-confirmed retrieval feedback; retained with the script document. */
+  matchFeedback?: ShotMatchFeedback[];
+  /** Prevent accidental replacement of a confirmed Visual source. */
+  selectionLocked?: boolean;
 }
+
+/** Resolve legacy saved compositions into the current versioned contract. */
+export function resolveShotComposition(shot: ScriptShot, durationMs: number): ShotComposition {
+  if (shot.composition) {
+    return migrateShotComposition(shot.composition, durationMs);
+  }
+  return createShotCompositionPlan({
+    shotId: shot.id,
+    script: shot.script ?? "",
+    visualSearchIntent: shot.visual || shot.assetRequest || shot.shotRequest || "待补充画面意图",
+    audioDescription: shot.audio ?? "",
+    subtitleText: shot.subtitle ?? "",
+    durationMs,
+  });
+}
+
 
 export type VisualTransitionType = "cut" | "dissolve" | "fade" | "match-cut";
 export type AudioTransitionType = "continuous" | "crossfade" | "hard-cut" | "silence";
