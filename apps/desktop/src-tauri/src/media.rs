@@ -123,6 +123,14 @@ pub struct MediaQualityInterval {
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaExposureWarning {
+    timestamp_ms: u64,
+    luma_average: f64,
+    issue: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaQualityAnalysisSummary {
     analyzer: String,
     analyzer_version: String,
@@ -132,6 +140,9 @@ pub struct MediaQualityAnalysisSummary {
     freeze_minimum_ms: u64,
     black_segments: Vec<MediaQualityInterval>,
     freeze_segments: Vec<MediaQualityInterval>,
+    underexposed_luma_threshold: f64,
+    overexposed_luma_threshold: f64,
+    exposure_warnings: Vec<MediaExposureWarning>,
     analyzed_at_ms: u64,
 }
 
