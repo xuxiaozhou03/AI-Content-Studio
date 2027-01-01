@@ -2258,6 +2258,12 @@ export function ProjectWorkspace({
                       连续性审片 · {review.title}：{review.notes.join("；")}
                     </small>
                   ))}
+                  {editSequencePlan.segmentTimingReviews.map((review) => (
+                    <small key={`segment-timing-${review.segmentId}`}>
+                      段落时长复核 · {review.title}：目标 {formatMediaDuration(review.targetDurationMs)}，当前 {formatMediaDuration(review.actualDurationMs)}，
+                      {review.status === "over" ? "超出" : "不足"} {formatMediaDuration(Math.abs(review.deltaMs))}
+                    </small>
+                  ))}
                   {editSequencePlan.shots.map((shot) => (
                     <small key={shot.shotId}>
                       {shot.title} · {formatMediaDuration(shot.timelineStartMs)}–{formatMediaDuration(shot.timelineStartMs + shot.durationMs)} ·
