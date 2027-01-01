@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import urllib.error
 import urllib.parse
@@ -59,7 +60,6 @@ def _search_pexels(query: str, orientation: str, per_page: int) -> list[dict[str
     )
     try:
         with urllib.request.urlopen(request, timeout=25) as response:
-            import json
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         if error.code in {401, 403}:
