@@ -34,6 +34,21 @@ export interface MediaSceneAnalysisSummary {
   analyzedAtMs: number;
 }
 
+export interface MediaSilenceSegment {
+  startMs: number;
+  endMs: number;
+}
+
+export interface MediaAudioAnalysisSummary {
+  silenceThresholdDb: number;
+  minimumSilenceMs: number;
+  silenceSegments: MediaSilenceSegment[];
+  meanVolumeDb: number | null;
+  maxVolumeDb: number | null;
+  analyzedAtMs: number;
+}
+
+
 export interface MediaAssetSummary {
   id: string;
   projectId: string;
@@ -45,6 +60,7 @@ export interface MediaAssetSummary {
   availability: MediaAvailability;
   probe?: MediaProbeSummary | null;
   sceneAnalysis?: MediaSceneAnalysisSummary | null;
+  audioAnalysis?: MediaAudioAnalysisSummary | null;
 }
 
 export interface MediaImportResult {
@@ -89,6 +105,16 @@ export async function detectProjectMediaScenes(
     throw new Error("本地镜头变化分析仅在桌面应用中可用。");
   }
   return invoke<MediaAssetSummary>("media_detect_scenes", { projectId, mediaId });
+}
+
+export async function analyzeProjectMediaAudio(
+  projectId: string,
+  mediaId: string,
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("本地音频分析仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("media_analyze_audio", { projectId, mediaId });
 }
 
 export function isMediaSceneThumbnailAvailable(): boolean {
