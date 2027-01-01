@@ -623,7 +623,8 @@ export function ProjectWorkspace({
             </ul>
           )}
           <p className="project-media-library-note">
-            当前已支持本地素材登记、媒体信息解析、镜头变化检测和关键帧缩略图；ASR、语义索引与自动素材匹配将在后续阶段接入。
+            当前已支持本地素材登记、媒体信息解析、镜头变化检测和关键帧缩略图；
+            ASR、语义索引与自动素材匹配将在后续阶段接入。
           </p>
         </section>
       )}
