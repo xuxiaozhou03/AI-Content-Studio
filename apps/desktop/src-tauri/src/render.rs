@@ -941,7 +941,7 @@ pub async fn render_execute_job(
     let output_result = tauri::async_runtime::spawn_blocking(move || {
         let mut command = Command::new(ffmpeg_command_path);
         command.arg("-hide_banner").arg("-loglevel").arg("error").arg("-nostdin").arg("-n");
-        for path in input_paths { command.arg("-noautorotate").arg("-i").arg(path); }
+        for path in input_paths { command.arg("-i").arg(path); }
         command.arg("-filter_complex").arg(filter_graph).arg("-map").arg("[vout]");
         if include_audio { command.arg("-map").arg("[aout]").arg("-c:a").arg("aac").arg("-b:a").arg("192k"); }
         command.arg("-c:v").arg("libx264").arg("-preset").arg("medium")
