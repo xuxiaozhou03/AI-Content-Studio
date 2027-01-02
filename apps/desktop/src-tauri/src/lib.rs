@@ -871,3 +871,22 @@ pub fn run() {
             }
         });
 }
+
+
+#[cfg(test)]
+mod speech_generation_tests {
+    use super::decode_base64_audio;
+
+    #[test]
+    fn decodes_realtime_audio_payload() {
+        assert_eq!(decode_base64_audio("UklGRg==").unwrap(), b"RIFF");
+        assert_eq!(decode_base64_audio("V0FWRQ==").unwrap(), b"WAVE");
+    }
+
+    #[test]
+    fn rejects_invalid_base64_padding_and_characters() {
+        assert!(decode_base64_audio("UklG=R==").is_err());
+        assert!(decode_base64_audio("UklG$g==").is_err());
+        assert!(decode_base64_audio("abc").is_err());
+    }
+}
