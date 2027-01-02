@@ -2381,7 +2381,20 @@ export function ProjectWorkspace({
                       </span>
                       {gap.narrationText && <small>旁白上下文：{gap.narrationText}</small>}
                       <small>建议检索意图：{gap.searchIntent || gap.shotTitle}</small>
-                      <small>候选来源：现有素材库、Pexels / Pixabay 在线素材。需要重新理解候选 Shot 并由创作者确认；当前仅生成检索提案，尚未自动搜索或替换镜头。</small>
+                      <small>候选来源：现有素材库、Pexels / Pixabay 在线素材。需要重新理解候选 Shot 并由创作者确认；当前不会自动替换镜头。</small>
+                      {(() => {
+                        const request = shotMatchResults.find((item) => item.request.shotId === gap.shotId)?.request;
+                        return (
+                          <button
+                            type="button"
+                            className="project-media-probe-button"
+                            disabled={!request || onlineSearchingIds.includes(gap.shotId) || !gap.searchIntent.trim()}
+                            onClick={() => request && void searchOnlineAssetsForShot({ ...request, intent: gap.searchIntent })}
+                          >
+                            {onlineSearchingIds.includes(gap.shotId) ? "正在按缺口搜索…" : "按这个缺口搜索在线视频"}
+                          </button>
+                        );
+                      })()}
                     </div>
                   ))}
                   {editSequencePlan.warnings.slice(0, 8).map((warning) => (
