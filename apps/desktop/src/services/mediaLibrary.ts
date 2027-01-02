@@ -467,7 +467,7 @@ export async function generateProjectVoiceover(
   projectId: string,
   text: string,
   voice = "marin",
-  instructions = "Use natural, clear Mandarin Chinese narration. Keep a steady, conversational pace and pronounce the text faithfully.",
+  instructions = "Read the supplied text aloud exactly as written. Do not add, omit, or paraphrase words. Use natural, clear Mandarin Chinese narration with a steady, conversational pace.",
 ): Promise<MediaAssetSummary> {
   if (!isTauri()) {
     throw new Error("AI 旁白生成仅在桌面应用中可用。");
