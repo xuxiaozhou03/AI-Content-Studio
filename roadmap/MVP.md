@@ -669,3 +669,11 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **范围 Scope**：RenderPlan 编译阶段仅对 music、ambience、sound-effect 执行预卷与淡入淡出；voiceover、dialogue 保持原始源区间、时间线位置和淡入淡出参数。若转场两侧只有语音轨，不因缺少可 Crossfade 的非语音轨而阻断渲染；若存在非语音轨，则继续校验同类轨道配对与入场预卷素材。
 - **验证 Verification**：新增测试覆盖音乐 Crossfade、旁白/对白时间不变、音乐与语音并存时仅音乐交叉淡化，以及缺少入场预卷时拒绝。测试已编写，尚未执行；不代表真实 FFmpeg 渲染或听感验收。
 - **状态**：实现已提交；待阶段性测试和真实样片试听。
+
+
+#### P4-02Q 旁白优先的自动背景音乐压低（Audio Ducking）
+
+- **目标 Objective**：当旁白/对白出现时，自动降低背景音乐和环境声，提升语言可懂度；音效保留创作者设定的音量。
+- **范围 Scope**：FFmpeg 音频图将 voiceover/dialogue 汇总为 sidechain key，将 music/ambience 汇总为背景总线并通过 sidechaincompress 自动压低；sound-effect 独立混合，不默认 duck。首版固定采用 threshold=0.03、ratio=8、attack=20ms、release=350ms、makeup=1；没有语音轨或没有背景总线时不插入 sidechaincompress。该策略当前为默认行为，尚无 UI 参数调节。
+- **验证 Verification**：新增 Rust filter graph 测试覆盖语音触发背景压低、音效独立保留、没有语音时不启用 ducking；测试已编写，尚未执行。真实 FFmpeg 渲染、响度曲线检查和听感调参仍待阶段性验收。
+- **状态**：源码与测试已提交；未运行 Rust 编译/测试，未完成真实音频验收。
