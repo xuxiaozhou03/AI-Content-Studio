@@ -652,7 +652,7 @@ pub fn render_prepare_job(
             "当前仅完成任务准备和输入快照，不会启动 FFmpeg 或生成视频。".into(),
             "FFmpeg 滤镜图已编译并保存，但尚未启动 FFmpeg 执行。".into(),
             "执行前仍需重新验证源文件内容指纹、流信息及输出配置。".into(),
-            "字幕以 MP4 内嵌可开关的 mov_text 软字幕轨道输出，不会烧录进画面。".into(),
+            "字幕以 MP4 内嵌可开关的 mov_text 纯文本软字幕轨道输出；不烧录进画面，也不保留 emphasis 样式。".into(),
         ],
     })
 }
