@@ -427,7 +427,8 @@ export function buildEditSequencePlan(
     warning.includes("缺少结构化 Composition") ||
     warning.includes("不存在的镜头") ||
     warning.includes("不是相邻镜头") ||
-    warning.includes("重复转场"),
+    warning.includes("重复转场") ||
+    warning.includes("缺少画面覆盖"),
   );
 
   return {
