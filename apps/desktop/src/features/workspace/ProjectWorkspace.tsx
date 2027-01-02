@@ -56,6 +56,7 @@ import {
   type MediaTranscriptionStatus,
   type MediaTranscriptionSummary,
   transcribeProjectMediaAudio,
+  generateProjectVoiceover,
   prepareProjectRenderJob,
   executeProjectRenderJob,
   sampleProjectRenderOutputFrames,
@@ -213,6 +214,7 @@ export function ProjectWorkspace({
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [renderPreparing, setRenderPreparing] = useState(false);
+  const [voiceoverGenerating, setVoiceoverGenerating] = useState(false);
   const [preparedRenderJob, setPreparedRenderJob] = useState<PreparedRenderJob | null>(null);
   const [preparedRenderPlan, setPreparedRenderPlan] = useState<RenderPlan | null>(null);
   const [preparedRenderDocument, setPreparedRenderDocument] = useState<ScriptDocument | null>(null);
@@ -268,9 +270,99 @@ export function ProjectWorkspace({
     ? buildEditSequencePlan(scriptDocument, shotDecisionProposals)
     : null;
   const renderPlanCompilation = scriptDocument ? compileRenderPlan(scriptDocument) : null;
+  const pendingVoiceoverCount = scriptDocument
+    ? scriptDocument.segments.reduce((count, segment) => count + segment.shots.reduce((shotCount, shot) => {
+        const composition = resolveShotComposition(shot, Math.max(1, Math.round(segment.durationSeconds * 1000)));
+        return shotCount + composition.audio.filter((clip) =>
+          clip.kind === "voiceover" &&
+          clip.source.kind === "pending-generation" &&
+          (clip.scriptLineIds ?? []).some((lineId) =>
+            composition.script.some((line) => line.id === lineId && line.kind === "voiceover" && line.text.trim()),
+          ),
+        ).length;
+      }, 0), 0)
+    : 0;
+
   const renderPreviewUrl = renderExecution?.status === "completed"
     ? convertFileSrc(renderExecution.outputPath)
     : null;
+
+
+  async function generatePendingVoiceovers() {
+    if (!scriptDocument || voiceoverGenerating || pendingVoiceoverCount === 0) return;
+    setVoiceoverGenerating(true);
+    setMediaError(null);
+    let generatedCount = 0;
+    const failures: string[] = [];
+    const nextDocument: ScriptDocument = {
+      ...scriptDocument,
+      segments: scriptDocument.segments.map((segment) => ({
+        ...segment,
+        shots: segment.shots.map((shot) => ({ ...shot })),
+      })),
+    };
+    try {
+      for (const segment of nextDocument.segments) {
+        for (const shot of segment.shots) {
+          const composition = resolveShotComposition(
+            shot,
+            Math.max(1, Math.round(segment.durationSeconds * 1000)),
+          );
+          let changed = false;
+          for (const line of composition.script) {
+            if (line.kind !== "voiceover" || !line.text.trim()) continue;
+            const clip = composition.audio.find((item) =>
+              item.kind === "voiceover" &&
+              item.source.kind === "pending-generation" &&
+              item.scriptLineIds?.includes(line.id),
+            );
+            if (!clip) continue;
+            try {
+              const asset = await generateProjectVoiceover(project.id, line.text, "marin");
+              const durationMs = asset.probe?.durationMs;
+              if (!durationMs || durationMs <= 0) {
+                throw new Error("生成音频没有可用的时长探测结果。");
+              }
+              const startMs = line.startMs ?? clip.timelineStartMs;
+              line.startMs = startMs;
+              line.endMs = startMs + durationMs;
+              clip.timelineStartMs = startMs;
+              clip.durationMs = durationMs;
+              clip.source = {
+                kind: "media",
+                mediaId: asset.id,
+                sourceStartMs: 0,
+                sourceEndMs: durationMs,
+              };
+              composition.durationMs = Math.max(composition.durationMs, startMs + durationMs);
+              generatedCount += 1;
+              changed = true;
+            } catch (error) {
+              failures.push(`${shot.title}：${error instanceof Error ? error.message : "生成失败"}`);
+            }
+          }
+          if (changed) shot.composition = composition;
+        }
+      }
+      if (generatedCount > 0) {
+        onScriptDocumentChange(nextDocument, "生成旁白并绑定真实音频素材");
+        const assets = await listProjectMedia(project.id);
+        setMediaAssets(assets);
+      }
+      setMediaMessage(
+        generatedCount > 0
+          ? `已生成并入库 ${generatedCount} 段旁白，时长已按音频探测结果回写到 Script/Audio。请重新检查时间线与字幕。`
+          : "没有生成新的旁白音频。",
+      );
+      if (failures.length > 0) {
+        setMediaError(`有 ${failures.length} 段旁白未生成：${failures.slice(0, 3).join("；")}`);
+      }
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "旁白生成流程失败。");
+    } finally {
+      setVoiceoverGenerating(false);
+    }
+  }
 
   async function prepareRenderJob() {
     if (!scriptDocument || !renderPlanCompilation) return;
@@ -2282,6 +2374,17 @@ export function ProjectWorkspace({
                       {!renderPlanCompilation.ok && renderPlanCompilation.issues.slice(0, 5).map((issue) => (
                         <small key={issue}>渲染阻断：{issue}</small>
                       ))}
+
+                      {pendingVoiceoverCount > 0 && (
+                        <button
+                          className="project-media-probe-button"
+                          type="button"
+                          disabled={voiceoverGenerating || renderPreparing || renderExecuting || mediaOperationInProgress}
+                          onClick={() => void generatePendingVoiceovers()}
+                        >
+                          {voiceoverGenerating ? "正在生成旁白…" : `生成并绑定 ${pendingVoiceoverCount} 段 AI 旁白`}
+                        </button>
+                      )}
                       <button
                         className="project-media-probe-button"
                         type="button"
