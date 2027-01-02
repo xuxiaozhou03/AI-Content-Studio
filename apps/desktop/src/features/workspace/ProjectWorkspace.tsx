@@ -2377,7 +2377,7 @@ export function ProjectWorkspace({
                       <strong>补画面提案 · {gap.shotTitle}</strong>
                       <span>
                         {formatMediaDuration(gap.startMs)}–{formatMediaDuration(gap.endMs)} ·
-                        缺口 {formatMediaDuration(gap.durationMs)} · 对应语音 {gap.speechClipId}
+                        缺口 {Math.round(gap.durationMs)} ms · 对应语音 {gap.speechClipId}
                       </span>
                       {gap.narrationText && <small>旁白上下文：{gap.narrationText}</small>}
                       <small>建议检索意图：{gap.searchIntent || gap.shotTitle}</small>
