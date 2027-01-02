@@ -462,6 +462,22 @@ export async function downloadAndImportOnlineVideo(
   });
 }
 
+
+export async function generateProjectVoiceover(
+  projectId: string,
+  text: string,
+  voice = "marin",
+  instructions = "Use natural, clear Mandarin Chinese narration. Keep a steady, conversational pace and pronounce the text faithfully.",
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("AI 旁白生成仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("runtime_generate_speech", {
+    request: { projectId, text, voice, instructions },
+  });
+}
+
+
 export async function prepareProjectRenderJob(
   projectId: string,
   renderPlan: RenderPlan,
