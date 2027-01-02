@@ -677,3 +677,11 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **范围 Scope**：FFmpeg 音频图将 voiceover/dialogue 汇总为 sidechain key，将 music/ambience 汇总为背景总线并通过 sidechaincompress 自动压低；sound-effect 独立混合，不默认 duck。首版固定采用 threshold=0.03、ratio=8、attack=20ms、release=350ms、makeup=1；没有语音轨或没有背景总线时不插入 sidechaincompress。该策略当前为默认行为，尚无 UI 参数调节。
 - **验证 Verification**：新增 Rust filter graph 测试覆盖语音触发背景压低、音效独立保留、没有语音时不启用 ducking；测试已编写，尚未执行。真实 FFmpeg 渲染、响度曲线检查和听感调参仍待阶段性验收。
 - **状态**：源码与测试已提交；未运行 Rust 编译/测试，未完成真实音频验收。
+
+
+#### P4-02R 字幕时间线边界与 SRT 换行正确性
+
+- **目标 Objective**：确保软字幕文件符合 SRT 文本格式，字幕时间范围不越过最终视频时长。
+- **实现 Scope**：修正 SRT 编译器的换行/回车规范化，输出真实 CRLF/LF 行分隔而非字面量反斜杠序列；RenderPlan 编译阶段拒绝负时间、零/负区间、非有限时间及超出成片总时长的字幕 cue。
+- **验证 Verification**：Rust 测试断言 SRT 时间码、字幕正文真实换行且不包含字面量反斜杠-n；Vitest 新增字幕越过成片时长的阻断用例。测试已编写，尚未执行；仍需真实 FFmpeg 输出并在播放器检查软字幕。
+- **状态**：代码与测试已提交；未运行测试或编译。
