@@ -314,6 +314,116 @@ struct AgentRunRequest {
     context: Option<String>,
 }
 
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SpeechGenerationRequest {
+    project_id: String,
+    text: String,
+    voice: String,
+    instructions: Option<String>,
+}
+
+fn decode_base64_audio(value: &str) -> Result<Vec<u8>, String> {
+    fn digit(byte: u8) -> Option<u8> {
+        match byte {
+            b'A'..=b'Z' => Some(byte - b'A'),
+            b'a'..=b'z' => Some(byte - b'a' + 26),
+            b'0'..=b'9' => Some(byte - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    if value.is_empty() || value.len() % 4 != 0 || value.len() > 24 * 1024 * 1024 {
+        return Err("语音服务返回的 Base64 音频长度无效。".into());
+    }
+    let mut output = Vec::with_capacity(value.len() / 4 * 3);
+    let chunks = value.as_bytes().chunks_exact(4);
+    let chunk_count = value.len() / 4;
+    for (index, chunk) in chunks.enumerate() {
+        let last = index + 1 == chunk_count;
+        let a = digit(chunk[0]).ok_or_else(|| "语音服务返回的音频编码无效。".to_string())?;
+        let b = digit(chunk[1]).ok_or_else(|| "语音服务返回的音频编码无效。".to_string())?;
+        let c = if chunk[2] == b'=' { 0 } else { digit(chunk[2]).ok_or_else(|| "语音服务返回的音频编码无效。".to_string())? };
+        let d = if chunk[3] == b'=' { 0 } else { digit(chunk[3]).ok_or_else(|| "语音服务返回的音频编码无效。".to_string())? };
+        if (!last && (chunk[2] == b'=' || chunk[3] == b'=')) ||
+            (chunk[2] == b'=' && chunk[3] != b'=') ||
+            (chunk[2] == b'=' && b & 0x0f != 0) ||
+            (chunk[3] == b'=' && chunk[2] != b'=' && c & 0x03 != 0) {
+            return Err("语音服务返回的音频编码填充无效。".into());
+        }
+        output.push((a << 2) | (b >> 4));
+        if chunk[2] != b'=' { output.push((b << 4) | (c >> 2)); }
+        if chunk[3] != b'=' { output.push((c << 6) | d); }
+    }
+    Ok(output)
+}
+
+#[tauri::command]
+fn runtime_generate_speech(
+    app: tauri::AppHandle,
+    process: State<'_, RuntimeProcess>,
+    request: SpeechGenerationRequest,
+) -> Result<media::MediaAssetSummary, String> {
+    if request.project_id.trim().is_empty() || request.project_id.len() > 256 {
+        return Err("项目标识无效。".into());
+    }
+    if request.text.trim().is_empty() || request.text.chars().count() > 4096 {
+        return Err("配音文本不能为空，且不能超过 4096 个字符。".into());
+    }
+    if !matches!(request.voice.as_str(), "alloy" | "ash" | "ballad" | "coral" | "echo" | "fable" | "onyx" | "nova" | "sage" | "shimmer" | "verse" | "marin" | "cedar") {
+        return Err("所选语音不受支持。".into());
+    }
+    if request.instructions.as_ref().is_some_and(|value| value.len() > 1000) {
+        return Err("语音风格说明不能超过 1000 个字符。".into());
+    }
+    let (port, token) = runtime_connection(&process)?;
+    let payload = serde_json::json!({
+        "text": request.text,
+        "voice": request.voice,
+        "instructions": request.instructions.unwrap_or_default(),
+    });
+    let response = runtime_request(port, &token, "POST", "/v1/speech/generate", Some(payload))?;
+    if response.get("status").and_then(serde_json::Value::as_str) != Some("completed")
+        || response.get("provider").and_then(serde_json::Value::as_str) != Some("openai")
+        || response.get("format").and_then(serde_json::Value::as_str) != Some("mp3") {
+        return Err("语音 Runtime 返回了不完整的生成结果。".into());
+    }
+    let encoded = response.get("audioBase64").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "语音 Runtime 未返回音频内容。".to_string())?;
+    let audio = decode_base64_audio(encoded)?;
+    if audio.len() < 128 || audio.len() > 15 * 1024 * 1024 {
+        return Err("生成的配音文件大小无效或超过 15 MB。".into());
+    }
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("无法定位应用数据目录：{error}"))?;
+    let directory = app_data.join("generated-audio");
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("无法创建配音素材目录：{error}"))?;
+    let destination = directory.join(format!("{}.mp3", Uuid::new_v4()));
+    let write_result = (|| -> Result<(), String> {
+        let mut file = File::create(&destination)
+            .map_err(|error| format!("无法创建配音文件：{error}"))?;
+        file.write_all(&audio)
+            .map_err(|error| format!("写入配音文件失败：{error}"))?;
+        file.sync_all()
+            .map_err(|error| format!("同步配音文件失败：{error}"))?;
+        Ok(())
+    })();
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&destination);
+        return Err(error);
+    }
+    match media::import_generated_audio_asset(&app, &request.project_id, &destination) {
+        Ok(asset) => Ok(asset),
+        Err(error) => {
+            let _ = fs::remove_file(&destination);
+            Err(error)
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MediaFrameInput {
@@ -717,6 +827,7 @@ pub fn run() {
             runtime_stop,
             runtime_agent_providers,
             runtime_agent_run,
+            runtime_generate_speech,
             runtime_media_understand,
             runtime_search_online_video_assets,
             runtime_download_and_import_online_video,
