@@ -3,7 +3,7 @@ name = "ai-content-studio-runtime"
 version = "0.1.0"
 description = "Local runtime for AI Content Studio"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["openai[realtime]>=2.0.0"]
 
 [tool.ruff]
 line-length = 100
