@@ -1462,6 +1462,7 @@ mod tests {
         let srt = compile_srt(&plan).expect("SRT compilation").expect("subtitle content");
         assert!(srt.contains("00:00:00,000 --> 00:00:01,000"));
         assert!(srt.contains("你好\n欢迎观看"));
+        assert!(!srt.contains("\\n"), "SRT must contain actual line breaks, not literal backslash-n sequences");
         assert!(validate_subtitle_stream(true, true).is_ok());
         assert!(validate_subtitle_stream(true, false).is_err());
         assert!(validate_subtitle_stream(false, true).is_err());
