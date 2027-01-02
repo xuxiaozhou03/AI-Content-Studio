@@ -643,7 +643,7 @@ fn runtime_request(
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(2))
         .map_err(|error| format!("无法连接本地 Runtime：{error}"))?;
     stream
-        .set_read_timeout(Some(Duration::from_secs(100)))
+        .set_read_timeout(Some(Duration::from_secs(180)))
         .map_err(|error| format!("无法设置 Runtime 读取超时：{error}"))?;
     stream
         .set_write_timeout(Some(Duration::from_secs(5)))
