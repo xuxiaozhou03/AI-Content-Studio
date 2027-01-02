@@ -1129,8 +1129,8 @@ pub async fn render_execute_job(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_ffmpeg_filter_graph, validate_output_file_name, validate_render_output, validate_render_plan,
-        validate_request, PrepareRenderJobRequest,
+        build_ffmpeg_filter_graph, compile_srt, validate_output_file_name, validate_render_output,
+        validate_render_plan, validate_request, validate_subtitle_stream, PrepareRenderJobRequest,
     };
     use serde_json::json;
 
@@ -1350,12 +1350,18 @@ mod tests {
     }
 
     #[test]
-    fn rejects_subtitles_until_the_subtitle_filter_is_available() {
+    fn compiles_subtitle_cues_to_srt_and_requires_an_embedded_subtitle_stream() {
         let mut plan = valid_plan();
-        plan["subtitles"] = json!([{"id":"subtitle-1","shotId":"shot-1","text":"hello","kind":"dialogue","startMs":0,"endMs":1000,"emphasis":false}]);
-        let video = vec![test_input("video-1", "video")];
-        let audio = vec![test_input("audio-1", "audio")];
-        assert!(build_ffmpeg_filter_graph(&plan, &video, &audio).is_err());
+        plan["subtitles"] = json!([{
+            "id":"subtitle-1", "shotId":"shot-1", "text":"你好\n欢迎观看",
+            "kind":"dialogue", "startMs":0, "endMs":1000, "emphasis":false
+        }]);
+        let srt = compile_srt(&plan).expect("SRT compilation").expect("subtitle content");
+        assert!(srt.contains("00:00:00,000 --> 00:00:01,000"));
+        assert!(srt.contains("你好\n欢迎观看"));
+        assert!(validate_subtitle_stream(true, true).is_ok());
+        assert!(validate_subtitle_stream(true, false).is_err());
+        assert!(validate_subtitle_stream(false, true).is_err());
     }
 
     #[test]
