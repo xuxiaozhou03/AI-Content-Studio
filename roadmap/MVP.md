@@ -642,3 +642,13 @@ P0-00 完成后，P0-01 Creator Studio 直接在此工程中开发。后续 P0-0
 - **实现 Scope**：EditSequencePlan 新增 segmentTimingReviews，偏差超过 500ms 时显示目标、实际和差值；只作为创作审片信息，不自动拉伸镜头、不改脚本顺序、不阻断可渲染 Composition。无有效目标时长不推断。
 - **验证**：新增时长不足与 500ms 容差测试；尚未执行。
 - **状态**：实现已提交，待阶段性验证。
+
+
+#### P4-02N 基于 OpenAI Realtime 的脚本旁白生成与时间回写
+
+- **目标 Objective**：把 Script 中的 `pending-generation` 旁白变成真实音频资产，并以实际音频时长回写 Script/Audio 时间范围，打通脚本到可渲染声音的关键一步。
+- **实现 Scope**：使用 OpenAI Realtime `gpt-realtime-2.1-mini` WebSocket 输出 24 kHz 单声道 PCM，封装为 WAV；Runtime API Key 留在本地 Python Runtime；Tauri 校验/解码/落盘并通过 FFprobe 验证后加入当前项目素材库；工作区逐条生成尚未绑定的 voiceover，将音频素材 ID、源区间、实际时长写回对应 Audio Clip 和 Script 行。
+- **API 选择**：不使用 `/v1/audio/speech` 的 `gpt-4o-mini-tts`，因为官方文档标明该模型及旧 TTS 模型将于 2027-01-06 停止服务；采用新 Realtime API。声音由 AI 合成，UI 明确要求试听及发布披露。
+- **边界**：当前仅自动生成 voiceover，不自动生成角色对白；单次 Script 行限制 4096 字符；默认 Realtime voice 为 `marin`；模型可能改变原文措辞，生成后仍需 Whisper 转写核对；旁白实际时长若超出原镜头视觉时长会导致后续时间线复核/渲染阻断，不自动压缩语速或拉伸画面。
+- **验证**：新增输入/声线校验、Realtime PCM→WAV、Base64 解码和 WAV 素材探测路径；测试尚未执行；未使用真实 API Key、未生成真实旁白、未试听、未渲染 MP4。
+- **状态**：实现已提交，待本地依赖安装和阶段性验证。
