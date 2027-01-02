@@ -544,15 +544,15 @@ fn compile_srt(plan: &serde_json::Value) -> Result<Option<String>, String> {
         if end <= start {
             return Err("字幕时间范围无效，无法生成 SRT。".into());
         }
-        let normalized = text.replace("\\r\\n", "\\n").replace('\\r', "\\n");
+        let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
         let safe_text: String = normalized.chars()
-            .filter(|character| !character.is_control() || *character == '\\n' || *character == '\\t')
+            .filter(|character| !character.is_control() || *character == '\n' || *character == '\t')
             .collect();
         if safe_text.trim().is_empty() {
             return Err("字幕文本清理后为空，无法生成 SRT。".into());
         }
         output.push_str(&format!(
-            "{}\\n{} --> {}\\n{}\\n\\n",
+            "{}\n{} --> {}\n{}\n\n",
             index + 1,
             srt_timestamp(start),
             srt_timestamp(end),
