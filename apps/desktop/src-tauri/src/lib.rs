@@ -673,8 +673,12 @@ fn runtime_request(
 
     let mut response = Vec::new();
     stream
+        .take(24 * 1024 * 1024 + 1)
         .read_to_end(&mut response)
         .map_err(|error| format!("读取 Runtime 响应失败：{error}"))?;
+    if response.len() > 24 * 1024 * 1024 {
+        return Err("Runtime 响应超过 24 MB 安全限制。".into());
+    }
     let response = String::from_utf8(response)
         .map_err(|error| format!("Runtime 响应不是有效 UTF-8：{error}"))?;
     let (response_head, response_body) = response
