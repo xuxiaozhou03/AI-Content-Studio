@@ -72,13 +72,17 @@ describe("Composition to engine-neutral render plan", () => {
   it("compiles audio crossfade as a real pre-lapped overlap across adjacent Shots", () => {
     const first = resolvedShot();
     first.id = "shot-1";
+    first.composition!.audio[0]!.kind = "music";
+    first.composition!.audio[0]!.scriptLineIds = [];
     first.composition!.audio[0]!.source = {
-      kind: "media", mediaId: "voice-1", sourceStartMs: 0, sourceEndMs: 4000,
+      kind: "media", mediaId: "music-1", sourceStartMs: 0, sourceEndMs: 4000,
     };
     const second = resolvedShot();
     second.id = "shot-2";
+    second.composition!.audio[0]!.kind = "music";
+    second.composition!.audio[0]!.scriptLineIds = [];
     second.composition!.audio[0]!.source = {
-      kind: "media", mediaId: "voice-2", sourceStartMs: 1000, sourceEndMs: 5000,
+      kind: "media", mediaId: "music-2", sourceStartMs: 1000, sourceEndMs: 5000,
     };
     const document = documentWith(first);
     document.segments[0]!.shots.push(second);
@@ -103,13 +107,54 @@ describe("Composition to engine-neutral render plan", () => {
     expect(result.plan.transitions[0]).toMatchObject({ durationMs: 500, audioType: "crossfade" });
   });
 
+  it("keeps voiceover and dialogue timing intact while crossfading music", () => {
+    const first = resolvedShot();
+    first.id = "shot-1";
+    const second = resolvedShot();
+    second.id = "shot-2";
+    first.composition!.audio.push({
+      id: "music-out", kind: "music",
+      source: { kind: "media", mediaId: "music-1", sourceStartMs: 0, sourceEndMs: 4000 },
+      scriptLineIds: [], timelineStartMs: 0, durationMs: 4000,
+      gainDb: -20, fadeInMs: 0, fadeOutMs: 0,
+    });
+    second.composition!.audio.push({
+      id: "music-in", kind: "music",
+      source: { kind: "media", mediaId: "music-2", sourceStartMs: 1000, sourceEndMs: 5000 },
+      scriptLineIds: [], timelineStartMs: 0, durationMs: 4000,
+      gainDb: -20, fadeInMs: 0, fadeOutMs: 0,
+    });
+    const document = documentWith(first);
+    document.segments[0]!.shots.push(second);
+    document.segments[0]!.durationSeconds = 8;
+    document.transitions = [{
+      id: "audio-crossfade", fromShotId: "shot-1", toShotId: "shot-2",
+      visualType: "cut", durationSeconds: 0.5, audioType: "crossfade",
+      note: "音乐柔和衔接",
+    }];
+    const result = compileRenderPlan(document);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const spoken = result.plan.audio.filter((clip) => clip.kind === "voiceover");
+    expect(spoken).toHaveLength(2);
+    expect(spoken[0]).toMatchObject({ timelineStartMs: 0, durationMs: 4000, fadeOutMs: 0 });
+    expect(spoken[1]).toMatchObject({ timelineStartMs: 4000, sourceStartMs: 0, durationMs: 4000, fadeInMs: 0 });
+    const music = result.plan.audio.filter((clip) => clip.kind === "music");
+    expect(music[0]).toMatchObject({ timelineStartMs: 0, durationMs: 4000, fadeOutMs: 500 });
+    expect(music[1]).toMatchObject({ timelineStartMs: 3500, sourceStartMs: 500, durationMs: 4500, fadeInMs: 500 });
+  });
+
   it("rejects crossfade when the incoming source has no pre-roll audio", () => {
     const first = resolvedShot();
     first.id = "shot-1";
     const second = resolvedShot();
     second.id = "shot-2";
+    first.composition!.audio[0]!.kind = "music";
+    first.composition!.audio[0]!.scriptLineIds = [];
+    second.composition!.audio[0]!.kind = "music";
+    second.composition!.audio[0]!.scriptLineIds = [];
     second.composition!.audio[0]!.source = {
-      kind: "media", mediaId: "voice-2", sourceStartMs: 0, sourceEndMs: 4000,
+      kind: "media", mediaId: "music-2", sourceStartMs: 0, sourceEndMs: 4000,
     };
     const document = documentWith(first);
     document.segments[0]!.shots.push(second);
