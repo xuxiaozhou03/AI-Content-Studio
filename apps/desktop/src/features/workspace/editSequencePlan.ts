@@ -64,6 +64,19 @@ export interface EditSequencePlan {
   subtitles: PlannedSubtitleCue[];
   transitions: ShotTransition[];
   warnings: string[];
+  visualCoverageGaps: Array<{
+    id: string;
+    shotId: string;
+    shotTitle: string;
+    speechClipId: string;
+    startMs: number;
+    endMs: number;
+    durationMs: number;
+    narrationText: string;
+    searchIntent: string;
+    sourceOptions: Array<"existing-library" | "online-stock">;
+    requiresHumanConfirmation: true;
+  }>;
   compositionComplete: boolean;
 }
 
@@ -215,6 +228,60 @@ function inspectComposition(shot: ScriptShot, composition: ShotComposition): str
  * It preserves the four composition dimensions and transition metadata;
  * it does not invent transition overlap semantics or mutate the source document.
  */
+function findVisualCoverageGaps(
+  shot: ScriptShot,
+  composition: ShotComposition,
+): EditSequencePlan["visualCoverageGaps"] {
+  const visualIntervals = composition.visual
+    .map((clip) => ({ startMs: clip.timelineStartMs, endMs: clip.timelineStartMs + clip.durationMs }))
+    .filter((range) => Number.isFinite(range.startMs) && Number.isFinite(range.endMs) && range.endMs > range.startMs)
+    .sort((left, right) => left.startMs - right.startMs);
+  const gaps: EditSequencePlan["visualCoverageGaps"] = [];
+  for (const clip of composition.audio) {
+    if (clip.kind !== "voiceover" && clip.kind !== "dialogue") continue;
+    const speechStartMs = clip.timelineStartMs;
+    const speechEndMs = speechStartMs + clip.durationMs;
+    if (!Number.isFinite(speechStartMs) || !Number.isFinite(speechEndMs) || speechEndMs <= speechStartMs) continue;
+    let coveredUntilMs = speechStartMs;
+    const uncovered: Array<{ startMs: number; endMs: number }> = [];
+    for (const range of visualIntervals) {
+      if (range.endMs <= coveredUntilMs + 2) continue;
+      if (range.startMs > coveredUntilMs + 2) {
+        uncovered.push({ startMs: coveredUntilMs, endMs: Math.min(speechEndMs, range.startMs) });
+      }
+      coveredUntilMs = Math.max(coveredUntilMs, range.endMs);
+      if (coveredUntilMs >= speechEndMs - 2) break;
+    }
+    if (coveredUntilMs < speechEndMs - 2) uncovered.push({ startMs: coveredUntilMs, endMs: speechEndMs });
+    for (const gap of uncovered) {
+      if (gap.endMs <= gap.startMs + 2) continue;
+      const narrationText = composition.script
+        .filter((line) => line.kind === clip.kind &&
+          (line.startMs ?? 0) < gap.endMs && (line.endMs ?? 0) > gap.startMs)
+        .map((line) => line.text.trim())
+        .filter(Boolean)
+        .join(" ");
+      const intentParts = [shot.visual, narrationText, shot.shotRequest, shot.assetRequest]
+        .map((value) => value.trim())
+        .filter(Boolean);
+      gaps.push({
+        id: `${shot.id}:${clip.id}:${Math.round(gap.startMs)}-${Math.round(gap.endMs)}`,
+        shotId: shot.id,
+        shotTitle: shot.title,
+        speechClipId: clip.id,
+        startMs: gap.startMs,
+        endMs: gap.endMs,
+        durationMs: gap.endMs - gap.startMs,
+        narrationText,
+        searchIntent: [...new Set(intentParts)].join("；"),
+        sourceOptions: ["existing-library", "online-stock"],
+        requiresHumanConfirmation: true,
+      });
+    }
+  }
+  return gaps;
+}
+
 export function buildEditSequencePlan(
   document: ScriptDocument,
   proposals: ReadonlyMap<string, ShotDecisionProposal> = new Map(),
@@ -225,6 +292,7 @@ export function buildEditSequencePlan(
   const audio: PlannedAudioClip[] = [];
   const subtitles: PlannedSubtitleCue[] = [];
   const warnings: string[] = [];
+  const visualCoverageGaps: EditSequencePlan["visualCoverageGaps"] = [];
   const continuityReviews: EditSequencePlan["continuityReviews"] = [];
   const segmentTimingReviews: EditSequencePlan["segmentTimingReviews"] = [];
   let cursorMs = 0;
@@ -256,6 +324,7 @@ export function buildEditSequencePlan(
 
       const durationMs = compositionDuration(composition);
       const shotWarnings = inspectComposition(shot, composition);
+      const shotCoverageGaps = findVisualCoverageGaps(shot, composition);
       const proposal = proposals.get(shot.id);
       if (proposal?.continuityNotes.length) continuityReviews.push({ shotId: shot.id, title: shot.title, notes: proposal.continuityNotes });
       if (durationMs <= 0) shotWarnings.push("镜头没有有效时间长度");
@@ -266,6 +335,11 @@ export function buildEditSequencePlan(
           ? "pending"
           : "resolved";
       const timelineStartMs = cursorMs;
+      visualCoverageGaps.push(...shotCoverageGaps.map((gap) => ({
+        ...gap,
+        startMs: timelineStartMs + gap.startMs,
+        endMs: timelineStartMs + gap.endMs,
+      })));
 
       for (const line of composition.script) {
         script.push({
@@ -398,6 +472,7 @@ export function buildEditSequencePlan(
     subtitles,
     transitions,
     warnings: [...new Set(warnings)],
+    visualCoverageGaps,
     compositionComplete: shots.length > 0 && !hasPendingVisual && !hasPendingAudio && !hasStructuralErrors,
   };
 }
