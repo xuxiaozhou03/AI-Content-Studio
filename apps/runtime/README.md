@@ -10,6 +10,7 @@ at least one key in the environment inherited by the desktop application, then l
 from the same terminal:
 
 ```bash
+python3 -m pip install -e apps/runtime
 export ANTHROPIC_API_KEY="..."
 # or
 export OPENAI_API_KEY="..."
