@@ -204,6 +204,7 @@ describe("multi-track edit sequence plan", () => {
     composition.script[0]!.endMs = 4_200;
     composition.durationMs = 4_200;
     const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.compositionComplete).toBe(false);
     expect(plan.visualCoverageGaps).toEqual([expect.objectContaining({
       shotId: "gap-proposal",
       speechClipId: spoken.id,
