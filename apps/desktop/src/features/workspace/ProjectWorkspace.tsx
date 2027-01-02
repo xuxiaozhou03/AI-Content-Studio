@@ -239,6 +239,7 @@ export function ProjectWorkspace({
   const [renderNarrationReport, setRenderNarrationReport] = useState<NarrationReviewReport | null>(null);
   const [renderNarrationReviewError, setRenderNarrationReviewError] = useState<string | null>(null);
   const mediaOperationInProgress =
+    voiceoverGenerating ||
     mediaLoading ||
     mediaProbingIds.length > 0 ||
     sceneAnalyzingIds.length > 0 ||
