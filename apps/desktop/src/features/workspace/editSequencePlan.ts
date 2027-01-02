@@ -171,38 +171,8 @@ function inspectComposition(shot: ScriptShot, composition: ShotComposition): str
   // Compare spoken intervals against the union of actual visual intervals.
   // Looking only at the final visual end misses holes between clips and delayed openings.
   // Never silently stretch footage or allow spoken content to play over black.
-  const visualIntervals = composition.visual
-    .map((clip) => ({
-      startMs: clip.timelineStartMs,
-      endMs: clip.timelineStartMs + clip.durationMs,
-    }))
-    .filter((range) => Number.isFinite(range.startMs) && Number.isFinite(range.endMs) && range.endMs > range.startMs)
-    .sort((left, right) => left.startMs - right.startMs);
-  for (const clip of composition.audio) {
-    if (clip.kind !== "voiceover" && clip.kind !== "dialogue") continue;
-    const speechStartMs = clip.timelineStartMs;
-    const speechEndMs = speechStartMs + clip.durationMs;
-    if (!Number.isFinite(speechStartMs) || !Number.isFinite(speechEndMs) || speechEndMs <= speechStartMs) continue;
-    let coveredUntilMs = speechStartMs;
-    const uncovered: Array<{ startMs: number; endMs: number }> = [];
-    for (const visualRange of visualIntervals) {
-      if (visualRange.endMs <= coveredUntilMs + 2) continue;
-      if (visualRange.startMs > coveredUntilMs + 2) {
-        uncovered.push({
-          startMs: coveredUntilMs,
-          endMs: Math.min(speechEndMs, visualRange.startMs),
-        });
-      }
-      coveredUntilMs = Math.max(coveredUntilMs, visualRange.endMs);
-      if (coveredUntilMs >= speechEndMs - 2) break;
-    }
-    if (coveredUntilMs < speechEndMs - 2) {
-      uncovered.push({ startMs: coveredUntilMs, endMs: speechEndMs });
-    }
-    for (const gap of uncovered) {
-      if (gap.endMs <= gap.startMs + 2) continue;
-      warnings.push(`语音片段「${clip.id}」在 ${Math.round(gap.startMs)}–${Math.round(gap.endMs)} ms 缺少画面覆盖；需要补充/延长 Visual 或调整旁白，不能直接渲染。`);
-    }
+  for (const gap of findVisualCoverageGaps(shot, composition)) {
+    warnings.push(`语音片段「${gap.speechClipId}」在 ${Math.round(gap.startMs)}–${Math.round(gap.endMs)} ms 缺少画面覆盖；需要补充/延长 Visual 或调整旁白，不能直接渲染。`);
   }
 
   // When a subtitle cue exactly represents a script line, their timing must agree.
