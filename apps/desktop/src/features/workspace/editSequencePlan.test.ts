@@ -211,6 +211,7 @@ describe("multi-track edit sequence plan", () => {
       endMs: 4_200,
       durationMs: 1_200,
       narrationText: composition.script[0]!.text,
+      searchIntent: expect.stringContaining(composition.script[0]!.text),
       sourceOptions: ["existing-library", "online-stock"],
       requiresHumanConfirmation: true,
     })]);
