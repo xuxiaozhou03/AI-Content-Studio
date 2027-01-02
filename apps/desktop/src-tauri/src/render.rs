@@ -48,9 +48,6 @@ pub struct PreparedRenderJob {
     limitations: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 struct RenderFileSnapshot {
@@ -77,6 +74,8 @@ fn snapshot_render_file(path: &PathBuf) -> Result<RenderFileSnapshot, String> {
     })
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RenderJobManifest {
     schema_version: u32,
     job_id: String,
@@ -91,6 +90,8 @@ struct RenderJobManifest {
     audio_input_paths: Vec<PathBuf>,
     video_input_snapshots: Vec<RenderFileSnapshot>,
     audio_input_snapshots: Vec<RenderFileSnapshot>,
+    subtitle_input_path: Option<PathBuf>,
+    subtitle_input_snapshot: Option<RenderFileSnapshot>,
     render_plan: serde_json::Value,
     filter_graph: String,
     output_width: u32,
@@ -177,6 +178,10 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
         if !unique_shot_ids.contains(shot_id) {
             return Err(format!("视频片段 {id} 引用了不存在的镜头。"));
         }
+        let kind = json_string(clip, "kind")?;
+        if !matches!(kind, "voiceover" | "dialogue" | "music" | "ambience" | "sound-effect") {
+            return Err(format!("音频片段 {id} 的轨道类型无效。"));
+        }
         let media_id = json_string(clip, "mediaId")?.to_string();
         let start = json_number(clip, "sourceStartMs")?;
         let end = json_number(clip, "sourceEndMs")?;
@@ -221,7 +226,7 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
             || timeline + length > duration + 2.0
             || ((end - start) - length).abs() > 2.0
             || fade_in < 0.0 || fade_out < 0.0 || fade_in + fade_out > length
-            || !gain.is_finite()
+            || !gain.is_finite() || !(-60.0..=12.0).contains(&gain)
         {
             return Err(format!("音频片段 {id} 的源时间、时间线或混音参数无效。"));
         }
@@ -235,7 +240,10 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
         if !unique_shot_ids.contains(shot_id) {
             return Err(format!("字幕 {id} 引用了不存在的镜头。"));
         }
-        let _ = json_string(cue, "text")?;
+        let text = json_string(cue, "text")?;
+        if text.chars().count() > 1000 {
+            return Err(format!("字幕 {id} 文本超过 1000 个字符。"));
+        }
         let start = json_number(cue, "startMs")?;
         let end = json_number(cue, "endMs")?;
         if start < 0.0 || end <= start || end > duration + 2.0 {
@@ -305,9 +313,6 @@ fn build_ffmpeg_filter_graph(
 ) -> Result<CompiledFilterGraph, String> {
     let video = json_array(plan, "video")?;
     let audio = json_array(plan, "audio")?;
-    if !json_array(plan, "subtitles")?.is_empty() {
-        return Err("当前 FFmpeg 合成切片尚未支持 Subtitle 烧录；字幕会保留在 Render Plan 中，不会被静默丢弃。".into());
-    }
     if video.is_empty() || video.len() != video_inputs.len() || audio.len() != audio_inputs.len() {
         return Err("Render Plan 与已解析的媒体输入数量不一致。".into());
     }
@@ -315,8 +320,11 @@ fn build_ffmpeg_filter_graph(
         let visual_type = json_string(transition, "visualType")?;
         let transition_duration = json_number(transition, "durationMs")?;
         let audio_type = json_string(transition, "audioType")?;
-        if !matches!(visual_type, "cut" | "match-cut") || transition_duration > 0.0 || audio_type == "crossfade" {
-            return Err("当前 FFmpeg 合成切片仅支持硬切/Match Cut；Dissolve、Fade 和音频 Crossfade 暂不执行。".into());
+        if !matches!(visual_type, "cut" | "match-cut") || (transition_duration > 0.0 && audio_type != "crossfade") {
+            return Err("当前 FFmpeg 合成切片仅支持硬切/Match Cut；Dissolve 和 Fade 暂不执行。".into());
+        }
+        if audio_type == "crossfade" && transition_duration <= 0.0 {
+            return Err("音频 Crossfade 必须设置正数时长。".into());
         }
     }
 
@@ -377,7 +385,9 @@ fn build_ffmpeg_filter_graph(
         graph_parts.push(format!("{}concat=n={}:v=1:a=0[vout]", video_labels.join(""), video_labels.len()));
     }
 
-    let mut audio_labels = Vec::new();
+    let mut spoken_labels = Vec::new();
+    let mut bed_labels = Vec::new();
+    let mut effect_labels = Vec::new();
     for (index, (clip, _input)) in audio.iter().zip(audio_inputs.iter()).enumerate() {
         let input_index = video.len() + index;
         let source_start = json_number(clip, "sourceStartMs")?;
@@ -387,6 +397,7 @@ fn build_ffmpeg_filter_graph(
         let gain = json_number(clip, "gainDb")?;
         let fade_in = json_number(clip, "fadeInMs")?;
         let fade_out = json_number(clip, "fadeOutMs")?;
+        let kind = json_string(clip, "kind")?;
         let mut filters = vec![format!(
             "[{input_index}:a:0]atrim=start={:.3}:end={:.3},asetpts=PTS-STARTPTS,volume={gain:.3}dB",
             source_start / 1000.0, source_end / 1000.0
@@ -399,12 +410,55 @@ fn build_ffmpeg_filter_graph(
         }
         filters.push(format!("adelay={}:all=1[a{index}]", timeline_start.round() as u64));
         graph_parts.push(filters.join(","));
-        audio_labels.push(format!("[a{index}]"));
+        match kind {
+            "voiceover" | "dialogue" => spoken_labels.push(format!("[a{index}]")),
+            "music" | "ambience" => bed_labels.push(format!("[a{index}]")),
+            "sound-effect" => effect_labels.push(format!("[a{index}]")),
+            _ => return Err(format!("音频片段类型 {kind} 不受支持。")),
+        }
     }
-    if !audio_labels.is_empty() {
+
+    // Mix spoken tracks separately so they can act as the sidechain key.
+    // Music and ambience are automatically ducked while speech is present;
+    // sound effects retain their authored level and are mixed independently.
+    let mut final_audio_labels = Vec::new();
+    let mix_group = |labels: &[String], output: &str, parts: &mut Vec<String>| {
+        if labels.is_empty() {
+            return;
+        }
+        if labels.len() == 1 {
+            parts.push(format!("{}anull[{output}]", labels[0]));
+        } else {
+            parts.push(format!(
+                "{}amix=inputs={}:duration=longest:normalize=0[{output}]",
+                labels.join(""), labels.len()
+            ));
+        }
+    };
+    if !spoken_labels.is_empty() {
+        mix_group(&spoken_labels, "speechbus", &mut graph_parts);
+        final_audio_labels.push("[speechbus]".to_string());
+    }
+    if !bed_labels.is_empty() {
+        mix_group(&bed_labels, "bedbus", &mut graph_parts);
+        if !spoken_labels.is_empty() {
+            graph_parts.push(
+                "[bedbus][speechbus]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350:makeup=1[duckedbed]".into()
+            );
+            final_audio_labels.push("[duckedbed]".to_string());
+        } else {
+            final_audio_labels.push("[bedbus]".to_string());
+        }
+    }
+    for (index, label) in effect_labels.iter().enumerate() {
+        let output = format!("effect{index}");
+        graph_parts.push(format!("{label}anull[{output}]"));
+        final_audio_labels.push(format!("[{output}]"));
+    }
+    if !final_audio_labels.is_empty() {
         graph_parts.push(format!(
             "{}amix=inputs={}:duration=longest:normalize=0,apad=whole_dur={:.3},atrim=duration={:.3},asetpts=PTS-STARTPTS[aout]",
-            audio_labels.join(""), audio_labels.len(), total_duration_ms / 1000.0, total_duration_ms / 1000.0
+            final_audio_labels.join(""), final_audio_labels.len(), total_duration_ms / 1000.0, total_duration_ms / 1000.0
         ));
     }
 
@@ -460,6 +514,59 @@ fn ffmpeg_version(ffmpeg_path: &PathBuf) -> Result<String, String> {
         return Err("FFmpeg 未返回有效版本信息。".into());
     }
     Ok(first_line)
+}
+
+fn srt_timestamp(milliseconds: u64) -> String {
+    let hours = milliseconds / 3_600_000;
+    let minutes = (milliseconds % 3_600_000) / 60_000;
+    let seconds = (milliseconds % 60_000) / 1_000;
+    let millis = milliseconds % 1_000;
+    format!("{hours:02}:{minutes:02}:{seconds:02},{millis:03}")
+}
+
+fn compile_srt(plan: &serde_json::Value) -> Result<Option<String>, String> {
+    let mut cues: Vec<&serde_json::Value> = json_array(plan, "subtitles")?.iter().collect();
+    if cues.is_empty() {
+        return Ok(None);
+    }
+    if cues.len() > 1000 {
+        return Err("单条成片字幕数量不能超过 1000 条。".into());
+    }
+    cues.sort_by(|left, right| {
+        json_number(left, "startMs").unwrap_or(0.0)
+            .total_cmp(&json_number(right, "startMs").unwrap_or(0.0))
+    });
+    let mut output = String::new();
+    for (index, cue) in cues.iter().enumerate() {
+        let text = json_string(cue, "text")?;
+        let start = json_number(cue, "startMs")?.round().max(0.0) as u64;
+        let end = json_number(cue, "endMs")?.round().max(0.0) as u64;
+        if end <= start {
+            return Err("字幕时间范围无效，无法生成 SRT。".into());
+        }
+        let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+        let safe_text: String = normalized.chars()
+            .filter(|character| !character.is_control() || *character == '\n' || *character == '\t')
+            .collect();
+        if safe_text.trim().is_empty() {
+            return Err("字幕文本清理后为空，无法生成 SRT。".into());
+        }
+        output.push_str(&format!(
+            "{}\n{} --> {}\n{}\n\n",
+            index + 1,
+            srt_timestamp(start),
+            srt_timestamp(end),
+            safe_text.trim(),
+        ));
+    }
+    Ok(Some(output))
+}
+
+fn write_srt_file(path: &PathBuf, content: &str) -> Result<(), String> {
+    let mut file = File::create(path).map_err(|error| format!("无法创建 SRT 字幕文件：{error}"))?;
+    file.write_all(content.as_bytes()).map_err(|error| format!("写入 SRT 字幕文件失败：{error}"))?;
+    file.sync_all().map_err(|error| format!("同步 SRT 字幕文件失败：{error}"))?;
+    Ok(())
 }
 
 fn write_manifest(path: &PathBuf, manifest: &RenderJobManifest) -> Result<(), String> {
@@ -528,6 +635,19 @@ pub fn render_prepare_job(
     }
 
     let job_id = Uuid::new_v4().to_string();
+    let subtitle_input_path = if let Some(srt) = compile_srt(&request.render_plan)? {
+        let path = jobs_dir.join(format!("{job_id}.srt"));
+        if let Err(error) = write_srt_file(&path, &srt) {
+            let _ = fs::remove_file(&path);
+            return Err(error);
+        }
+        Some(path.canonicalize().map_err(|error| format!("无法确认 SRT 字幕文件：{error}"))?)
+    } else {
+        None
+    };
+    let subtitle_input_snapshot = subtitle_input_path.as_ref()
+        .map(snapshot_render_file)
+        .transpose()?;
     let created_at_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -547,6 +667,8 @@ pub fn render_prepare_job(
         audio_input_paths: audio_inputs.iter().map(|input| input.path.clone()).collect(),
         video_input_snapshots: video_inputs.iter().map(|input| snapshot_render_file(&input.path)).collect::<Result<Vec<_>, _>>()?,
         audio_input_snapshots: audio_inputs.iter().map(|input| snapshot_render_file(&input.path)).collect::<Result<Vec<_>, _>>()?,
+        subtitle_input_path: subtitle_input_path.clone(),
+        subtitle_input_snapshot,
         render_plan: request.render_plan.clone(),
         filter_graph: compiled_graph.graph.clone(),
         output_width: compiled_graph.width,
@@ -580,6 +702,7 @@ pub fn render_prepare_job(
             "当前仅完成任务准备和输入快照，不会启动 FFmpeg 或生成视频。".into(),
             "FFmpeg 滤镜图已编译并保存，但尚未启动 FFmpeg 执行。".into(),
             "执行前仍需重新验证源文件内容指纹、流信息及输出配置。".into(),
+            "字幕以 MP4 内嵌可开关的 mov_text 纯文本软字幕轨道输出；不烧录进画面，也不保留 emphasis 样式。".into(),
         ],
     })
 }
@@ -601,6 +724,65 @@ fn current_time_ms() -> u64 {
         .unwrap_or_default()
         .as_millis()
         .min(u64::MAX as u128) as u64
+}
+
+fn validate_subtitle_stream(expected: bool, actual: bool) -> Result<(), String> {
+    match (expected, actual) {
+        (true, false) => Err("Composition 包含字幕，但成片缺少字幕流。".into()),
+        (false, true) => Err("Composition 未包含字幕，但成片出现非预期字幕流。".into()),
+        _ => Ok(()),
+    }
+}
+
+fn validate_render_output(
+    probe: &media::MediaProbeSummary,
+    plan: &serde_json::Value,
+    expected_width: u32,
+    expected_height: u32,
+    expected_frame_rate: f64,
+    expected_duration_ms: u64,
+) -> Result<(), String> {
+    if !probe.has_video {
+        return Err("FFmpeg 输出文件缺少视频流。".into());
+    }
+    if probe.width != Some(expected_width) || probe.height != Some(expected_height) {
+        return Err(format!(
+            "成片分辨率不符合预期：期望 {}×{}，实际 {:?}×{:?}。",
+            expected_width, expected_height, probe.width, probe.height
+        ));
+    }
+    let actual_duration = probe.duration_ms.ok_or_else(|| "ffprobe 未能读取成片时长。".to_string())?;
+    if !expected_frame_rate.is_finite() || expected_frame_rate < 1.0 || expected_frame_rate > 120.0 {
+        return Err("渲染任务的目标帧率无效。".into());
+    }
+    let actual_frame_rate = probe.frame_rate.ok_or_else(|| "ffprobe 未能读取成片帧率。".to_string())?;
+    let frame_rate_tolerance = (expected_frame_rate * 0.005).max(0.1);
+    if (actual_frame_rate - expected_frame_rate).abs() > frame_rate_tolerance {
+        return Err(format!(
+            "成片帧率不符合预期：期望 {:.3} fps，实际 {:.3} fps。",
+            expected_frame_rate, actual_frame_rate
+        ));
+    }
+    let tolerance_ms = (1000.0 / expected_frame_rate).ceil().max(100.0) as u64;
+    if actual_duration.abs_diff(expected_duration_ms) > tolerance_ms {
+        return Err(format!(
+            "成片时长不符合预期：期望 {} ms，实际 {} ms（容差 {} ms）。",
+            expected_duration_ms, actual_duration, tolerance_ms
+        ));
+    }
+    let expects_audio = plan.get("audio").and_then(serde_json::Value::as_array)
+        .is_some_and(|clips| !clips.is_empty());
+    if expects_audio && !probe.has_audio {
+        return Err("Composition 包含音频轨道，但成片缺少音频流。".into());
+    }
+    if !expects_audio && probe.has_audio {
+        return Err("Composition 未包含音频轨道，但成片出现了非预期音频流。".into());
+    }
+    let format = probe.format_name.as_deref().unwrap_or_default();
+    if !format.split(',').any(|name| name == "mp4" || name == "mov") {
+        return Err(format!("成片容器不是受支持的 MP4 容器：{format}。"));
+    }
+    Ok(())
 }
 
 fn validate_source_bounds(
@@ -644,6 +826,183 @@ fn fail_render_job(
         output_size_bytes: None,
         error_message: Some(message),
     })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderReviewFrame {
+    timestamp_ms: u64,
+    data_url: String,
+}
+
+fn encode_review_frame(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut output = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    for chunk in bytes.chunks(3) {
+        let first = chunk[0] as usize;
+        let second = chunk.get(1).copied().unwrap_or(0) as usize;
+        let third = chunk.get(2).copied().unwrap_or(0) as usize;
+        output.push(TABLE[first >> 2] as char);
+        output.push(TABLE[((first & 3) << 4) | (second >> 4)] as char);
+        output.push(if chunk.len() > 1 { TABLE[((second & 15) << 2) | (third >> 6)] as char } else { '=' });
+        output.push(if chunk.len() > 2 { TABLE[third & 63] as char } else { '=' });
+    }
+    output
+}
+
+#[tauri::command]
+pub async fn render_sample_output_frames(
+    app: tauri::AppHandle,
+    job_id: String,
+    frame_count: usize,
+) -> Result<Vec<RenderReviewFrame>, String> {
+    if !(2..=12).contains(&frame_count) {
+        return Err("成片审片采样需为 2–12 帧。".into());
+    }
+    let parsed_id = Uuid::parse_str(&job_id).map_err(|_| "渲染任务标识无效。".to_string())?;
+    let job_id = parsed_id.to_string();
+    let app_data = app.path().app_data_dir().map_err(|error| format!("无法定位渲染工作目录：{error}"))?;
+    let jobs_dir = app_data.join("render-jobs");
+    let manifest_path = jobs_dir.join(format!("{job_id}.json"));
+    let bytes = fs::read(&manifest_path).map_err(|error| format!("无法读取渲染任务：{error}"))?;
+    let manifest: RenderJobManifest = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("渲染任务文件损坏：{error}"))?;
+    if manifest.job_id != job_id || manifest.status != "completed" || manifest.completed_at_ms.is_none() {
+        return Err("只有已完成的渲染任务才能进行成片审片。".into());
+    }
+    let output_dir = app_data.join("render-outputs").canonicalize()
+        .map_err(|error| format!("无法确认成片目录：{error}"))?;
+    let output_path = manifest.output_path.canonicalize()
+        .map_err(|error| format!("成片文件不存在或无法读取：{error}"))?;
+    if output_path.parent() != Some(output_dir.as_path()) || !output_path.is_file() {
+        return Err("成片路径不在允许的渲染输出目录中。".into());
+    }
+    let output_size = fs::metadata(&output_path)
+        .map_err(|error| format!("无法读取成片文件状态：{error}"))?.len();
+    if output_size == 0 || manifest.output_size_bytes != Some(output_size) {
+        return Err("成片文件大小与已验收的渲染任务记录不一致。".into());
+    }
+    let duration_ms = validate_render_plan(&manifest.render_plan)?.duration_ms;
+    let ffmpeg = manifest.ffmpeg_path.canonicalize()
+        .map_err(|error| format!("原 FFmpeg 可执行文件已不可用：{error}"))?;
+    if !ffmpeg.is_file() || ffmpeg_version(&ffmpeg)? != manifest.ffmpeg_version {
+        return Err("FFmpeg 可执行文件或版本与成片渲染任务不一致。".into());
+    }
+    let timestamps: Vec<u64> = (0..frame_count)
+        .map(|index| duration_ms.saturating_mul(index as u64 + 1) / (frame_count as u64 + 1))
+        .collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut frames = Vec::with_capacity(frame_count);
+        for timestamp_ms in timestamps {
+            let seek_seconds = format!("{:.3}", timestamp_ms as f64 / 1000.0);
+            let output = Command::new(&ffmpeg)
+                .args([
+                    "-hide_banner", "-loglevel", "error", "-nostdin", "-ss",
+                    seek_seconds.as_str(),
+                    "-i", output_path.to_string_lossy().as_ref(),
+                    "-frames:v", "1", "-vf", "scale=960:-2",
+                    "-q:v", "6", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
+                ])
+                .output()
+                .map_err(|error| format!("无法启动 FFmpeg 成片抽帧：{error}"))?;
+            if !output.status.success() || output.stdout.is_empty() || output.stdout.len() > 500_000 {
+                return Err(format!("成片在 {} ms 处抽帧失败或图像超出限制。", timestamp_ms));
+            }
+            frames.push(RenderReviewFrame {
+                timestamp_ms,
+                data_url: format!("data:image/jpeg;base64,{}", encode_review_frame(&output.stdout)),
+            });
+        }
+        Ok(frames)
+    }).await.map_err(|error| format!("成片抽帧任务异常：{error}"))?
+}
+
+
+#[tauri::command]
+pub async fn render_analyze_output_audio(
+    app: tauri::AppHandle,
+    job_id: String,
+) -> Result<serde_json::Value, String> {
+    let parsed_id = Uuid::parse_str(&job_id).map_err(|_| "渲染任务标识无效。".to_string())?;
+    let job_id = parsed_id.to_string();
+    let app_data = app.path().app_data_dir().map_err(|error| format!("无法定位渲染工作目录：{error}"))?;
+    let manifest_path = app_data.join("render-jobs").join(format!("{job_id}.json"));
+    let bytes = fs::read(&manifest_path).map_err(|error| format!("无法读取渲染任务：{error}"))?;
+    let manifest: RenderJobManifest = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("渲染任务文件损坏：{error}"))?;
+    if manifest.job_id != job_id || manifest.status != "completed" || manifest.completed_at_ms.is_none() {
+        return Err("只有已完成的渲染任务才能进行音频审查。".into());
+    }
+    let plan = validate_render_plan(&manifest.render_plan)?;
+    if plan.audio_media_ids.is_empty() {
+        return Ok(serde_json::json!({
+            "hasAudio": false,
+            "message": "本次 Composition 没有配置音轨。"
+        }));
+    }
+    let output_dir = app_data.join("render-outputs").canonicalize()
+        .map_err(|error| format!("无法确认成片目录：{error}"))?;
+    let output_path = manifest.output_path.canonicalize()
+        .map_err(|error| format!("成片文件不存在或无法读取：{error}"))?;
+    if output_path.parent() != Some(output_dir.as_path()) || !output_path.is_file() {
+        return Err("成片路径不在允许的渲染输出目录中。".into());
+    }
+    let output_size = fs::metadata(&output_path)
+        .map_err(|error| format!("无法读取成片文件状态：{error}"))?.len();
+    if output_size == 0 || manifest.output_size_bytes != Some(output_size) {
+        return Err("成片文件大小与已验收的渲染任务记录不一致。".into());
+    }
+    let ffmpeg = manifest.ffmpeg_path.canonicalize()
+        .map_err(|error| format!("原 FFmpeg 可执行文件已不可用：{error}"))?;
+    if !ffmpeg.is_file() || ffmpeg_version(&ffmpeg)? != manifest.ffmpeg_version {
+        return Err("FFmpeg 可执行文件或版本与成片渲染任务不一致。".into());
+    }
+    let app_for_task = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let duration_ms = plan.duration_ms;
+        let analysis = media::analyze_audio_file(&ffmpeg, &output_path, Some(duration_ms))?;
+        let audio_analysis = serde_json::to_value(analysis)
+            .map_err(|error| format!("无法序列化成片音频分析：{error}"))?;
+        let mut result = serde_json::json!({
+            "hasAudio": true,
+            "audioAnalysis": audio_analysis
+        });
+        if duration_ms <= 2 * 60 * 60 * 1000 {
+            let language = std::env::var("AI_CONTENT_STUDIO_WHISPER_LANGUAGE")
+                .unwrap_or_else(|_| "auto".into())
+                .trim()
+                .to_ascii_lowercase();
+            let valid_language = !language.is_empty()
+                && language.len() <= 8
+                && language.chars().all(|character| character.is_ascii_alphabetic());
+            let transcription = (|| -> Result<serde_json::Value, String> {
+                if !valid_language {
+                    return Err("AI_CONTENT_STUDIO_WHISPER_LANGUAGE 必须是 auto 或语言代码。".into());
+                }
+                let whisper_cli = media::find_whisper_cli()?;
+                let model = media::find_whisper_model()?;
+                let transcript = media::transcribe_audio_file(
+                    &app_for_task,
+                    &ffmpeg,
+                    &whisper_cli,
+                    &model,
+                    &output_path,
+                    &language,
+                )?;
+                serde_json::to_value(transcript)
+                    .map_err(|error| format!("无法序列化成片转写结果：{error}"))
+            })();
+            match transcription {
+                Ok(transcript) => result["transcription"] = transcript,
+                Err(error) => result["transcriptionUnavailable"] = serde_json::Value::String(error),
+            }
+        } else {
+            result["transcriptionUnavailable"] = serde_json::Value::String(
+                "本地语音转写最多支持 2 小时成片。".into()
+            );
+        }
+        Ok(result)
+    }).await.map_err(|error| format!("成片音频分析任务异常：{error}"))?
 }
 
 #[tauri::command]
@@ -692,6 +1051,28 @@ pub async fn render_execute_job(
         return Err("素材文件大小或修改时间已变化，请重新准备渲染任务。".into());
     }
     validate_source_bounds(&manifest.render_plan, &video_inputs, &audio_inputs)?;
+    let expected_subtitles = !json_array(&manifest.render_plan, "subtitles")?.is_empty();
+    let subtitle_input_path = match (&manifest.subtitle_input_path, &manifest.subtitle_input_snapshot) {
+        (Some(path), Some(expected_snapshot)) => {
+            let jobs_dir = jobs_dir.canonicalize()
+                .map_err(|error| format!("无法确认渲染任务目录：{error}"))?;
+            let canonical_path = path.canonicalize()
+                .map_err(|error| format!("SRT 字幕文件不存在：{error}"))?;
+            if canonical_path.parent() != Some(jobs_dir.as_path()) {
+                return Err("SRT 字幕文件不在允许的渲染任务目录中。".into());
+            }
+            let current_snapshot = snapshot_render_file(&canonical_path)?;
+            if &current_snapshot != expected_snapshot {
+                return Err("SRT 字幕文件已变化，请重新准备渲染任务。".into());
+            }
+            Some(canonical_path)
+        }
+        (None, None) => None,
+        _ => return Err("渲染任务字幕文件快照不完整。".into()),
+    };
+    if expected_subtitles != subtitle_input_path.is_some() {
+        return Err("Render Plan 字幕与渲染任务 SRT 文件不一致。".into());
+    }
     let compiled_graph = build_ffmpeg_filter_graph(&manifest.render_plan, &video_inputs, &audio_inputs)?;
     if compiled_graph.graph != manifest.filter_graph
         || compiled_graph.width != manifest.output_width
@@ -707,16 +1088,29 @@ pub async fn render_execute_job(
 
     let mut input_paths = manifest.video_input_paths.clone();
     input_paths.extend(manifest.audio_input_paths.clone());
+    if let Some(path) = subtitle_input_path.clone() {
+        input_paths.push(path);
+    }
     let filter_graph = manifest.filter_graph.clone();
     let output_path = manifest.output_path.clone();
+    let video_input_count = manifest.video_input_paths.len();
+    let audio_input_count = manifest.audio_input_paths.len();
     let include_audio = !validated_plan.audio_media_ids.is_empty();
+    let include_subtitles = subtitle_input_path.is_some();
     let ffmpeg_command_path = ffmpeg_path.clone();
     let output_result = tauri::async_runtime::spawn_blocking(move || {
         let mut command = Command::new(ffmpeg_command_path);
         command.arg("-hide_banner").arg("-loglevel").arg("error").arg("-nostdin").arg("-n");
-        for path in input_paths { command.arg("-noautorotate").arg("-i").arg(path); }
+        for path in input_paths { command.arg("-i").arg(path); }
         command.arg("-filter_complex").arg(filter_graph).arg("-map").arg("[vout]");
         if include_audio { command.arg("-map").arg("[aout]").arg("-c:a").arg("aac").arg("-b:a").arg("192k"); }
+        if include_subtitles {
+            let subtitle_input_index = video_input_count + audio_input_count;
+            command.arg("-map").arg(format!("{subtitle_input_index}:s:0"))
+                .arg("-c:s").arg("mov_text")
+                .arg("-metadata:s:s:0").arg("language=zho")
+                .arg("-disposition:s:0").arg("default");
+        }
         command.arg("-c:v").arg("libx264").arg("-preset").arg("medium")
             .arg("-crf").arg("20").arg("-pix_fmt").arg("yuv420p")
             .arg("-movflags").arg("+faststart").arg(output_path);
@@ -734,7 +1128,25 @@ pub async fn render_execute_job(
         None
     };
     let error_message = if output.status.success() && output_size_bytes.is_some() {
-        None
+        match media::probe_render_output(&manifest.output_path).and_then(|probe| {
+            validate_render_output(
+                &probe,
+                &manifest.render_plan,
+                manifest.output_width,
+                manifest.output_height,
+                manifest.output_frame_rate,
+                validated_plan.duration_ms,
+            )
+        }).and_then(|()| {
+            let actual_subtitles = media::render_output_has_subtitle(&manifest.output_path)?;
+            validate_subtitle_stream(expected_subtitles, actual_subtitles)
+        }).and_then(|()| media::verify_render_output_decodable(&manifest.output_path)) {
+            Ok(()) => None,
+            Err(error) => {
+                let _ = fs::remove_file(&manifest.output_path);
+                Some(format!("成片验收失败：{error}"))
+            }
+        }
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let tail = stderr.lines().rev().take(20).collect::<Vec<_>>();
@@ -748,6 +1160,7 @@ pub async fn render_execute_job(
         Some(message)
     };
 
+    let output_size_bytes = if error_message.is_none() { output_size_bytes } else { None };
     manifest.completed_at_ms = Some(current_time_ms());
     manifest.output_size_bytes = output_size_bytes;
     manifest.error_message = error_message.clone();
@@ -766,8 +1179,8 @@ pub async fn render_execute_job(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_ffmpeg_filter_graph, validate_output_file_name, validate_render_plan,
-        validate_request, PrepareRenderJobRequest,
+        build_ffmpeg_filter_graph, compile_srt, validate_output_file_name, validate_render_output,
+        validate_render_plan, validate_request, validate_subtitle_stream, PrepareRenderJobRequest,
     };
     use serde_json::json;
 
@@ -794,6 +1207,121 @@ mod tests {
             "subtitles": [],
             "transitions": []
         })
+    }
+
+    #[test]
+    fn validates_rendered_mp4_streams_dimensions_and_duration() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: Some(1920),
+            height: Some(1080),
+            frame_rate: Some(30.0),
+            video_codec: Some("h264".into()),
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
+            has_video: true,
+            has_audio: true,
+            format_name: Some("mov,mp4,m4a,3gp,3g2,mj2".into()),
+            probed_at_ms: 1,
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_ok());
+    }
+
+    #[test]
+    fn rejects_rendered_mp4_with_missing_audio_stream() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: Some(1920),
+            height: Some(1080),
+            frame_rate: Some(30.0),
+            video_codec: Some("h264".into()),
+            audio_codec: None,
+            sample_rate: None,
+            channels: None,
+            has_video: true,
+            has_audio: false,
+            format_name: Some("mp4".into()),
+            probed_at_ms: 1,
+        };
+        let error = validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).unwrap_err();
+        assert!(error.contains("缺少音频流"));
+    }
+
+    #[test]
+    fn rejects_rendered_mp4_with_incorrect_dimensions() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: Some(1280),
+            height: Some(720),
+            frame_rate: Some(30.0),
+            video_codec: Some("h264".into()),
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
+            has_video: true,
+            has_audio: true,
+            format_name: Some("mp4".into()),
+            probed_at_ms: 1,
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_err());
+    }
+
+    #[test]
+    fn rejects_rendered_file_without_video_stream() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: None,
+            height: None,
+            frame_rate: None,
+            video_codec: None,
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
+            has_video: false,
+            has_audio: true,
+            format_name: Some("mp4".into()),
+            probed_at_ms: 1,
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_err());
+    }
+
+    #[test]
+    fn rejects_rendered_mp4_with_incorrect_frame_rate() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(4_000),
+            width: Some(1920),
+            height: Some(1080),
+            frame_rate: Some(24.0),
+            video_codec: Some("h264".into()),
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
+            has_video: true,
+            has_audio: true,
+            format_name: Some("mp4".into()),
+            probed_at_ms: 1,
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_err());
+    }
+
+    #[test]
+    fn rejects_rendered_mp4_with_incorrect_duration() {
+        let probe = crate::media::MediaProbeSummary {
+            duration_ms: Some(2_000),
+            width: Some(1920),
+            height: Some(1080),
+            frame_rate: Some(30.0),
+            video_codec: Some("h264".into()),
+            audio_codec: Some("aac".into()),
+            sample_rate: Some(48_000),
+            channels: Some(2),
+            has_video: true,
+            has_audio: true,
+            format_name: Some("mp4".into()),
+            probed_at_ms: 1,
+        };
+        assert!(validate_render_output(&probe, &valid_plan(), 1920, 1080, 30.0, 4_000).is_err());
     }
 
     #[test]
@@ -836,12 +1364,108 @@ mod tests {
     }
 
     #[test]
-    fn rejects_subtitles_until_the_subtitle_filter_is_available() {
+    fn automatically_ducks_music_under_voiceover_but_keeps_effects_separate() {
         let mut plan = valid_plan();
-        plan["subtitles"] = json!([{"id":"subtitle-1","shotId":"shot-1","text":"hello","kind":"dialogue","startMs":0,"endMs":1000,"emphasis":false}]);
+        plan["audio"] = json!([
+            {
+                "id":"voice-1", "shotId":"shot-1", "mediaId":"audio-1",
+                "kind":"voiceover", "sourceStartMs":0, "sourceEndMs":4000,
+                "timelineStartMs":0, "durationMs":4000,
+                "gainDb":0, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
+            },
+            {
+                "id":"music-1", "shotId":"shot-1", "mediaId":"music-1",
+                "kind":"music", "sourceStartMs":0, "sourceEndMs":4000,
+                "timelineStartMs":0, "durationMs":4000,
+                "gainDb":-20, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
+            },
+            {
+                "id":"sfx-1", "shotId":"shot-1", "mediaId":"sfx-1",
+                "kind":"sound-effect", "sourceStartMs":0, "sourceEndMs":3000,
+                "timelineStartMs":1000, "durationMs":3000,
+                "gainDb":-8, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
+            }
+        ]);
+        plan["mediaIds"] = json!(["video-1", "audio-1", "music-1", "sfx-1"]);
+        let video = vec![test_input("video-1", "video")];
+        let audio = vec![
+            test_input("audio-1", "audio"),
+            test_input("music-1", "audio"),
+            test_input("sfx-1", "audio"),
+        ];
+
+        let compiled = build_ffmpeg_filter_graph(&plan, &video, &audio).expect("ducked audio graph");
+
+        assert!(compiled.graph.contains("sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350:makeup=1"));
+        assert!(compiled.graph.contains("[bedbus][speechbus]sidechaincompress"));
+        assert!(compiled.graph.contains("[effect0]"));
+        assert!(compiled.graph.contains("volume=-20.000dB"));
+        assert!(compiled.graph.contains("volume=-8.000dB"));
+    }
+
+    #[test]
+    fn does_not_apply_ducking_when_there_is_no_spoken_track() {
+        let mut plan = valid_plan();
+        plan["audio"][0]["kind"] = json!("music");
         let video = vec![test_input("video-1", "video")];
         let audio = vec![test_input("audio-1", "audio")];
-        assert!(build_ffmpeg_filter_graph(&plan, &video, &audio).is_err());
+
+        let compiled = build_ffmpeg_filter_graph(&plan, &video, &audio).expect("music-only graph");
+
+        assert!(!compiled.graph.contains("sidechaincompress"));
+        assert!(compiled.graph.contains("[bedbus]"));
+    }
+
+    #[test]
+    fn compiles_staggered_audio_clips_with_independent_fades_and_timeline_offsets() {
+        let mut plan = valid_plan();
+        plan["audio"] = json!([
+            {
+                "id":"voice-1", "shotId":"shot-1", "mediaId":"audio-1",
+                "kind":"voiceover", "sourceStartMs":0, "sourceEndMs":4000,
+                "timelineStartMs":0, "durationMs":4000,
+                "gainDb":0, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
+            },
+            {
+                "id":"music-1", "shotId":"shot-1", "mediaId":"music-1",
+                "kind":"music", "sourceStartMs":500, "sourceEndMs":3250,
+                "timelineStartMs":1250, "durationMs":2750,
+                "gainDb":-12, "fadeInMs":250, "fadeOutMs":500, "scriptLineIds":[]
+            }
+        ]);
+        plan["mediaIds"] = json!(["video-1", "audio-1", "music-1"]);
+        let video = vec![test_input("video-1", "video")];
+        let audio = vec![
+            test_input("audio-1", "audio"),
+            test_input("music-1", "audio"),
+        ];
+
+        let compiled = build_ffmpeg_filter_graph(&plan, &video, &audio).expect("filter graph");
+
+        assert!(compiled.graph.contains("amix=inputs=2"));
+        assert!(compiled.graph.contains("adelay=0:all=1[a0]"));
+        assert!(compiled.graph.contains("atrim=start=0.500:end=3.250"));
+        assert!(compiled.graph.contains("volume=-12.000dB"));
+        assert!(compiled.graph.contains("afade=t=in:st=0:d=0.250"));
+        assert!(compiled.graph.contains("afade=t=out:st=2.250:d=0.500"));
+        assert!(compiled.graph.contains("adelay=1250:all=1[a1]"));
+        assert!(compiled.graph.contains("apad=whole_dur=4.000,atrim=duration=4.000"));
+    }
+
+    #[test]
+    fn compiles_subtitle_cues_to_srt_and_requires_an_embedded_subtitle_stream() {
+        let mut plan = valid_plan();
+        plan["subtitles"] = json!([{
+            "id":"subtitle-1", "shotId":"shot-1", "text":"你好\n欢迎观看",
+            "kind":"dialogue", "startMs":0, "endMs":1000, "emphasis":false
+        }]);
+        let srt = compile_srt(&plan).expect("SRT compilation").expect("subtitle content");
+        assert!(srt.contains("00:00:00,000 --> 00:00:01,000"));
+        assert!(srt.contains("你好\n欢迎观看"));
+        assert!(!srt.contains("\\n"), "SRT must contain actual line breaks, not literal backslash-n sequences");
+        assert!(validate_subtitle_stream(true, true).is_ok());
+        assert!(validate_subtitle_stream(true, false).is_err());
+        assert!(validate_subtitle_stream(false, true).is_err());
     }
 
     #[test]
@@ -863,10 +1487,29 @@ mod tests {
     }
 
     #[test]
+    fn identifies_when_render_plan_has_no_audio_track() {
+        let mut plan = valid_plan();
+        plan["audio"] = json!([]);
+        plan["mediaIds"] = json!(["video-1"]);
+        let validated = validate_render_plan(&plan).expect("valid silent plan");
+        assert!(validated.audio_media_ids.is_empty());
+        assert_eq!(validated.video_media_ids, vec!["video-1"]);
+    }
+
+    #[test]
     fn rejects_track_clips_that_reference_unknown_shots() {
         let mut plan = valid_plan();
         plan["video"][0]["shotId"] = json!("missing-shot");
         assert!(validate_render_plan(&plan).is_err());
+    }
+
+    #[test]
+    fn rejects_audio_gain_outside_supported_mixing_range() {
+        for gain in [-61.0, 13.0] {
+            let mut plan = valid_plan();
+            plan["audio"][0]["gainDb"] = json!(gain);
+            assert!(validate_render_plan(&plan).is_err(), "accepted gain {gain}");
+        }
     }
 
     #[test]
@@ -898,4 +1541,11 @@ mod tests {
         };
         assert!(validate_request(&invalid).is_err());
     }
+    #[test]
+    fn encodes_review_frame_bytes_as_base64() {
+        assert_eq!(encode_review_frame(b"f"), "Zg==");
+        assert_eq!(encode_review_frame(b"fo"), "Zm8=");
+        assert_eq!(encode_review_frame(b"foo"), "Zm9v");
+    }
+
 }

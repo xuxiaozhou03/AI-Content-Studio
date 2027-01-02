@@ -47,6 +47,14 @@ export interface MediaSilenceSegment {
   endMs: number;
 }
 
+export interface RenderOutputAudioAnalysis {
+  hasAudio: boolean;
+  message?: string;
+  audioAnalysis?: MediaAudioAnalysisSummary;
+  transcription?: MediaTranscriptionSummary;
+  transcriptionUnavailable?: string;
+}
+
 export interface MediaAudioAnalysisSummary {
   silenceThresholdDb: number;
   minimumSilenceMs: number;
@@ -149,6 +157,19 @@ export interface MediaAssetSummary {
   qualityAnalysis?: MediaQualityAnalysisSummary | null;
   shotUnderstanding?: MediaShotUnderstandingSummary | null;
   shots?: MediaShotRecord[];
+  source?: MediaAssetSource | null;
+}
+
+export interface MediaAssetSource {
+  provider: "pexels" | "pixabay";
+  providerAssetId: string;
+  sourcePageUrl: string;
+  creatorName?: string | null;
+  creatorUrl?: string | null;
+  licenseName: string;
+  licenseUrl: string;
+  searchQuery: string;
+  downloadedAtMs: number;
 }
 
 export interface MediaImportResult {
@@ -404,6 +425,59 @@ export async function importProjectMedia(projectId: string): Promise<MediaImport
 }
 
 
+
+export async function downloadAndImportOnlineVideo(
+  projectId: string,
+  asset: {
+    id: string;
+    provider: "pexels" | "pixabay";
+    downloadUrl: string | null;
+    pageUrl: string;
+    creatorName: string | null;
+    creatorUrl: string | null;
+    licenseName: string;
+    licenseUrl: string;
+    searchQuery: string;
+  },
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("在线素材下载与入库仅在桌面应用中可用。");
+  }
+  if (!asset.downloadUrl) {
+    throw new Error("该候选没有可用的 MP4 下载文件。");
+  }
+  return invoke<MediaAssetSummary>("runtime_download_and_import_online_video", {
+    request: {
+      projectId,
+      provider: asset.provider,
+      providerAssetId: asset.id,
+      downloadUrl: asset.downloadUrl,
+      sourcePageUrl: asset.pageUrl,
+      creatorName: asset.creatorName,
+      creatorUrl: asset.creatorUrl,
+      licenseName: asset.licenseName,
+      licenseUrl: asset.licenseUrl,
+      searchQuery: asset.searchQuery,
+    },
+  });
+}
+
+
+export async function generateProjectVoiceover(
+  projectId: string,
+  text: string,
+  voice = "marin",
+  instructions = "Read the supplied text aloud exactly as written. Do not add, omit, or paraphrase words. Use natural, clear Mandarin Chinese narration with a steady, conversational pace.",
+): Promise<MediaAssetSummary> {
+  if (!isTauri()) {
+    throw new Error("AI 旁白生成仅在桌面应用中可用。");
+  }
+  return invoke<MediaAssetSummary>("runtime_generate_speech", {
+    request: { projectId, text, voice, instructions },
+  });
+}
+
+
 export async function prepareProjectRenderJob(
   projectId: string,
   renderPlan: RenderPlan,
@@ -414,6 +488,28 @@ export async function prepareProjectRenderJob(
   }
   return invoke<PreparedRenderJob>("render_prepare_job", {
     request: { projectId, renderPlan, outputFileName },
+  });
+}
+
+export async function analyzeProjectRenderOutputAudio(
+  jobId: string,
+): Promise<RenderOutputAudioAnalysis> {
+  if (!isTauri()) {
+    throw new Error("成片音频审查仅在桌面应用中可用。");
+  }
+  return invoke<RenderOutputAudioAnalysis>("render_analyze_output_audio", { jobId });
+}
+
+export async function sampleProjectRenderOutputFrames(
+  jobId: string,
+  frameCount = 8,
+): Promise<MediaSceneThumbnailSummary[]> {
+  if (!isTauri()) {
+    throw new Error("成片抽帧仅在桌面应用中可用。");
+  }
+  return invoke<MediaSceneThumbnailSummary[]>("render_sample_output_frames", {
+    jobId,
+    frameCount,
   });
 }
 

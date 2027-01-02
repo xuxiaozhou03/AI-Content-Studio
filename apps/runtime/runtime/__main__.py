@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .agent import AgentError, list_providers, run_agent
 from .media_understanding import run_media_understanding
+from .online_assets import download_online_video_asset, search_online_video_assets
+from .speech import generate_speech
 
 VERSION = "0.1.0"
 CONTRACT_VERSION = "1.0.0"
@@ -57,7 +59,7 @@ class RuntimeHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self._authorized():
             return
-        if self.path not in {"/v1/agent/run", "/v1/media/understand"}:
+        if self.path not in {"/v1/agent/run", "/v1/media/understand", "/v1/assets/search", "/v1/assets/download", "/v1/speech/generate"}:
             self._send_json(404, {"error": {"code": "not_found", "message": "接口不存在。"}})
             return
 
@@ -77,6 +79,12 @@ class RuntimeHandler(BaseHTTPRequestHandler):
             result = (
                 run_media_understanding(payload)
                 if self.path == "/v1/media/understand"
+                else generate_speech(payload)
+                if self.path == "/v1/speech/generate"
+                else search_online_video_assets(payload)
+                if self.path == "/v1/assets/search"
+                else download_online_video_asset(payload)
+                if self.path == "/v1/assets/download"
                 else run_agent(payload)
             )
         except (UnicodeDecodeError, json.JSONDecodeError):

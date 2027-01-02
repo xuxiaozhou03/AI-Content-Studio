@@ -40,3 +40,19 @@ export function buildMediaShotRanges(
       : [];
   });
 }
+
+
+/**
+ * Bound automatic multi-modal analysis cost while preserving source-timeline order.
+ * Longer ranges are prioritized because they contain more usable temporal evidence.
+ */
+export function selectLongestMediaShotRanges(
+  ranges: MediaShotRange[],
+  limit = 8,
+): MediaShotRange[] {
+  if (!Number.isSafeInteger(limit) || limit <= 0) return [];
+  return [...ranges]
+    .sort((left, right) => right.durationMs - left.durationMs || left.startMs - right.startMs)
+    .slice(0, limit)
+    .sort((left, right) => left.startMs - right.startMs);
+}

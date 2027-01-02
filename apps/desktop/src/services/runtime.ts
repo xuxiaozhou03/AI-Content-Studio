@@ -7,6 +7,8 @@ import {
   type AgentRuntimeError,
   type MediaUnderstandingRequest,
   type MediaUnderstandingResponse,
+  type OnlineVideoAssetSearchRequest,
+  type OnlineVideoAssetSearchResponse,
   type RuntimeCommandResult,
   type RuntimeStatus,
 } from "@studio/contracts";
@@ -56,6 +58,17 @@ export async function understandMediaFrames(
     throw new Error("镜头语义理解仅在桌面应用中可用。");
   }
   return invoke<MediaUnderstandingResponse | AgentRuntimeError>("runtime_media_understand", {
+    request,
+  });
+}
+
+export async function searchOnlineVideoAssets(
+  request: OnlineVideoAssetSearchRequest,
+): Promise<OnlineVideoAssetSearchResponse> {
+  if (!isTauri()) {
+    throw new Error("在线素材搜索仅在桌面应用中可用。");
+  }
+  return invoke<OnlineVideoAssetSearchResponse>("runtime_search_online_video_assets", {
     request,
   });
 }

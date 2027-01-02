@@ -83,6 +83,7 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
         clip.source.sourceEndMs <= clip.source.sourceStartMs ||
         !isFinitePositive(clip.durationMs) ||
         !Number.isFinite(clip.gainDb) ||
+        clip.gainDb < -60 || clip.gainDb > 12 ||
         !Number.isFinite(clip.fadeInMs) ||
         !Number.isFinite(clip.fadeOutMs) ||
         clip.fadeInMs < 0 || clip.fadeOutMs < 0 ||
@@ -104,9 +105,86 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
     });
   }
 
+  // Turn an explicitly requested audio crossfade into a real overlap:
+  // the incoming clip is pre-lapped by the transition duration, while the
+  // outgoing clip fades out at the cut. FFmpeg's amix then blends both.
+  const shotById = new Map(sequence.shots.map((shot) => [shot.shotId, shot]));
+  for (const transition of sequence.transitions) {
+    if (transition.audioType !== "crossfade") continue;
+    const fadeMs = Math.round(transition.durationSeconds * 1000);
+    const fromShot = shotById.get(transition.fromShotId);
+    const toShot = shotById.get(transition.toShotId);
+    if (!Number.isFinite(fadeMs) || fadeMs <= 0 || !fromShot || !toShot) {
+      issues.push(`音频 Crossfade ${transition.id} 缺少有效时长或相邻镜头。`);
+      continue;
+    }
+    const boundaryMs = fromShot.timelineStartMs + fromShot.durationMs;
+    if (Math.abs(boundaryMs - toShot.timelineStartMs) > 2 || boundaryMs < fadeMs) {
+      issues.push(`音频 Crossfade ${transition.id} 的时间线边界不足以安全预卷。`);
+      continue;
+    }
+    // Spoken content is deliberately excluded: voiceover/dialogue must not be
+    // pre-lapped or faded across a script boundary, which can repeat or truncate
+    // words. Crossfade applies only to non-verbal beds and effects.
+    const isSpoken = (kind: RenderPlanAudioClip["kind"]) =>
+      kind === "voiceover" || kind === "dialogue";
+    const outgoing = audio.filter((clip) =>
+      !isSpoken(clip.kind) &&
+      clip.shotId === transition.fromShotId &&
+      Math.abs(clip.timelineStartMs + clip.durationMs - boundaryMs) <= 2,
+    );
+    const incoming = audio.filter((clip) =>
+      !isSpoken(clip.kind) &&
+      clip.shotId === transition.toShotId &&
+      Math.abs(clip.timelineStartMs - toShot.timelineStartMs) <= 2,
+    );
+    // A transition may sit between two spoken lines with no music/effects.
+    // In that case keep speech on its original timing and do not fail the plan.
+    if (outgoing.length === 0 && incoming.length === 0) continue;
+    const kinds = new Set([...outgoing, ...incoming].map((clip) => clip.kind));
+    let paired = 0;
+    for (const kind of kinds) {
+      const fromClips = outgoing.filter((clip) => clip.kind === kind);
+      const toClips = incoming.filter((clip) => clip.kind === kind);
+      if (fromClips.length !== toClips.length) {
+        issues.push(`音频 Crossfade ${transition.id} 的 ${kind} 轨道无法一一配对。`);
+        continue;
+      }
+      for (let index = 0; index < fromClips.length; index += 1) {
+        const outClip = fromClips[index]!;
+        const inClip = toClips[index]!;
+        if (inClip.sourceStartMs < fadeMs || inClip.durationMs + fadeMs <= 0) {
+          issues.push(`音频 Crossfade ${transition.id} 的入场素材没有足够的前置源音频。`);
+          continue;
+        }
+        outClip.fadeOutMs = Math.max(outClip.fadeOutMs, fadeMs);
+        if (outClip.fadeInMs + outClip.fadeOutMs > outClip.durationMs) {
+          issues.push(`音频 Crossfade ${transition.id} 的出场淡入与淡出时长冲突。`);
+          continue;
+        }
+        inClip.sourceStartMs -= fadeMs;
+        inClip.timelineStartMs -= fadeMs;
+        inClip.durationMs += fadeMs;
+        inClip.fadeInMs = Math.max(inClip.fadeInMs, fadeMs);
+        if (inClip.fadeInMs + inClip.fadeOutMs > inClip.durationMs) {
+          issues.push(`音频 Crossfade ${transition.id} 的入场淡入与淡出时长冲突。`);
+          continue;
+        }
+        paired += 1;
+      }
+    }
+    if (paired === 0) issues.push(`音频 Crossfade ${transition.id} 没有找到可衔接的相邻音频片段。`);
+  }
+
   for (const cue of sequence.subtitles) {
     if (!cue.text.trim()) {
       issues.push(`Subtitle ${cue.id} 没有文本内容。`);
+      continue;
+    }
+    if (!Number.isFinite(cue.startMs) || !Number.isFinite(cue.endMs) ||
+        cue.startMs < 0 || cue.endMs <= cue.startMs ||
+        cue.endMs > sequence.durationMs + 2) {
+      issues.push(`Subtitle ${cue.id} 的时间范围超出成片时间线。`);
       continue;
     }
     subtitles.push({
@@ -116,17 +194,14 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
   }
 
   for (const transition of sequence.transitions) {
-    if (!["cut", "match-cut"].includes(transition.visualType) || transition.durationSeconds !== 0) {
+    if (!["cut", "match-cut"].includes(transition.visualType) ||
+        (transition.durationSeconds !== 0 && transition.audioType !== "crossfade")) {
       issues.push(`当前首版渲染仅支持硬切/Match Cut，转场 ${transition.id} 需要后续转场引擎。`);
     }
-    if (transition.audioType === "crossfade") {
-      issues.push(`当前首版渲染尚不支持音频 Crossfade：${transition.id}。`);
+    if (transition.audioType === "crossfade" && transition.durationSeconds <= 0) {
+      issues.push(`音频 Crossfade ${transition.id} 必须设置正数时长。`);
     }
   }
-  if (subtitles.length > 0) {
-    issues.push("当前首版 FFmpeg Worker 尚未支持 Subtitle 烧录。");
-  }
-
   const uniqueIssues = [...new Set(issues)];
   if (uniqueIssues.length > 0 || !sequence.compositionComplete) {
     return { ok: false, issues: uniqueIssues.length ? uniqueIssues : ["Composition 尚未完整。"] };

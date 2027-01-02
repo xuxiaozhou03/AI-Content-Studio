@@ -93,6 +93,23 @@ describe("Shot composition", () => {
     );
   });
 
+  it("rejects audio gain outside the supported mixing range", () => {
+    const composition = createShotCompositionPlan({
+      shotId: "shot-gain",
+      script: "",
+      visualSearchIntent: "城市街景",
+      audioDescription: "背景音乐",
+      subtitleText: "",
+      durationMs: 4000,
+    });
+    composition.audio[0]!.source = {
+      kind: "media", mediaId: "music-1", sourceStartMs: 0, sourceEndMs: 4000,
+    };
+    composition.audio[0]!.gainDb = 13;
+
+    expect(getShotCompositionIssues(composition)).toContain("声音片段时间或音量参数无效");
+  });
+
   it("reports no blocking issues when all visual and audio sources are resolved", () => {
     const composition: ShotComposition = {
       schemaVersion: 2,

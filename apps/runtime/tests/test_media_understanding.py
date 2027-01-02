@@ -212,6 +212,18 @@ class MediaUnderstandingExecutionTests(unittest.TestCase):
                     run_media_understanding(payload)
         self.assertEqual(raised.exception.code, "invalid_temporal_segment")
 
+    def test_final_render_review_prompt_limits_claims_to_sampled_frames(self) -> None:
+        from runtime.media_understanding import _system_instruction
+
+        prompt = _system_instruction(
+            "[FINAL_RENDER_REVIEW]脚本：开场是人物走进办公室。"
+        )
+        self.assertIn("最终渲染成片", prompt)
+        self.assertIn("[confirmed]", prompt)
+        self.assertIn("[possible]", prompt)
+        self.assertIn("temporalSegments 必须为空数组", prompt)
+        self.assertIn("不得", prompt)
+
     def test_rejects_invalid_narrative_role(self) -> None:
         payload = valid_payload()
         analysis = {

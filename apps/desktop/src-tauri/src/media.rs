@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::{
     env,
+    io::Read,
     fs::{self, File},
     io::Write,
     path::PathBuf,
@@ -39,23 +40,25 @@ struct MediaAssetRecord {
     shot_understanding: Option<MediaShotUnderstandingSummary>,
     #[serde(default)]
     shots: Vec<MediaShotRecord>,
+    #[serde(default)]
+    source: Option<MediaAssetSource>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaProbeSummary {
-    duration_ms: Option<u64>,
-    width: Option<u32>,
-    height: Option<u32>,
-    frame_rate: Option<f64>,
-    video_codec: Option<String>,
-    audio_codec: Option<String>,
-    sample_rate: Option<u32>,
-    channels: Option<u32>,
-    has_video: bool,
-    has_audio: bool,
-    format_name: Option<String>,
-    probed_at_ms: u64,
+    pub(crate) duration_ms: Option<u64>,
+    pub(crate) width: Option<u32>,
+    pub(crate) height: Option<u32>,
+    pub(crate) frame_rate: Option<f64>,
+    pub(crate) video_codec: Option<String>,
+    pub(crate) audio_codec: Option<String>,
+    pub(crate) sample_rate: Option<u32>,
+    pub(crate) channels: Option<u32>,
+    pub(crate) has_video: bool,
+    pub(crate) has_audio: bool,
+    pub(crate) format_name: Option<String>,
+    pub(crate) probed_at_ms: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -312,6 +315,20 @@ pub struct MediaShotRecord {
     confirmed_action_segments: Vec<MediaConfirmedActionSegment>,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaAssetSource {
+    pub(crate) provider: String,
+    pub(crate) provider_asset_id: String,
+    pub(crate) source_page_url: String,
+    pub(crate) creator_name: Option<String>,
+    pub(crate) creator_url: Option<String>,
+    pub(crate) license_name: String,
+    pub(crate) license_url: String,
+    pub(crate) search_query: String,
+    pub(crate) downloaded_at_ms: u64,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaAssetSummary {
@@ -330,6 +347,7 @@ pub struct MediaAssetSummary {
     quality_analysis: Option<MediaQualityAnalysisSummary>,
     shot_understanding: Option<MediaShotUnderstandingSummary>,
     shots: Vec<MediaShotRecord>,
+    source: Option<MediaAssetSource>,
 }
 
 #[derive(Serialize)]
@@ -456,6 +474,7 @@ fn summarize_media_asset(record: &MediaAssetRecord) -> MediaAssetSummary {
         quality_analysis: record.quality_analysis.clone(),
         shot_understanding: record.shot_understanding.clone(),
         shots: record.shots.clone(),
+        source: record.source.clone(),
     }
 }
 
@@ -533,13 +552,86 @@ fn parse_u32(value: Option<&serde_json::Value>) -> Option<u32> {
         .or_else(|| value_as_text(value).and_then(|value| value.parse::<u32>().ok()))
 }
 
+pub(crate) fn probe_render_output(path: &PathBuf) -> Result<MediaProbeSummary, String> {
+    let ffprobe = find_ffprobe()?;
+    probe_media_file(&ffprobe, path)
+}
+
+pub(crate) fn render_output_has_subtitle(path: &PathBuf) -> Result<bool, String> {
+    let ffprobe = find_ffprobe()?;
+    let output = Command::new(ffprobe)
+        .args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "json"])
+        .arg(path)
+        .output()
+        .map_err(|error| format!("无法启动 ffprobe 字幕流检查：{error}"))?;
+    if !output.status.success() {
+        return Err("ffprobe 无法检查成片字幕流。".into());
+    }
+    if output.stdout.len() > MAX_FFPROBE_OUTPUT_BYTES {
+        return Err("成片流信息超过 1 MB 安全限制。".into());
+    }
+    let result: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("ffprobe 字幕流信息不是有效 JSON：{error}"))?;
+    let streams = result.get("streams").and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "ffprobe 未返回成片流信息。".to_string())?;
+    Ok(streams.iter().any(|stream| {
+        value_as_text(stream.get("codec_type")) == Some("subtitle")
+    }))
+}
+
+pub(crate) fn verify_render_output_decodable(path: &PathBuf) -> Result<(), String> {
+    let ffmpeg = find_ffmpeg()?;
+    let output = Command::new(ffmpeg)
+        .args(["-hide_banner", "-v", "error", "-xerror", "-nostdin", "-i"])
+        .arg(path)
+        .args(["-map", "0:v?", "-map", "0:a?", "-f", "null", "-"])
+        .output()
+        .map_err(|error| format!("无法启动 FFmpeg 完整解码验收：{error}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let details = stderr.lines().rev().take(12).collect::<Vec<_>>();
+    let details = details.into_iter().rev().collect::<Vec<_>>().join("\n");
+    if details.is_empty() {
+        Err(format!("FFmpeg 完整解码验收失败，退出码：{:?}", output.status.code()))
+    } else {
+        Err(format!("FFmpeg 无法完整解码成片：{details}"))
+    }
+}
+
+fn has_quarter_turn_rotation(stream: &serde_json::Value) -> Result<bool, String> {
+    let side_data_rotation = stream
+        .get("side_data_list")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| items.iter().find_map(|item| item.get("rotation").and_then(serde_json::Value::as_f64)));
+    let legacy_rotation = stream
+        .get("tags")
+        .and_then(|tags| tags.get("rotate"))
+        .and_then(|value| value.as_str().and_then(|text| text.parse::<f64>().ok()).or_else(|| value.as_f64()));
+    let Some(rotation) = side_data_rotation.or(legacy_rotation) else {
+        return Ok(false);
+    };
+    if !rotation.is_finite() {
+        return Err("视频旋转元数据无效，无法安全计算画面裁切尺寸。".into());
+    }
+    let normalized = rotation.rem_euclid(360.0);
+    let quarter_turns = (normalized / 90.0).round();
+    let nearest_right_angle = quarter_turns * 90.0;
+    let angular_error = (normalized - nearest_right_angle).abs().min((normalized - nearest_right_angle + 360.0).abs());
+    if angular_error > 1.0 {
+        return Err(format!("暂不支持非 90 度倍数的视频旋转元数据（{rotation:.2}°）；请先在外部将素材方向归一化。"));
+    }
+    Ok((quarter_turns as i32).rem_euclid(2) == 1)
+}
+
 fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSummary, String> {
     let output = Command::new(ffprobe)
         .args([
             "-v",
             "error",
             "-show_entries",
-            "format=duration,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,sample_rate,channels,duration",
+            "format=duration,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,sample_rate,channels,duration:stream_tags=rotate:stream_side_data=rotation",
             "-of",
             "json",
         ])
@@ -574,12 +666,23 @@ fn probe_media_file(ffprobe: &PathBuf, path: &PathBuf) -> Result<MediaProbeSumma
         .filter_map(|stream| parse_seconds_ms(stream.get("duration")))
         .max();
     let format = result.get("format");
+    let (width, height) = if let Some(video_stream) = video {
+        let width = parse_u32(video_stream.get("width"));
+        let height = parse_u32(video_stream.get("height"));
+        if has_quarter_turn_rotation(video_stream)? {
+            (height, width)
+        } else {
+            (width, height)
+        }
+    } else {
+        (None, None)
+    };
 
     Ok(MediaProbeSummary {
         duration_ms: parse_seconds_ms(format.and_then(|value| value.get("duration")))
             .or(stream_duration),
-        width: video.and_then(|stream| parse_u32(stream.get("width"))),
-        height: video.and_then(|stream| parse_u32(stream.get("height"))),
+        width,
+        height,
         frame_rate: video
             .and_then(|stream| parse_rational(stream.get("avg_frame_rate")))
             .or_else(|| video.and_then(|stream| parse_rational(stream.get("r_frame_rate")))),
@@ -864,7 +967,7 @@ fn parse_audio_silence_segments(log: &str, duration_ms: Option<u64>) -> Vec<Medi
     segments
 }
 
-fn analyze_audio_file(
+pub(crate) fn analyze_audio_file(
     ffmpeg: &PathBuf,
     path: &PathBuf,
     duration_ms: Option<u64>,
@@ -957,7 +1060,7 @@ const MAX_TRANSCRIPTION_WAV_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_TRANSCRIPTION_JSON_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_TRANSCRIPTION_SEGMENTS: usize = 20_000;
 
-fn find_whisper_cli() -> Result<PathBuf, String> {
+pub(crate) fn find_whisper_cli() -> Result<PathBuf, String> {
     if let Some(configured) = env::var_os("AI_CONTENT_STUDIO_WHISPER_CLI") {
         let path = PathBuf::from(configured);
         if path.is_file() {
@@ -996,7 +1099,7 @@ fn find_whisper_cli() -> Result<PathBuf, String> {
     )
 }
 
-fn find_whisper_model() -> Result<PathBuf, String> {
+pub(crate) fn find_whisper_model() -> Result<PathBuf, String> {
     let configured = env::var_os("AI_CONTENT_STUDIO_WHISPER_MODEL").ok_or_else(|| {
         "未配置 Whisper 模型。请设置 AI_CONTENT_STUDIO_WHISPER_MODEL 指向本地 GGML 模型文件。"
             .to_string()
@@ -1098,7 +1201,7 @@ fn parse_whisper_transcription(
     })
 }
 
-fn transcribe_audio_file(
+pub(crate) fn transcribe_audio_file(
     app: &tauri::AppHandle,
     ffmpeg: &PathBuf,
     whisper_cli: &PathBuf,
@@ -2180,6 +2283,7 @@ pub fn media_import_files(
             quality_analysis: None,
             shot_understanding: None,
             shots: Vec::new(),
+            source: None,
         });
         imported_count += 1;
     }
@@ -2201,6 +2305,186 @@ pub fn media_import_files(
         skipped_count,
         cancelled,
     })
+}
+
+
+pub(crate) fn import_downloaded_online_asset(
+    app: &tauri::AppHandle,
+    project_id: &str,
+    downloaded_path: &PathBuf,
+    source: MediaAssetSource,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim();
+    if project_id.is_empty() || project_id.len() > 256 {
+        return Err("项目标识无效。".into());
+    }
+    let valid_provider_metadata = match source.provider.as_str() {
+        "pexels" => {
+            source.source_page_url.starts_with("https://www.pexels.com/video/")
+                && source.license_name == "Pexels License"
+                && source.license_url == "https://www.pexels.com/license/"
+                && source.creator_url.as_ref().is_none_or(|value| value.starts_with("https://www.pexels.com/"))
+        }
+        "pixabay" => {
+            source.source_page_url.starts_with("https://pixabay.com/videos/")
+                && source.license_name == "Pixabay Content License"
+                && source.license_url == "https://pixabay.com/service/license-summary/"
+                && source.creator_url.as_ref().is_none_or(|value| value.starts_with("https://pixabay.com/users/"))
+        }
+        _ => false,
+    };
+    if !valid_provider_metadata
+        || source.provider_asset_id.trim().is_empty()
+        || source.provider_asset_id.len() > 64
+        || source.search_query.trim().is_empty()
+        || source.search_query.chars().count() > 180
+        || source.creator_name.as_ref().is_some_and(|value| value.len() > 256)
+        || source.creator_url.as_ref().is_some_and(|value| value.len() > 2048)
+    {
+        return Err("在线素材来源或许可信息无效，未加入素材库。".into());
+    }
+
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("无法定位应用数据目录：{error}"))?;
+    let online_assets_dir = app_data.join("online-assets");
+    let canonical_directory = online_assets_dir.canonicalize()
+        .map_err(|error| format!("在线素材下载目录不存在：{error}"))?;
+    let canonical_file = downloaded_path.canonicalize()
+        .map_err(|error| format!("无法定位已下载的视频文件：{error}"))?;
+    if !canonical_file.starts_with(&canonical_directory)
+        || !canonical_file.is_file()
+        || canonical_file.extension().and_then(|value| value.to_str()) != Some("mp4")
+    {
+        return Err("下载文件不在应用的在线素材目录中，或不是 MP4 文件。".into());
+    }
+    let metadata = fs::metadata(&canonical_file)
+        .map_err(|error| format!("无法读取下载文件信息：{error}"))?;
+    if metadata.len() < 12 || metadata.len() > 350 * 1024 * 1024 {
+        return Err("下载文件大小不符合在线素材安全限制。".into());
+    }
+    let mut header = [0_u8; 64];
+    let mut file = File::open(&canonical_file)
+        .map_err(|error| format!("无法验证下载文件：{error}"))?;
+    let header_len = file.read(&mut header)
+        .map_err(|error| format!("无法验证下载文件：{error}"))?;
+    if header_len < 12 || !header[..header_len].windows(4).any(|part| part == b"ftyp") {
+        return Err("下载文件不是有效的 MP4 视频。".into());
+    }
+
+    let mut snapshot = load_media_library(app)?;
+    if let Some(existing) = snapshot.assets.iter().find(|asset| {
+        asset.project_id == project_id
+            && asset.source.as_ref().is_some_and(|item| {
+                item.provider == source.provider
+                    && item.provider_asset_id == source.provider_asset_id
+            })
+    }) {
+        let summary = summarize_media_asset(existing);
+        let _ = fs::remove_file(&canonical_file);
+        return Ok(summary);
+    }
+
+    let imported_at_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(u64::MAX as u128) as u64;
+    let provider_label = if source.provider == "pixabay" { "Pixabay" } else { "Pexels" };
+    let name = format!("{provider_label}-{}.mp4", source.provider_asset_id);
+    let record = MediaAssetRecord {
+        id: Uuid::new_v4().to_string(),
+        project_id: project_id.to_string(),
+        name,
+        path: canonical_file,
+        kind: "video".into(),
+        extension: "mp4".into(),
+        size_bytes: metadata.len(),
+        imported_at_ms,
+        probe: None,
+        scene_analysis: None,
+        audio_analysis: None,
+        transcription: None,
+        quality_analysis: None,
+        shot_understanding: None,
+        shots: Vec::new(),
+        source: Some(source),
+    };
+    let summary = summarize_media_asset(&record);
+    snapshot.assets.push(record);
+    save_media_library(app, &snapshot)?;
+    Ok(summary)
+}
+
+
+pub(crate) fn import_generated_audio_asset(
+    app: &tauri::AppHandle,
+    project_id: &str,
+    generated_path: &PathBuf,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim();
+    if project_id.is_empty() || project_id.len() > 256 {
+        return Err("项目标识无效。".into());
+    }
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("无法定位应用数据目录：{error}"))?;
+    let generated_dir = app_data.join("generated-audio");
+    let canonical_dir = generated_dir.canonicalize()
+        .map_err(|error| format!("配音输出目录不存在：{error}"))?;
+    let canonical_file = generated_path.canonicalize()
+        .map_err(|error| format!("无法定位生成的配音文件：{error}"))?;
+    if !canonical_file.starts_with(&canonical_dir)
+        || !canonical_file.is_file()
+        || canonical_file.extension().and_then(|value| value.to_str()) != Some("wav")
+    {
+        return Err("生成的配音文件不在允许的音频目录中。".into());
+    }
+    let metadata = fs::metadata(&canonical_file)
+        .map_err(|error| format!("无法读取生成音频文件状态：{error}"))?;
+    if metadata.len() < 44 || metadata.len() > 15 * 1024 * 1024 {
+        return Err("生成的配音文件大小无效或超过 15 MB。".into());
+    }
+    let mut header = [0_u8; 12];
+    let mut file = File::open(&canonical_file)
+        .map_err(|error| format!("无法验证生成音频文件：{error}"))?;
+    file.read_exact(&mut header)
+        .map_err(|error| format!("生成音频文件头不完整：{error}"))?;
+    if &header[..4] != b"RIFF" || &header[8..12] != b"WAVE" {
+        return Err("语音服务返回内容不是有效 WAV 音频。".into());
+    }
+    let ffprobe = find_ffprobe()?;
+    let probe = probe_media_file(&ffprobe, &canonical_file)?;
+    if !probe.has_audio || probe.has_video || probe.duration_ms.unwrap_or(0) == 0 {
+        return Err("生成的配音未通过音频流探测。".into());
+    }
+    let imported_at_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(u64::MAX as u128) as u64;
+    let id = Uuid::new_v4().to_string();
+    let record = MediaAssetRecord {
+        id: id.clone(),
+        project_id: project_id.to_string(),
+        name: format!("AI 配音-{}.wav", &id[..8]),
+        path: canonical_file,
+        kind: "audio".into(),
+        extension: "wav".into(),
+        size_bytes: metadata.len(),
+        imported_at_ms,
+        probe: Some(probe),
+        scene_analysis: None,
+        audio_analysis: None,
+        transcription: None,
+        quality_analysis: None,
+        shot_understanding: None,
+        shots: Vec::new(),
+        source: None,
+    };
+    let summary = summarize_media_asset(&record);
+    let mut snapshot = load_media_library(app)?;
+    snapshot.assets.push(record);
+    save_media_library(app, &snapshot)?;
+    Ok(summary)
 }
 
 
@@ -2264,9 +2548,33 @@ pub(crate) fn resolve_render_inputs(
 #[cfg(test)]
 mod media_analysis_tests {
     use super::{
-        encode_base64, is_safe_thumbnail_file_name, parse_audio_silence_segments,
+        encode_base64, has_quarter_turn_rotation, is_safe_thumbnail_file_name, parse_audio_silence_segments,
         parse_audio_volume, parse_whisper_transcription, sample_scene_indices,
     };
+
+    #[test]
+    fn detects_display_matrix_quarter_turn_rotation() {
+        let clockwise = serde_json::json!({
+            "side_data_list": [{"side_data_type":"Display Matrix","rotation":-90.0}]
+        });
+        assert_eq!(has_quarter_turn_rotation(&clockwise), Ok(true));
+
+        let half_turn = serde_json::json!({
+            "side_data_list": [{"side_data_type":"Display Matrix","rotation":180.0}]
+        });
+        assert_eq!(has_quarter_turn_rotation(&half_turn), Ok(false));
+
+        let no_rotation = serde_json::json!({"width":1920,"height":1080});
+        assert_eq!(has_quarter_turn_rotation(&no_rotation), Ok(false));
+    }
+
+    #[test]
+    fn rejects_non_quarter_turn_display_rotation() {
+        let rotated = serde_json::json!({
+            "side_data_list": [{"side_data_type":"Display Matrix","rotation":12.5}]
+        });
+        assert!(has_quarter_turn_rotation(&rotated).is_err());
+    }
 
     #[test]
     fn samples_all_scene_indices_when_under_limit() {

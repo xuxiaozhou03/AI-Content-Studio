@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   CheckCircle2,
   Clapperboard,
@@ -11,13 +12,24 @@ import {
 import { ScriptStudio } from "../script-studio/ScriptStudio";
 import type {
   MediaUnderstandingAnalysis,
+  MediaUnderstandingResponse,
   PreparedRenderJob,
   RenderExecutionResult,
+  RenderPlan,
+  OnlineVideoAsset,
+  OnlineVideoAssetSearchResponse,
 } from "@studio/contracts";
+import { resolveShotComposition } from "../script-studio/model";
 import type { ScriptDocument } from "../script-studio/model";
-import { getAgentProviders, understandMediaFrames } from "../../services/runtime";
+import {
+  getAgentProviders,
+  runAgent,
+  searchOnlineVideoAssets,
+  understandMediaFrames,
+} from "../../services/runtime";
 import {
   analyzeProjectMediaAudio,
+  downloadAndImportOnlineVideo,
   analyzeProjectMediaQuality,
   detectProjectMediaScenes,
   saveProjectMediaShotUnderstanding,
@@ -44,15 +56,21 @@ import {
   type MediaTranscriptionStatus,
   type MediaTranscriptionSummary,
   transcribeProjectMediaAudio,
+  generateProjectVoiceover,
   prepareProjectRenderJob,
   executeProjectRenderJob,
+  sampleProjectRenderOutputFrames,
+  analyzeProjectRenderOutputAudio,
+  type RenderOutputAudioAnalysis,
 } from "../../services/mediaLibrary";
 import type { AiSelectionContext, ProjectSummary, ProjectVersion, WorkspaceStage } from "./model";
 import { applyShotMatchCandidate, buildShotMatchRequests, matchShotRequestsToMedia, recordShotMatchRejection, setShotSelectionLocked } from "./shotMatching";
-import { buildMediaShotRanges, type MediaShotRange } from "./mediaShotRanges";
+import { buildMediaShotRanges, selectLongestMediaShotRanges, type MediaShotRange } from "./mediaShotRanges";
 import { createShotDecisionProposal } from "./shotDecision";
 import { buildEditSequencePlan } from "./editSequencePlan";
 import { compileRenderPlan } from "./renderPlan";
+import { parseNarrationReviewReport, type NarrationReviewReport } from "./renderReview";
+import { applyReviewEditProposal, parseReviewEditProposal, type ReviewEditProposal } from "./renderEditProposals";
 
 interface ProjectWorkspaceProps {
   project: ProjectSummary;
@@ -124,6 +142,34 @@ const mediaKindLabels: Record<MediaAssetSummary["kind"], string> = {
   image: "图片",
 };
 
+function describeReviewProposalBefore(
+  proposal: ReviewEditProposal,
+  assets: MediaAssetSummary[],
+): string {
+  if (proposal.field === "audio-mix") {
+    try {
+      const mix = JSON.parse(proposal.expectedBefore) as { gainDb?: number; fadeInMs?: number; fadeOutMs?: number };
+      if (Number.isFinite(mix.gainDb) && Number.isFinite(mix.fadeInMs) && Number.isFinite(mix.fadeOutMs)) {
+        return String(mix.gainDb) + " dB · 淡入 " + mix.fadeInMs + " ms · 淡出 " + mix.fadeOutMs + " ms";
+      }
+    } catch {
+      // Fall back to the exact snapshot for diagnostics.
+    }
+    return proposal.expectedBefore;
+  }
+  if (proposal.field !== "visual-source") return proposal.expectedBefore;
+  try {
+    const source = JSON.parse(proposal.expectedBefore) as { kind?: string; mediaId?: string; searchIntent?: string };
+    if (source.kind === "media" && source.mediaId) {
+      return assets.find((asset) => asset.id === source.mediaId)?.name ?? source.mediaId;
+    }
+    if (source.kind === "unresolved") return source.searchIntent ?? "未匹配素材";
+  } catch {
+    // Preserve the original source payload when it cannot be decoded.
+  }
+  return proposal.expectedBefore;
+}
+
 export function ProjectWorkspace({
   project,
   stage,
@@ -138,6 +184,12 @@ export function ProjectWorkspace({
   const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
   const [mediaAssets, setMediaAssets] = useState<MediaAssetSummary[]>([]);
+  const [onlineSearchResultsByShot, setOnlineSearchResultsByShot] = useState<
+    Record<string, OnlineVideoAssetSearchResponse>
+  >({});
+  const [onlineSearchingIds, setOnlineSearchingIds] = useState<string[]>([]);
+  const [onlineDownloadingIds, setOnlineDownloadingIds] = useState<string[]>([]);
+  const [onlineAssetAssessments, setOnlineAssetAssessments] = useState<Record<string, { score: number; verdict: string; reasons: string[]; gaps: string[] }>>({});
   const [mediaProbingIds, setMediaProbingIds] = useState<string[]>([]);
   const [sceneAnalyzingIds, setSceneAnalyzingIds] = useState<string[]>([]);
   const [audioAnalyzingIds, setAudioAnalyzingIds] = useState<string[]>([]);
@@ -162,10 +214,32 @@ export function ProjectWorkspace({
   const [mediaMessage, setMediaMessage] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [renderPreparing, setRenderPreparing] = useState(false);
+  const [voiceoverGenerating, setVoiceoverGenerating] = useState(false);
   const [preparedRenderJob, setPreparedRenderJob] = useState<PreparedRenderJob | null>(null);
+  const [preparedRenderPlan, setPreparedRenderPlan] = useState<RenderPlan | null>(null);
+  const [preparedRenderDocument, setPreparedRenderDocument] = useState<ScriptDocument | null>(null);
+  const [reviewEditProposals, setReviewEditProposals] = useState<Record<string, ReviewEditProposal>>({});
+  const [reviewEditLoadingKeys, setReviewEditLoadingKeys] = useState<string[]>([]);
+  const [reviewEditErrors, setReviewEditErrors] = useState<Record<string, string>>({});
+  const [preparedRenderScript, setPreparedRenderScript] = useState<Array<{
+    segment: string; shotId: string; shot: string; narration: string; audioDirection: string; subtitle: string;
+  }>>([]);
   const [renderExecuting, setRenderExecuting] = useState(false);
   const [renderExecution, setRenderExecution] = useState<RenderExecutionResult | null>(null);
+  const [renderPreviewError, setRenderPreviewError] = useState<string | null>(null);
+  const [renderReviewRunning, setRenderReviewRunning] = useState(false);
+  const [renderReview, setRenderReview] = useState<MediaUnderstandingResponse | null>(null);
+  const [renderReviewFrames, setRenderReviewFrames] = useState<MediaSceneThumbnailSummary[]>([]);
+  const [renderReviewError, setRenderReviewError] = useState<string | null>(null);
+  const [renderAudioReviewRunning, setRenderAudioReviewRunning] = useState(false);
+  const [renderAudioReview, setRenderAudioReview] = useState<RenderOutputAudioAnalysis | null>(null);
+  const [renderAudioReviewError, setRenderAudioReviewError] = useState<string | null>(null);
+  const [renderNarrationReviewRunning, setRenderNarrationReviewRunning] = useState(false);
+  const [renderNarrationReview, setRenderNarrationReview] = useState<string | null>(null);
+  const [renderNarrationReport, setRenderNarrationReport] = useState<NarrationReviewReport | null>(null);
+  const [renderNarrationReviewError, setRenderNarrationReviewError] = useState<string | null>(null);
   const mediaOperationInProgress =
+    voiceoverGenerating ||
     mediaLoading ||
     mediaProbingIds.length > 0 ||
     sceneAnalyzingIds.length > 0 ||
@@ -175,7 +249,9 @@ export function ProjectWorkspace({
     shotUnderstandingIds.length > 0 ||
     transcribingIds.length > 0 ||
     thumbnailLoadingIds.length > 0 ||
-    thumbnailGeneratingIds.length > 0;
+    thumbnailGeneratingIds.length > 0 ||
+    onlineSearchingIds.length > 0 ||
+    onlineDownloadingIds.length > 0;
   const mediaAudioAnalysisAvailable = isMediaAudioAnalysisAvailable();
   const mediaQualityAnalysisAvailable = isMediaQualityAnalysisAvailable();
   const mediaImportAvailable = isMediaImportAvailable();
@@ -195,6 +271,107 @@ export function ProjectWorkspace({
     ? buildEditSequencePlan(scriptDocument, shotDecisionProposals)
     : null;
   const renderPlanCompilation = scriptDocument ? compileRenderPlan(scriptDocument) : null;
+  const pendingVoiceoverCount = scriptDocument
+    ? scriptDocument.segments.reduce((count, segment) => count + segment.shots.reduce((shotCount, shot) => {
+        const composition = resolveShotComposition(shot, Math.max(1, Math.round(segment.durationSeconds * 1000)));
+        return shotCount + composition.audio.filter((clip) =>
+          clip.kind === "voiceover" &&
+          clip.source.kind === "pending-generation" &&
+          (clip.scriptLineIds ?? []).some((lineId) =>
+            composition.script.some((line) => line.id === lineId && line.kind === "voiceover" && line.text.trim()),
+          ),
+        ).length;
+      }, 0), 0)
+    : 0;
+
+  const renderPreviewUrl = renderExecution?.status === "completed"
+    ? convertFileSrc(renderExecution.outputPath)
+    : null;
+
+
+  async function generatePendingVoiceovers() {
+    if (!scriptDocument || voiceoverGenerating || pendingVoiceoverCount === 0) return;
+    setVoiceoverGenerating(true);
+    setMediaError(null);
+    let generatedCount = 0;
+    const failures: string[] = [];
+    const nextDocument: ScriptDocument = {
+      ...scriptDocument,
+      segments: scriptDocument.segments.map((segment) => ({
+        ...segment,
+        shots: segment.shots.map((shot) => ({ ...shot })),
+      })),
+    };
+    try {
+      for (const segment of nextDocument.segments) {
+        for (const shot of segment.shots) {
+          const composition = resolveShotComposition(
+            shot,
+            Math.max(1, Math.round(segment.durationSeconds * 1000)),
+          );
+          let changed = false;
+          for (const line of composition.script) {
+            if (line.kind !== "voiceover" || !line.text.trim()) continue;
+            const clip = composition.audio.find((item) =>
+              item.kind === "voiceover" &&
+              item.source.kind === "pending-generation" &&
+              item.scriptLineIds?.includes(line.id),
+            );
+            if (!clip) continue;
+            try {
+              const asset = await generateProjectVoiceover(project.id, line.text, "marin");
+              const durationMs = asset.probe?.durationMs;
+              if (!durationMs || durationMs <= 0) {
+                throw new Error("生成音频没有可用的时长探测结果。");
+              }
+              const startMs = line.startMs ?? clip.timelineStartMs;
+              line.startMs = startMs;
+              line.endMs = startMs + durationMs;
+              // Only move a subtitle cue when it is an exact textual match for
+              // this Script line. Split/condensed captions need explicit mapping.
+              for (const cue of composition.subtitle) {
+                if (cue.text.trim() === line.text.trim()) {
+                  cue.startMs = startMs;
+                  cue.endMs = startMs + durationMs;
+                }
+              }
+              clip.timelineStartMs = startMs;
+              clip.durationMs = durationMs;
+              clip.source = {
+                kind: "media",
+                mediaId: asset.id,
+                sourceStartMs: 0,
+                sourceEndMs: durationMs,
+              };
+              composition.durationMs = Math.max(composition.durationMs, startMs + durationMs);
+              generatedCount += 1;
+              changed = true;
+            } catch (error) {
+              failures.push(`${shot.title}：${error instanceof Error ? error.message : "生成失败"}`);
+            }
+          }
+          if (changed) shot.composition = composition;
+        }
+      }
+      if (generatedCount > 0) {
+        onScriptDocumentChange(nextDocument, "生成旁白并绑定真实音频素材");
+        const assets = await listProjectMedia(project.id);
+        setMediaAssets(assets);
+      }
+      setMediaMessage(
+        generatedCount > 0
+          ? `已生成并入库 ${generatedCount} 段旁白，时长已按音频探测结果回写到 Script/Audio。请重新检查时间线与字幕。`
+          : "没有生成新的旁白音频。",
+      );
+      if (failures.length > 0) {
+        setMediaError(`有 ${failures.length} 段旁白未生成：${failures.slice(0, 3).join("；")}`);
+      }
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "旁白生成流程失败。");
+    } finally {
+      setVoiceoverGenerating(false);
+    }
+  }
 
   async function prepareRenderJob() {
     if (!scriptDocument || !renderPlanCompilation) return;
@@ -202,6 +379,16 @@ export function ProjectWorkspace({
       setMediaError("暂时不能准备渲染：" + renderPlanCompilation.issues.slice(0, 5).join("；"));
       return;
     }
+    const scriptAudioSnapshot = scriptDocument.segments.flatMap((segment) =>
+      segment.shots.map((shot) => ({
+        segment: segment.title,
+        shotId: shot.id,
+        shot: shot.title,
+        narration: shot.script,
+        audioDirection: shot.audio,
+        subtitle: shot.subtitle,
+      })),
+    );
     setRenderPreparing(true);
     try {
       const baseName = project.title
@@ -212,7 +399,20 @@ export function ProjectWorkspace({
       const outputFileName = baseName + "-" + Date.now() + ".mp4";
       const job = await prepareProjectRenderJob(project.id, renderPlanCompilation.plan, outputFileName);
       setPreparedRenderJob(job);
+      setPreparedRenderPlan(renderPlanCompilation.plan);
+      setPreparedRenderDocument(scriptDocument);
+      setPreparedRenderScript(scriptAudioSnapshot);
+      setReviewEditProposals({});
+      setReviewEditErrors({});
       setRenderExecution(null);
+      setRenderPreviewError(null);
+      setRenderReview(null);
+      setRenderReviewError(null);
+      setRenderAudioReview(null);
+      setRenderAudioReviewError(null);
+      setRenderNarrationReview(null);
+      setRenderNarrationReport(null);
+      setRenderNarrationReviewError(null);
       setMediaError(null);
       setMediaMessage("渲染任务已准备：" + job.jobId + "。当前只完成输入快照和校验，尚未生成视频。");
     } catch (error) {
@@ -228,6 +428,7 @@ export function ProjectWorkspace({
     try {
       const result = await executeProjectRenderJob(preparedRenderJob.jobId);
       setRenderExecution(result);
+      setRenderPreviewError(null);
       if (result.status === "completed") {
         setMediaError(null);
         setMediaMessage("视频已生成：" + result.outputPath);
@@ -240,10 +441,289 @@ export function ProjectWorkspace({
       setRenderExecuting(false);
     }
   }
+  async function reviewRenderedVideo() {
+    if (!preparedRenderJob || renderExecution?.status !== "completed" || renderReviewRunning) return;
+    setRenderReviewRunning(true);
+    setRenderReviewError(null);
+    setRenderReview(null);
+    setRenderReviewFrames([]);
+    try {
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) {
+        throw new Error("没有可用的视觉理解模型。请先配置 OpenAI 或 Anthropic Provider。");
+      }
+      const frames = await sampleProjectRenderOutputFrames(preparedRenderJob.jobId, 8);
+      setRenderReviewFrames(frames);
+      const review = await understandMediaFrames({
+        provider,
+        context: [
+          "[FINAL_RENDER_REVIEW]",
+          "你正在审查刚刚渲染完成的最终视频，而不是原始素材。",
+          "请从叙事连贯性、镜头内容与脚本意图的对应、画面构图、可见剪辑断点和整体视觉一致性角度给出审片观察。",
+          "只能根据本次提供的成片抽样关键帧作判断。抽样帧并非连续视频，不得声称观察到帧间运动、精确剪辑点、音画同步或音频质量。",
+          "将发现分为 confirmed（抽样帧直接支持）、possible（值得复核）和 unknown（证据不足）；不确定时明确说明。",
+          "不要编造时间码范围；每条 evidence 应引用至少一个实际输入时间码。优先给出可执行的最小修改建议，不要直接修改项目。",
+          "项目：" + project.title,
+          "创作者档案 ID：" + project.creatorId,
+          "脚本结构：" + (scriptDocument?.segments.map((segment) => segment.title + "：" + segment.shots.map((shot) => shot.title + " — " + shot.visual).join("；")).join("；").slice(0, 2_500) ?? "无可用脚本"),
+          "输出视频时长：" + preparedRenderJob.durationMs + " ms",
+        ].join("\n"),
+        frames: frames.map((frame) => ({ timestampMs: frame.timestampMs, dataUrl: frame.dataUrl })),
+      });
+      if (!("analysis" in review)) {
+        throw new Error(review.error?.message ?? "视觉模型未能完成成片审查。");
+      }
+      setRenderReview(review);
+    } catch (error) {
+      setRenderReviewError(error instanceof Error ? error.message : "自动审片失败。");
+    } finally {
+      setRenderReviewRunning(false);
+    }
+  }
+
+  async function reviewRenderedAudio() {
+    if (!preparedRenderJob || renderExecution?.status !== "completed" || renderAudioReviewRunning) return;
+    setRenderAudioReviewRunning(true);
+    setRenderAudioReviewError(null);
+    setRenderAudioReview(null);
+    try {
+      const result = await analyzeProjectRenderOutputAudio(preparedRenderJob.jobId);
+      setRenderAudioReview(result);
+    } catch (error) {
+      setRenderAudioReviewError(error instanceof Error ? error.message : "成片音频分析失败。");
+    } finally {
+      setRenderAudioReviewRunning(false);
+    }
+  }
+
+  async function reviewRenderedNarration() {
+    const transcript = renderAudioReview?.transcription;
+    if (!preparedRenderJob || renderExecution?.status !== "completed" || !transcript || renderNarrationReviewRunning) return;
+    setRenderNarrationReviewRunning(true);
+    setRenderNarrationReviewError(null);
+    setRenderNarrationReview(null);
+    setRenderNarrationReport(null);
+    try {
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) throw new Error("没有可用的文本 Agent，请先配置模型 Provider。");
+      const scriptAudio = preparedRenderScript;
+      const transcriptText = transcript.segments.slice(0, 400).map((item) => ({
+        startMs: item.startMs,
+        endMs: item.endMs,
+        text: item.text,
+      }));
+      const result = await runAgent({
+        provider,
+        prompt: [
+          "你是最终成片的旁白与声音脚本核对 Agent。请比较实际成片的本地 Whisper 转写与脚本中每个 Shot 的 narration/audio/subtitle。",
+          "只做文本内容核对：找出可能漏读、错读、顺序异常、额外语句、字幕与旁白文本明显不一致的地方；每条问题必须引用转写中的真实 startMs/endMs。",
+          "不要判断波形级音画同步、语气情绪、发音清晰度、背景音乐混音、音效品质或转写未覆盖的声音。Whisper 可能识别错误；把疑点标记为待人工试听，不要把转写当作绝对真值。",
+          "按严格 JSON 输出：summary 字符串，findings 数组（severity: high/medium/low，startMs，endMs，issue，scriptReference，transcriptEvidence，suggestion），unmatchedScript 字符串数组，extraTranscript 字符串数组。startMs/endMs 必须是最终成片的绝对毫秒时间码，满足 0 <= startMs < endMs <= durationMs；不得用源素材时间码，不得估造脚本未提供的时间。renderTimeline 是这次真实渲染的 Shot 绝对时间区间；问题跨越多个 Shot 时保留完整时间范围。没有问题返回空数组。不要修改项目。",
+        ].join("\n"),
+        context: JSON.stringify({
+          project: project.title,
+          durationMs: preparedRenderJob.durationMs,
+          transcriptionProvider: transcript.provider,
+          transcriptionModel: transcript.model,
+          scriptAudio,
+          renderTimeline: preparedRenderPlan?.shots.map((shot) => ({
+            ...shot,
+            shotTitle: scriptAudio.find((item) => item.shotId === shot.shotId)?.shot ?? shot.shotId,
+          })) ?? [],
+          actualTranscript: transcriptText,
+        }),
+      });
+      if (!("assistantMessage" in result)) {
+        throw new Error(result.error?.message ?? "旁白与脚本核对失败。");
+      }
+      setRenderNarrationReview(result.assistantMessage);
+      if (preparedRenderPlan) {
+        setRenderNarrationReport(parseNarrationReviewReport(result.assistantMessage, preparedRenderPlan));
+      }
+    } catch (error) {
+      setRenderNarrationReviewError(error instanceof Error ? error.message : "旁白与脚本核对失败。");
+    } finally {
+      setRenderNarrationReviewRunning(false);
+    }
+  }
+
+  function findShotInDocument(document: ScriptDocument, shotId: string) {
+    for (const segment of document.segments) {
+      const shot = segment.shots.find((item) => item.id === shotId);
+      if (shot) return { segment, shot };
+    }
+    return null;
+  }
+
+  function reviewProposalKey(findingId: string, shotId: string) {
+    return findingId + ":" + shotId;
+  }
+
+  async function generateReviewEditProposal(
+    finding: NonNullable<NarrationReviewReport>["findings"][number],
+    shotId: string,
+  ) {
+    const key = reviewProposalKey(finding.id, shotId);
+    if (!scriptDocument || !preparedRenderDocument || reviewEditLoadingKeys.includes(key)) return;
+    setReviewEditLoadingKeys((current) => [...current, key]);
+    setReviewEditErrors((current) => ({ ...current, [key]: "" }));
+    try {
+      const snapshot = findShotInDocument(preparedRenderDocument, shotId);
+      const current = findShotInDocument(scriptDocument, shotId);
+      if (!snapshot || !current || JSON.stringify(snapshot.shot) !== JSON.stringify(current.shot)) {
+        throw new Error("该 Shot 在渲染后已被修改。请先重新渲染，再基于新成片生成提案，避免把旧问题应用到新脚本。");
+      }
+      const durationMs = Math.max(1, Math.round(snapshot.segment.durationSeconds * 1_000));
+      const composition = resolveShotComposition(snapshot.shot, durationMs);
+      const providers = await getAgentProviders();
+      const provider = providers.providers.find((item) => item.executable)?.id;
+      if (!provider) throw new Error("没有可用的文本 Agent，请先配置模型 Provider。");
+      const result = await runAgent({
+        provider,
+        prompt: [
+          "你是严谨的剪辑修改提案 Agent。针对一个已经映射到最终成片时间线的问题，只能提出一项最小修改；可修改 Script 文本、Subtitle 文本、替换一个 Visual 片段的源素材，或调整一个非语音 Audio 层的混音参数。",
+          "只允许 field 为 script、subtitle、visual-source 或 audio-mix。audio-mix 只能调整 kind 为 music、ambience、sound-effect 的 Audio Clip 的 gainDb、fadeInMs、fadeOutMs，不得改变 source、时间线位置、时长、Audio 类型或其他轨道。gainDb 必须在 -60 到 12 dB，fadeInMs/fadeOutMs 必须是 0 到该 Clip.durationMs 的整数。expectedBefore 必须是目标 Clip 当前 {gainDb,fadeInMs,fadeOutMs} 对象按该键顺序 JSON.stringify 的完整字符串。audio-mix 输出 audioGainDb、audioFadeInMs、audioFadeOutMs。不得调整 voiceover/dialogue，避免改动人声录音。visual-source 只能替换目标 Visual Clip 的视频素材和源片段区间；不得改变 Clip 的时间线位置、时长、播放速度、裁切、其他 Visual、Audio、字幕或镜头顺序。不得生成多个改动。",
+          "Script/Subtitle 的 itemId 必须从输入结构中原样选择；仅当 composition.subtitle 为空且 legacySubtitle 非空时，subtitle 可用 legacy。expectedBefore 必须逐字复制目标原文。visual-source 的 itemId 必须是 composition.visual[].id，expectedBefore 必须是该 Clip 当前 source 对象的 JSON 字符串；sourceMediaId 必须来自 availableVideoAssets，sourceStartMs/sourceEndMs 必须落在该素材时长内，且源区间长度不得短于 Clip.durationMs * playbackRate。visual-source 输出还需 sourceMediaId、sourceStartMs、sourceEndMs，proposedAfter 写清替换后的素材名称。不得改动时间线参数。",
+          "若没有明确且安全的允许类型目标（Script、Subtitle、Visual 或 Audio），返回 {\"notApplicable\":true,\"reason\":\"...\"}。不得臆造新目标或把 Whisper 转写当作绝对真值。",
+          "严格 JSON 输出字段：field、itemId、expectedBefore、proposedAfter、rationale；visual-source 另含 sourceMediaId、sourceStartMs、sourceEndMs；audio-mix 另含 audioGainDb、audioFadeInMs、audioFadeOutMs。无安全方案时返回包含 notApplicable=true 与 reason 的 JSON 对象。不要 Markdown，不要直接修改项目。",
+        ].join("\n"),
+        context: JSON.stringify({
+          finding: {
+            timecode: [finding.startMs, finding.endMs],
+            severity: finding.severity,
+            issue: finding.issue,
+            transcriptEvidence: finding.transcriptEvidence,
+            scriptReference: finding.scriptReference,
+            suggestedDirection: finding.suggestion,
+          },
+          targetShot: {
+            id: snapshot.shot.id,
+            title: snapshot.shot.title,
+            selectionLocked: snapshot.shot.selectionLocked === true,
+            legacyScript: snapshot.shot.script,
+            legacySubtitle: snapshot.shot.subtitle,
+            composition,
+          },
+          availableVideoAssets: mediaAssets
+            .filter((asset) => asset.kind === "video" && asset.availability === "available" && Number.isFinite(asset.probe?.durationMs))
+            .slice(0, 40)
+            .map((asset) => ({
+              id: asset.id,
+              name: asset.name,
+              durationMs: asset.probe?.durationMs ?? null,
+              source: asset.source ? {
+                provider: asset.source.provider,
+                creatorName: asset.source.creatorName,
+                licenseName: asset.source.licenseName,
+              } : null,
+              shots: (asset.shots ?? []).slice(0, 8).map((item) => {
+                const analysis = item.humanReview?.reviewedAnalysis ?? item.analysis;
+                return {
+                  startMs: item.startMs,
+                  endMs: item.endMs,
+                  humanReviewed: Boolean(item.humanReview),
+                  shotSummary: analysis.shotSummary,
+                  subjects: analysis.subjects.slice(0, 4),
+                  actions: analysis.actions.slice(0, 4),
+                  visualDetails: analysis.visualDetails.slice(0, 4),
+                  evidence: analysis.evidence.slice(0, 3),
+                };
+              }),
+              assetUnderstanding: asset.shotUnderstanding ? {
+                humanReviewed: Boolean(asset.shotUnderstanding.humanReview),
+                shotSummary: (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).shotSummary,
+                subjects: (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).subjects.slice(0, 4),
+                actions: (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).actions.slice(0, 4),
+                visualDetails: (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).visualDetails.slice(0, 4),
+              } : null,
+            })),
+        }),
+      });
+      if (!("assistantMessage" in result)) {
+        throw new Error(result.error?.message ?? "生成修改提案失败。");
+      }
+      const proposal = parseReviewEditProposal(
+        result.assistantMessage,
+        finding.id,
+        shotId,
+        snapshot.shot,
+        durationMs,
+        mediaAssets
+          .filter((asset) => asset.kind === "video" && asset.availability === "available")
+          .map((asset) => ({ id: asset.id, name: asset.name, durationMs: asset.probe?.durationMs ?? null })),
+      );
+      if (!proposal) {
+        let reason = "Agent 返回的修改目标、原文或结构未通过校验，未生成可应用提案。";
+        try {
+          const parsed = JSON.parse(result.assistantMessage);
+          if (parsed && parsed.notApplicable === true && typeof parsed.reason === "string") reason = parsed.reason.slice(0, 300);
+        } catch {
+          // Keep the conservative validation message for malformed model output.
+        }
+        throw new Error(reason);
+      }
+      setReviewEditProposals((current) => ({ ...current, [key]: proposal }));
+    } catch (error) {
+      setReviewEditErrors((current) => ({
+        ...current,
+        [key]: error instanceof Error ? error.message : "生成修改提案失败。",
+      }));
+    } finally {
+      setReviewEditLoadingKeys((current) => current.filter((item) => item !== key));
+    }
+  }
+
+  function confirmReviewEditProposal(key: string) {
+    const proposal = reviewEditProposals[key];
+    if (!proposal || !scriptDocument || !preparedRenderDocument) return;
+    const snapshot = findShotInDocument(preparedRenderDocument, proposal.shotId);
+    const current = findShotInDocument(scriptDocument, proposal.shotId);
+    if (!snapshot || !current || JSON.stringify(snapshot.shot) !== JSON.stringify(current.shot)) {
+      setReviewEditErrors((errors) => ({ ...errors, [key]: "当前 Shot 已不同于渲染快照，提案已失效。请重新渲染后再生成新提案。" }));
+      return;
+    }
+    const updated = applyReviewEditProposal(
+      scriptDocument,
+      proposal,
+      mediaAssets
+        .filter((asset) => asset.kind === "video" && asset.availability === "available")
+        .map((asset) => ({ id: asset.id, name: asset.name, durationMs: asset.probe?.durationMs ?? null })),
+    );
+    if (!updated) {
+      setReviewEditErrors((errors) => ({ ...errors, [key]: "提案原文与当前 Composition 不一致，拒绝覆盖创作者修改。" }));
+      return;
+    }
+    onScriptDocumentChange(updated, "确认成片审查修改提案");
+    setReviewEditProposals((currentProposals) => {
+      const next = { ...currentProposals };
+      delete next[key];
+      return next;
+    });
+    setReviewEditErrors({});
+    setReviewEditProposals({});
+    setPreparedRenderJob(null);
+    setPreparedRenderPlan(null);
+    setPreparedRenderDocument(null);
+    setPreparedRenderScript([]);
+    setRenderExecution(null);
+    setRenderPreviewError(null);
+    setRenderReview(null);
+    setRenderReviewFrames([]);
+    setRenderReviewError(null);
+    setRenderAudioReview(null);
+    setRenderAudioReviewError(null);
+    setRenderNarrationReview(null);
+    setRenderNarrationReport(null);
+    setRenderNarrationReviewError(null);
+    setMediaMessage("已确认并保存最小剪辑修改提案。旧成片审查结果已失效，原版本保留在项目版本历史中；请重新准备并渲染，复核修改效果。");
+  }
+
   async function loadShotCandidatePreview(
     candidate: Parameters<typeof applyShotMatchCandidate>[2],
   ) {
-    const previewKey = `${candidate.assetId}:${candidate.shotId ?? "asset"}`;
+    const previewKey = `${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`;
     if (candidateThumbnailsByKey[previewKey] || thumbnailLoadingIds.includes(previewKey)) return;
     setThumbnailLoadingIds((current) => [...current, previewKey]);
     try {
@@ -264,6 +744,192 @@ export function ProjectWorkspace({
     }
   }
 
+  async function searchOnlineAssetsForShot(
+    request: (typeof shotMatchResults)[number]["request"],
+  ) {
+    if (!request.intent.trim() || onlineSearchingIds.includes(request.shotId)) return;
+    setOnlineSearchingIds((current) => [...current, request.shotId]);
+    setMediaError(null);
+    try {
+      const baseQuery = request.intent.slice(0, 180);
+      let orientation: "landscape" | "portrait" | "square" = "landscape";
+      try {
+        const providers = await getAgentProviders();
+        const provider = providers.providers.find((item) => item.executable)?.id;
+        if (provider) {
+          const framing = await runAgent({
+            provider,
+            prompt: "根据镜头意图判断在线素材搜索所需的画面方向。仅当意图明确要求竖屏/9:16/手机竖拍时选 portrait；明确要求方形/1:1 时选 square；其他情况选 landscape。不要根据主体（如人物、手机）擅自推断方向。只返回 JSON：{\\"orientation\\":\\"landscape|portrait|square\\"}。",
+            context: `镜头标题：${request.shotTitle}\n段落：${request.beatTitle}\n镜头意图：${request.intent.slice(0, 1600)}`,
+          });
+          if ("assistantMessage" in framing) {
+            const normalized = framing.assistantMessage.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+            const parsed: unknown = JSON.parse(normalized);
+            if (parsed && typeof parsed === "object") {
+              const value = (parsed as Record<string, unknown>).orientation;
+              if (value === "landscape" || value === "portrait" || value === "square") orientation = value;
+            }
+          }
+        }
+      } catch {
+        // Keep the established landscape default when framing inference is unavailable.
+      }
+      let searchTerms = [request.shotTitle, request.beatTitle]
+        .map((value) => value.trim())
+        .filter((value) => value.length > 0 && value.length <= 180);
+      const expandQueries = async (prompt: string, context: string, limit: number) => {
+        const providers = await getAgentProviders();
+        const provider = providers.providers.find((item) => item.executable)?.id;
+        if (!provider) return [];
+        const expansion = await runAgent({ provider, prompt, context });
+        if (!("assistantMessage" in expansion)) return [];
+        const normalized = expansion.assistantMessage.trim()
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/, "");
+        const parsed: unknown = JSON.parse(normalized);
+        if (!Array.isArray(parsed)) return [];
+        return [...new Set(parsed.filter(
+          (item): item is string => typeof item === "string" && item.trim().length > 0 && item.trim().length <= 180,
+        ).map((item) => item.trim()))].slice(0, limit);
+      };
+      try {
+        const expanded = await expandQueries(
+          "请为这个视频镜头生成 3–5 组适合搜索真实视频素材网站的具体检索词。优先英文短语，可补充中文；保留脚本中明确的主体、动作、场景和镜头方式，不得编造人物身份、地点或事件。只返回 JSON 字符串数组，不要解释。",
+          `镜头标题：${request.shotTitle}\n所属段落：${request.beatTitle}\n镜头意图：${request.intent.slice(0, 1600)}`,
+          5,
+        );
+        if (expanded.length > 0) searchTerms = expanded;
+      } catch {
+        // Keep deterministic script-derived terms when the query-expansion model is unavailable.
+      }
+      let result = await searchOnlineVideoAssets({
+        query: baseQuery,
+        searchTerms,
+        orientation,
+        perPage: 6,
+      });
+      let searchPasses = 1;
+      if (result.totalResults < 6) {
+        try {
+          const candidateEvidence = result.results.slice(0, 12).map((asset) => ({
+            provider: asset.provider,
+            title: asset.title,
+            durationSeconds: asset.durationSeconds,
+            width: asset.width,
+            height: asset.height,
+            searchQuery: asset.searchQuery,
+          }));
+          const refinedTerms = await expandQueries(
+            "你是视频素材检索 Agent。根据原始镜头意图和第一轮真实搜索结果，提出最多 2 组不同角度的补充检索词，以弥补结果不足。不要重复已有查询，不得编造搜索结果或改变镜头事实。优先具体主体+动作+场景，必要时改用同义表达或镜头视角。只返回 JSON 字符串数组，不要解释。",
+            `镜头意图：${request.intent.slice(0, 1600)}\n已搜索：${[baseQuery, ...searchTerms].join("；")}\n首轮结果：${JSON.stringify(candidateEvidence)}`,
+            2,
+          );
+          const novelTerms = refinedTerms.filter((term) => ![baseQuery, ...searchTerms].some((existing) => existing.toLocaleLowerCase() === term.toLocaleLowerCase()));
+          if (novelTerms.length > 0) {
+            const followUp = await searchOnlineVideoAssets({
+              query: baseQuery,
+              searchTerms: novelTerms,
+              orientation,
+              perPage: 6,
+            });
+            const seen = new Set(result.results.map((asset) => `${asset.provider}:${asset.id}`));
+            result = {
+              ...result,
+              queries: [...result.queries, ...novelTerms],
+              results: [...result.results, ...followUp.results.filter((asset) => !seen.has(`${asset.provider}:${asset.id}`))],
+              totalResults: result.results.length + followUp.results.filter((asset) => !seen.has(`${asset.provider}:${asset.id}`)).length,
+            };
+            searchPasses = 2;
+          }
+        } catch {
+          // The first search results remain useful if refinement is unavailable.
+        }
+      }
+      setOnlineSearchResultsByShot((current) => ({ ...current, [request.shotId]: result }));
+      setMediaMessage(`Agent 按${orientation === "portrait" ? "竖屏" : orientation === "square" ? "方形" : "横屏"}方向完成 ${searchPasses} 轮检索，在 ${result.queries.length} 组搜索词中找到 ${result.totalResults} 个在线候选。候选尚未下载、分析或应用。`);
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "在线素材搜索失败。");
+    } finally {
+      setOnlineSearchingIds((current) => current.filter((id) => id !== request.shotId));
+    }
+  }
+  async function downloadOnlineAssetForShot(
+    asset: OnlineVideoAsset,
+    request: (typeof shotMatchResults)[number]["request"],
+  ) {
+    const downloadId = `${asset.provider}:${asset.id}`;
+    const assessmentKey = `${request.shotId}:${downloadId}`;
+    if (!asset.downloadUrl || onlineDownloadingIds.includes(downloadId)) return;
+    setOnlineDownloadingIds((current) => [...current, downloadId]);
+    setMediaError(null);
+    try {
+      const imported = await downloadAndImportOnlineVideo(project.id, asset);
+      setMediaAssets((current) => [imported, ...current.filter((item) => item.id !== imported.id)]);
+      setMediaMessage(`已下载并加入素材库：${imported.name}。来源、作者和许可信息已随素材保存。`);
+      try {
+        const probed = await probeProjectMedia(project.id, imported.id);
+        setMediaAssets((current) => current.map((item) => item.id === probed.id ? probed : item));
+        const segmented = await detectProjectMediaScenes(project.id, imported.id);
+        setMediaAssets((current) => current.map((item) => item.id === segmented.id ? segmented : item));
+        setMediaMessage(`素材已入库并完成媒体探测与镜头切分：${segmented.name}。正在继续进行多模态镜头理解…`);
+        await understandMedia(imported.id);
+        // Build independent Shot evidence before judging this download against the script intent.
+        // Analyze at most the 8 longest scene-detection ranges to bound model cost for long stock clips.
+        const detectedRanges = buildMediaShotRanges(
+          segmented.sceneAnalysis?.sceneChanges,
+          segmented.probe?.durationMs,
+        );
+        const rangesForUnderstanding = selectLongestMediaShotRanges(detectedRanges, 8);
+        for (const range of rangesForUnderstanding) {
+          await understandShotRange(imported.id, range);
+        }
+        const analyzedAssets = await listProjectMedia(project.id);
+        const analyzed = analyzedAssets.find((item) => item.id === imported.id);
+        if (analyzed) setMediaAssets((current) => current.map((item) => item.id === analyzed.id ? analyzed : item));
+        setMediaMessage(
+          `下载素材已完成独立 Shot 理解：保存 ${analyzed?.shots?.length ?? 0} 个 Shot 记录；本次处理 ${rangesForUnderstanding.length}/${detectedRanges.length} 个场景候选${detectedRanges.length > rangesForUnderstanding.length ? "（优先最长区间，其余可在素材工作区继续分析）" : ""}。`,
+        );
+        const visualEvidence = analyzed?.shots?.length
+          ? analyzed.shots.map((shot) => ({ startMs: shot.startMs, endMs: shot.endMs, analysis: shot.humanReview?.reviewedAnalysis ?? shot.analysis }))
+          : analyzed?.shotUnderstanding?.analysis
+            ? [{ startMs: 0, endMs: analyzed.probe?.durationMs ?? null, analysis: analyzed.shotUnderstanding.humanReview?.reviewedAnalysis ?? analyzed.shotUnderstanding.analysis }]
+            : [];
+        if (visualEvidence.length > 0) {
+          try {
+            const providers = await getAgentProviders();
+            const provider = providers.providers.find((item) => item.executable)?.id;
+            if (provider) {
+              const assessment = await runAgent({
+                provider,
+                prompt: "你是严谨的视频素材剪辑评估 Agent。比较脚本镜头意图与已由多模态模型从真实视频帧提取的视觉证据。只根据提供的证据判断，不得推测未观察到的动作或场景。输出 JSON 对象：score(0-100整数)、verdict(强匹配/部分匹配/弱匹配/证据不足)、reasons(最多3条简短证据)、gaps(最多3条缺失或风险)。如果只是主题相似但动作不符，必须降低分数。不要把技术质量、标题关键词或许可状态当作视觉匹配证据。只返回 JSON，不要 Markdown。",
+                context: `镜头标题：${request.shotTitle}\n段落：${request.beatTitle}\n脚本意图：${request.intent.slice(0, 1600)}\n素材来源：${asset.provider}\n已分析视觉证据：${JSON.stringify(visualEvidence).slice(0, 12000)}`,
+              });
+              if ("assistantMessage" in assessment) {
+                const normalized = assessment.assistantMessage.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+                const parsed: unknown = JSON.parse(normalized);
+                if (parsed && typeof parsed === "object") {
+                  const value = parsed as Record<string, unknown>;
+                  const score = typeof value.score === "number" && Number.isFinite(value.score) ? Math.max(0, Math.min(100, Math.round(value.score))) : null;
+                  const verdict = typeof value.verdict === "string" ? value.verdict.slice(0, 40) : "证据不足";
+                  const reasons = Array.isArray(value.reasons) ? value.reasons.filter((item): item is string => typeof item === "string").slice(0, 3) : [];
+                  const gaps = Array.isArray(value.gaps) ? value.gaps.filter((item): item is string => typeof item === "string").slice(0, 3) : [];
+                  if (score !== null) setOnlineAssetAssessments((current) => ({ ...current, [assessmentKey]: { score, verdict, reasons, gaps } }));
+                }
+              }
+            }
+          } catch {
+            setMediaMessage(`素材已完成镜头理解：${imported.name}。意图匹配评估暂不可用，可稍后重试。`);
+          }
+        }
+      } catch (analysisError) {
+        setMediaMessage(`素材已安全下载并入库，但自动探测/镜头切分未完成：${analysisError instanceof Error ? analysisError.message : "未知错误"}。可在素材区重试分析。`);
+      }
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "在线素材下载或入库失败。");
+    } finally {
+      setOnlineDownloadingIds((current) => current.filter((id) => id !== downloadId));
+    }
+  }
   function applyMediaCandidate(
     shotId: string,
     candidate: Parameters<typeof applyShotMatchCandidate>[2],
@@ -447,7 +1113,8 @@ export function ProjectWorkspace({
     );
 
     try {
-      let asset = mediaAssets.find((item) => item.id === mediaId);
+      let asset = mediaAssets.find((item) => item.id === mediaId)
+        ?? (await listProjectMedia(project.id)).find((item) => item.id === mediaId);
       if (!asset || asset.kind !== "video" || asset.availability !== "available") {
         throw new Error("请先选择一个可用的视频素材。");
       }
@@ -1071,6 +1738,20 @@ export function ProjectWorkspace({
                     <small>
                       {asset.probe ? describeMediaProbe(asset.probe) : "媒体信息尚未解析"}
                     </small>
+                    {asset.source && (
+                      <div className="project-media-online-provenance">
+                        <strong>在线素材来源 · {asset.source.provider.toUpperCase()}</strong>
+                        <span>
+                          <a href={asset.source.sourcePageUrl} target="_blank" rel="noreferrer">原始素材页面</a>
+                          {asset.source.creatorName && (
+                            <> · 作者：<a href={asset.source.creatorUrl ?? asset.source.sourcePageUrl} target="_blank" rel="noreferrer">{asset.source.creatorName}</a></>
+                          )}
+                          {" · "}
+                          <a href={asset.source.licenseUrl} target="_blank" rel="noreferrer">{asset.source.licenseName}</a>
+                        </span>
+                        <small>搜索词：{asset.source.searchQuery} · 下载于 {new Date(asset.source.downloadedAtMs).toLocaleString()}</small>
+                      </div>
+                    )}
                     {asset.shotUnderstanding && (
                       <div className="project-media-audio-analysis">
                         <div className="project-media-audio-summary">
@@ -1673,12 +2354,48 @@ export function ProjectWorkspace({
                   <small>
                     时间线已按 Shot 顺序展开为四条制作维度；“结构完整”仅表示当前 Composition 没有待匹配源和已知结构阻断项，不代表素材路径、编码参数或最终渲染已验证。
                   </small>
+                  {editSequencePlan.continuityReviews.map((review) => (
+                    <small key={`continuity-review-${review.shotId}-${review.notes.join("|")}`}>
+                      连续性审片 · {review.title}：{review.notes.join("；")}
+                    </small>
+                  ))}
+                  {editSequencePlan.segmentTimingReviews.map((review) => (
+                    <small key={`segment-timing-${review.segmentId}`}>
+                      段落时长复核 · {review.title}：目标 {formatMediaDuration(review.targetDurationMs)}，当前 {formatMediaDuration(review.actualDurationMs)}，
+                      {review.status === "over" ? "超出" : "不足"} {formatMediaDuration(Math.abs(review.deltaMs))}
+                    </small>
+                  ))}
                   {editSequencePlan.shots.map((shot) => (
                     <small key={shot.shotId}>
                       {shot.title} · {formatMediaDuration(shot.timelineStartMs)}–{formatMediaDuration(shot.timelineStartMs + shot.durationMs)} ·
                       {shot.sourceStatus === "resolved" ? "素材已绑定" : shot.sourceStatus === "pending" ? "画面待匹配" : "缺少画面"}
                       {shot.decisionStatus === "recommend" ? " · Agent 有建议" : shot.decisionStatus === "locked" ? " · 创作者已锁定" : ""}
                     </small>
+                  ))}
+                  {editSequencePlan.visualCoverageGaps.map((gap) => (
+                    <div className="project-media-audio-summary" key={gap.id}>
+                      <strong>补画面提案 · {gap.shotTitle}</strong>
+                      <span>
+                        {formatMediaDuration(gap.startMs)}–{formatMediaDuration(gap.endMs)} ·
+                        缺口 {Math.round(gap.durationMs)} ms · 对应语音 {gap.speechClipId}
+                      </span>
+                      {gap.narrationText && <small>旁白上下文：{gap.narrationText}</small>}
+                      <small>建议检索意图：{gap.searchIntent || gap.shotTitle}</small>
+                      <small>候选来源：现有素材库、Pexels / Pixabay 在线素材。需要重新理解候选 Shot 并由创作者确认；当前不会自动替换镜头。</small>
+                      {(() => {
+                        const request = shotMatchResults.find((item) => item.request.shotId === gap.shotId)?.request;
+                        return (
+                          <button
+                            type="button"
+                            className="project-media-probe-button"
+                            disabled={!request || onlineSearchingIds.includes(gap.shotId) || !gap.searchIntent.trim()}
+                            onClick={() => request && void searchOnlineAssetsForShot({ ...request, intent: gap.searchIntent })}
+                          >
+                            {onlineSearchingIds.includes(gap.shotId) ? "正在按缺口搜索…" : "按这个缺口搜索在线视频"}
+                          </button>
+                        );
+                      })()}
+                    </div>
                   ))}
                   {editSequencePlan.warnings.slice(0, 8).map((warning) => (
                     <small key={warning}>待处理：{warning}</small>
@@ -1691,6 +2408,18 @@ export function ProjectWorkspace({
                       {!renderPlanCompilation.ok && renderPlanCompilation.issues.slice(0, 5).map((issue) => (
                         <small key={issue}>渲染阻断：{issue}</small>
                       ))}
+
+                      {pendingVoiceoverCount > 0 && (
+                        <button
+                          className="project-media-probe-button"
+                          type="button"
+                          disabled={voiceoverGenerating || renderPreparing || renderExecuting || mediaOperationInProgress}
+                          onClick={() => void generatePendingVoiceovers()}
+                        >
+                          {voiceoverGenerating ? "正在生成旁白…" : `生成并绑定 ${pendingVoiceoverCount} 段 AI 旁白`}
+                        </button>
+                        <small>通过 OpenAI Realtime API 生成并按 API 用量计费。声音为 AI 合成，不是真人录音；请逐段试听，并在最终发布时明确披露。</small>
+                      )}
                       <button
                         className="project-media-probe-button"
                         type="button"
@@ -1722,6 +2451,292 @@ export function ProjectWorkspace({
                       {renderExecution.outputSizeBytes ? formatMediaSize(renderExecution.outputSizeBytes) : "无有效输出"} ·
                       {renderExecution.outputPath}
                     </small>
+                  )}
+                  {renderExecution?.status === "completed" && renderPreviewUrl && (
+                    <div className="project-media-render-preview">
+                      <div className="project-media-render-preview-heading">
+                        <strong>成片预览</strong>
+                        <span>本地 MP4 · {preparedRenderJob?.outputWidth}×{preparedRenderJob?.outputHeight} · {preparedRenderJob?.outputFrameRate.toFixed(2)} fps</span>
+                      </div>
+                      {renderPreviewError ? (
+                        <small role="alert">无法播放成片：{renderPreviewError}</small>
+                      ) : (
+                        <video
+                          className="project-media-render-video"
+                          controls
+                          playsInline
+                          preload="metadata"
+                          src={renderPreviewUrl}
+                          onError={() => setRenderPreviewError("媒体资源无法读取。请确认成片文件仍存在，并重新渲染。")}
+                        />
+                      )}
+                      <small>请在此检查镜头衔接、画面构图、音量与声音连续性；预览播放不代表创作者已确认交付。</small>
+                      <button
+                        className="project-media-probe-button"
+                        type="button"
+                        onClick={() => onSelectionChange({
+                          label: "成片预览反馈",
+                          projectId: project.id,
+                          projectTitle: project.title,
+                          creatorId: project.creatorId,
+                          stage: "delivery",
+                          targetId: renderExecution.jobId,
+                          text: [
+                            "我正在预览本地渲染成片，请根据我接下来描述的问题协助修订。",
+                            "渲染任务：" + renderExecution.jobId,
+                            "规格：" + preparedRenderJob?.outputWidth + "×" + preparedRenderJob?.outputHeight + "，" + preparedRenderJob?.outputFrameRate.toFixed(2) + " fps",
+                            "时长：" + formatMediaDuration(preparedRenderJob?.durationMs ?? 0),
+                            ...(renderReview ? [
+                              "自动视觉审查摘要：" + renderReview.analysis.shotSummary,
+                              "视觉证据：" + renderReview.analysis.evidence.join("；"),
+                              "可见细节与修改线索：" + renderReview.analysis.visualDetails.join("；"),
+                              "审查模型：" + renderReview.provider + " / " + renderReview.model,
+                            ] : ["尚未运行自动视觉审查。"]),
+                            ...(renderAudioReview?.audioAnalysis ? [
+                              "成片音频平均响度：" + renderAudioReview.audioAnalysis.meanVolumeDb + " dB",
+                              "成片音频峰值：" + renderAudioReview.audioAnalysis.maxVolumeDb + " dB",
+                              "成片静音区间：" + renderAudioReview.audioAnalysis.silenceSegments.map((item) => formatMediaDuration(item.startMs) + "–" + formatMediaDuration(item.endMs)).join("；"),
+                            ] : []),
+                            ...(renderAudioReview?.transcription ? [
+                              "成片语音转写：" + renderAudioReview.transcription.segments.slice(0, 80).map((item) => formatMediaDuration(item.startMs) + " " + item.text).join("；"),
+                            ] : []),
+                            ...(renderNarrationReview ? ["旁白与脚本核对报告：" + renderNarrationReview.slice(0, 4_000)] : []),
+                            "请先定位反馈对应的 Shot、Visual、Audio 或 Subtitle，再提出最小必要修改；未经我确认不要直接改写其他段落。不要声称你已经连续观看或听完整本地视频；视觉审查基于稀疏抽样帧，音频审查仅含电平/静音分析与可选本地转写。",
+                          ].join("\n"),
+                        })}
+                      >
+                        在底部对话中反馈成片
+                      </button>
+                      <button
+                        className="primary-button compact"
+                        type="button"
+                        disabled={renderReviewRunning}
+                        onClick={reviewRenderedVideo}
+                      >
+                        {renderReviewRunning ? "正在抽帧并审查…" : "自动审查成片"}
+                      </button>
+                      <button
+                        className="project-media-probe-button"
+                        type="button"
+                        disabled={renderAudioReviewRunning}
+                        onClick={reviewRenderedAudio}
+                      >
+                        {renderAudioReviewRunning ? "正在分析成片音频…" : "检查成片音频"}
+                      </button>
+                      {renderAudioReviewError && <small role="alert">{renderAudioReviewError}</small>}
+                      {renderAudioReview && (
+                        <div className="project-media-render-review">
+                          <div className="project-media-render-preview-heading">
+                            <strong>音频技术检查</strong>
+                            <span>{renderAudioReview.hasAudio ? "检测到成片音轨" : "无音轨"}</span>
+                          </div>
+                          {renderAudioReview.hasAudio && renderAudioReview.audioAnalysis ? (
+                            <>
+                              <p>
+                                平均响度 {renderAudioReview.audioAnalysis.meanVolumeDb === null ? "未知" : renderAudioReview.audioAnalysis.meanVolumeDb.toFixed(1) + " dB"}
+                                {" · "}
+                                峰值 {renderAudioReview.audioAnalysis.maxVolumeDb === null ? "未知" : renderAudioReview.audioAnalysis.maxVolumeDb.toFixed(1) + " dB"}
+                              </p>
+                              <div>
+                                <strong>静音区间（阈值 {renderAudioReview.audioAnalysis.silenceThresholdDb} dB，最短 {renderAudioReview.audioAnalysis.minimumSilenceMs} ms）</strong>
+                                {renderAudioReview.audioAnalysis.silenceSegments.length > 0 ? (
+                                  <ul>
+                                    {renderAudioReview.audioAnalysis.silenceSegments.map((segment, index) => (
+                                      <li key={index}>{formatMediaDuration(segment.startMs)} – {formatMediaDuration(segment.endMs)}（{formatMediaDuration(segment.endMs - segment.startMs)}）</li>
+                                    ))}
+                                  </ul>
+                                ) : <small>未检测到达到当前阈值的长静音区间。</small>}
+                              </div>
+                              {renderAudioReview.transcription && (
+                                <div>
+                                  <strong>成片语音转写 · {renderAudioReview.transcription.model} · {renderAudioReview.transcription.language ?? "语言未识别"}</strong>
+                                  {renderAudioReview.transcription.segments.length > 0 ? (
+                                    <ul>
+                                      {renderAudioReview.transcription.segments.slice(0, 80).map((segment, index) => (
+                                        <li key={index}>
+                                          {formatMediaDuration(segment.startMs)} – {formatMediaDuration(segment.endMs)}：{segment.text}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : <small>Whisper 未识别出可显示的语音片段。</small>}
+                                </div>
+                              )}
+                              {renderAudioReview.transcriptionUnavailable && (
+                                <small>语音转写未执行：{renderAudioReview.transcriptionUnavailable}</small>
+                              )}
+                              {renderAudioReview.transcription && (
+                                <>
+                                  <button
+                                    className="project-media-probe-button"
+                                    type="button"
+                                    disabled={renderNarrationReviewRunning}
+                                    onClick={reviewRenderedNarration}
+                                  >
+                                    {renderNarrationReviewRunning ? "正在核对旁白与脚本…" : "核对旁白与脚本"}
+                                  </button>
+                                  {renderNarrationReviewError && <small role="alert">{renderNarrationReviewError}</small>}
+                                  {renderNarrationReview && (
+                                    <div className="project-media-render-narration-review">
+                                      <strong>旁白与脚本核对结果</strong>
+                                      {renderNarrationReport ? (
+                                        <>
+                                          <p>{renderNarrationReport.summary || "核对完成。"}</p>
+                                          {renderNarrationReport.findings.length > 0 ? (
+                                            <div className="project-media-review-findings">
+                                              {renderNarrationReport.findings.map((finding) => (
+                                                <article key={finding.id} className="project-media-review-finding">
+                                                  <div className="project-media-review-finding-heading">
+                                                    <span>{finding.severity === "high" ? "高优先级" : finding.severity === "medium" ? "中优先级" : "待复核"}</span>
+                                                    <strong>{formatMediaDuration(finding.startMs)} – {formatMediaDuration(finding.endMs)}</strong>
+                                                    <small>{finding.relatedShotIds.map((id) => preparedRenderScript.find((shot) => shot.shotId === id)?.shot ?? id).join("、")}</small>
+                                                  </div>
+                                                  <p>{finding.issue}</p>
+                                                  {finding.transcriptEvidence && <small>转写证据：{finding.transcriptEvidence}</small>}
+                                                  {finding.scriptReference && <small>脚本引用：{finding.scriptReference}</small>}
+                                                  <p>建议：{finding.suggestion}</p>
+                                                  <button
+                                                    className="project-media-probe-button"
+                                                    type="button"
+                                                    onClick={() => onSelectionChange({
+                                                      label: "成片审查问题 · " + finding.relatedShotIds.join(" / "),
+                                                      projectId: project.id,
+                                                      projectTitle: project.title,
+                                                      creatorId: project.creatorId,
+                                                      stage: "script",
+                                                      targetId: finding.primaryShotId ?? finding.relatedShotIds[0],
+                                                      text: [
+                                                        "这是一个待创作者确认的成片审查问题，不是已批准的修改。",
+                                                        "时间码：" + formatMediaDuration(finding.startMs) + " – " + formatMediaDuration(finding.endMs),
+                                                        "关联 Shot：" + finding.relatedShotIds.join("、"),
+                                                        "问题：" + finding.issue,
+                                                        "转写证据：" + finding.transcriptEvidence,
+                                                        "脚本引用：" + finding.scriptReference,
+                                                        "建议：" + finding.suggestion,
+                                                        "请先核对渲染任务对应的 Composition，提出仅影响必要 Shot/Audio/Subtitle 的最小修改提案；不要直接写回项目，等待我确认。",
+                                                      ].join("\n"),
+                                                    })}
+                                                  >
+                                                    将问题带入底部对话
+                                                  </button>
+                                                  <div className="project-media-review-proposal-list">
+                                                    {finding.relatedShotIds.map((shotId) => {
+                                                      const key = reviewProposalKey(finding.id, shotId);
+                                                      const proposal = reviewEditProposals[key];
+                                                      const loading = reviewEditLoadingKeys.includes(key);
+                                                      return (
+                                                        <div className="project-media-review-proposal" key={shotId}>
+                                                          <div className="project-media-review-proposal-heading">
+                                                            <strong>针对 {preparedRenderScript.find((item) => item.shotId === shotId)?.shot ?? shotId}</strong>
+                                                            <small>仅提出一项最小 Script / Subtitle / Visual / Audio 修改</small>
+                                                          </div>
+                                                          {proposal ? (
+                                                            <>
+                                                              <div className="project-media-review-proposal-diff">
+                                                                <div><small>{proposal.field === "visual-source" ? "当前画面素材" : proposal.field === "audio-mix" ? "当前混音参数" : "修改前"}</small><p>{describeReviewProposalBefore(proposal, mediaAssets)}</p></div>
+                                                                <div><small>{proposal.field === "visual-source" ? "替换为" : proposal.field === "audio-mix" ? "建议混音参数" : "建议修改后"}</small><p>{proposal.field === "visual-source" ? proposal.sourceMediaName : proposal.field === "audio-mix" ? proposal.proposedAfter + "（" + proposal.audioGainDb + " dB；淡入 " + proposal.audioFadeInMs + " ms；淡出 " + proposal.audioFadeOutMs + " ms）" : proposal.proposedAfter}</p></div>
+                                                              </div>
+                                                              {proposal.field === "audio-mix" && (
+                                                                <small>仅调整混音参数：增益 {proposal.audioGainDb} dB · 淡入 {proposal.audioFadeInMs} ms · 淡出 {proposal.audioFadeOutMs} ms。不会替换音频源或移动时间线，也不会修改旁白/对白录音。</small>
+                                                              )}
+                                                              {proposal.field === "visual-source" && (
+                                                                <>
+                                                                  <small>目标素材：{proposal.sourceMediaName} · 源区间 {formatMediaDuration(proposal.sourceStartMs ?? 0)} – {formatMediaDuration(proposal.sourceEndMs ?? 0)}。只替换源素材，不改变时间线位置、镜头时长、裁切或播放速度。</small>
+                                                                  {(() => {
+                                                                    const asset = mediaAssets.find((item) => item.id === proposal.sourceMediaId);
+                                                                    if (!asset) return <small>素材信息已不可用，请拒绝该提案并重新生成。</small>;
+                                                                    const evidence = asset.shots?.slice(0, 3).map((item) => {
+                                                                      const analysis = item.humanReview?.reviewedAnalysis ?? item.analysis;
+                                                                      return analysis.shotSummary;
+                                                                    }).filter(Boolean);
+                                                                    const assetSummary = asset.shotUnderstanding
+                                                                      ? (asset.shotUnderstanding.humanReview?.reviewedAnalysis ?? asset.shotUnderstanding.analysis).shotSummary
+                                                                      : "";
+                                                                    return (
+                                                                      <>
+                                                                        <small>素材理解：{evidence?.length ? evidence.join("；") : assetSummary || "尚无可用的镜头理解摘要"}。请在播放器中人工预览后再确认。</small>
+                                                                        {asset.source ? (
+                                                                          <small>来源：{asset.source.provider} · 作者：{asset.source.creatorName ?? "未提供"} · 许可：{asset.source.licenseName}。请在正式发布前核对具体使用条件。</small>
+                                                                        ) : <small>来源：项目本地素材库。请确认该素材具备当前发布用途的使用权。</small>}
+                                                                      </>
+                                                                    );
+                                                                  })()}
+                                                                </>
+                                                              )}
+                                                              <small>理由：{proposal.rationale}</small>
+                                                              <div className="project-media-review-proposal-actions">
+                                                                <button type="button" onClick={() => confirmReviewEditProposal(key)}>确认并保存版本</button>
+                                                                <button type="button" onClick={() => setReviewEditProposals((current) => {
+                                                                  const next = { ...current }; delete next[key]; return next;
+                                                                })}>拒绝提案</button>
+                                                              </div>
+                                                            </>
+                                                          ) : (
+                                                            <button
+                                                              className="project-media-probe-button"
+                                                              type="button"
+                                                              disabled={loading}
+                                                              onClick={() => generateReviewEditProposal(finding, shotId)}
+                                                            >
+                                                              {loading ? "正在生成最小修改提案…" : "生成该 Shot 的修改提案"}
+                                                            </button>
+                                                          )}
+                                                          {reviewEditErrors[key] && <small role="alert">{reviewEditErrors[key]}</small>}
+                                                        </div>
+                                                      );
+                                                    })}
+                                                  </div>
+                                                </article>
+                                              ))}
+                                            </div>
+                                          ) : <small>没有可定位到时间线的旁白问题。</small>}
+                                        </>
+                                      ) : (
+                                        <>
+                                          <small>模型返回内容未能通过结构化时间码校验，暂不生成修改定位。以下保留原始报告供人工查看。</small>
+                                          <pre>{renderNarrationReview}</pre>
+                                        </>
+                                      )}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </>
+                          ) : <p>{renderAudioReview.message ?? "本次成片没有配置音轨。"}</p>}
+                          <small>这是 FFmpeg 音频电平与静音检测；若本机已配置 Whisper 模型，还会展示成片语音转写及时间码。转写不代表旁白内容与脚本的语义/情绪质量已自动判定，请结合播放器试听。</small>
+                        </div>
+                      )}
+                      {renderReviewError && <small role="alert">{renderReviewError}</small>}
+                      {renderReview && (
+                        <div className="project-media-render-review">
+                          <div className="project-media-render-preview-heading">
+                            <strong>视觉审片报告</strong>
+                            <span>{renderReview.provider} · {renderReview.model} · 置信度 {Math.round(renderReview.analysis.confidence * 100)}%</span>
+                          </div>
+                          <p>{renderReview.analysis.shotSummary}</p>
+                          <div className="project-media-review-frames">
+                            {renderReviewFrames.map((frame) => (
+                              <figure key={frame.timestampMs}>
+                                <img src={frame.dataUrl} alt={"成片 " + formatMediaDuration(frame.timestampMs)} />
+                                <figcaption>{formatMediaDuration(frame.timestampMs)}</figcaption>
+                              </figure>
+                            ))}
+                          </div>
+                          {renderReview.analysis.evidence.length > 0 && (
+                            <div>
+                              <strong>观察证据</strong>
+                              <ul>{renderReview.analysis.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                            </div>
+                          )}
+                          {renderReview.analysis.actions.length > 0 && (
+                            <div>
+                              <strong>可见动作</strong>
+                              <ul>{renderReview.analysis.actions.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                            </div>
+                          )}
+                          <small>本报告基于 {renderReview.frameTimestampsMs.length} 张成片抽样帧；不能据此判断帧间运动、精确剪辑点、音画同步或声音质量。建议结合播放器逐段复核。</small>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -1759,15 +2774,86 @@ export function ProjectWorkspace({
                     )}
                     <small>该建议不会自动写入项目，必须由创作者预览并确认。</small>
                   </div>
+                  <div className="project-media-online-search">
+                    <button
+                      type="button"
+                      className="project-media-probe-button"
+                      disabled={onlineSearchingIds.includes(request.shotId) || !request.intent.trim()}
+                      onClick={() => void searchOnlineAssetsForShot(request)}
+                    >
+                      {onlineSearchingIds.includes(request.shotId) ? "正在搜索在线素材…" : "从在线素材网站搜索"}
+                    </button>
+                    {onlineSearchResultsByShot[request.shotId] && (
+                      <div className="project-media-online-results">
+                        <div className="project-media-online-source">
+                          <strong>
+                            在线候选 · {onlineSearchResultsByShot[request.shotId].providerName} · {onlineSearchResultsByShot[request.shotId].totalResults} 个结果
+                          </strong>
+                          <span>
+                            {onlineSearchResultsByShot[request.shotId].providers.map((provider) => (
+                              <a
+                                key={provider}
+                                href={provider === "pexels" ? "https://www.pexels.com/" : "https://pixabay.com/"}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {provider === "pexels" ? "Pexels" : "Pixabay"}
+                              </a>
+                            ))}
+                          </span>
+                        </div>
+                        {onlineSearchResultsByShot[request.shotId].queries.map((query) => (
+                          <small key={query}>搜索词：{query}</small>
+                        ))}
+                        {onlineSearchResultsByShot[request.shotId].results.map((asset) => (
+                          <div className="project-media-online-result" key={`${asset.provider}:${asset.id}`}>
+                            {asset.previewImageUrl && (
+                              <img src={asset.previewImageUrl} alt={asset.title} loading="lazy" />
+                            )}
+                            <div>
+                              <strong>{asset.title}</strong>
+                              <small>
+                                {asset.durationSeconds ?? "时长未知"} 秒 · {asset.width ?? "?"}×{asset.height ?? "?"}
+                              </small>
+                              <small>{asset.creatorName ? <>作者：<a href={asset.creatorUrl ?? asset.pageUrl} target="_blank" rel="noreferrer">{asset.creatorName}</a></> : "作者未标注"}</small>
+                              <small>搜索命中：{asset.searchQuery}</small>
+                              <a href={asset.pageUrl} target="_blank" rel="noreferrer">查看原始素材与授权信息</a>
+                              {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`] && (
+                                <div className="project-media-online-assessment">
+                                  <strong>视觉理解后的意图匹配 · {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`].score}/100 · {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`].verdict}</strong>
+                                  {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`].reasons.map((reason, index) => <small key={`reason-${index}`}>证据：{reason}</small>)}
+                                  {onlineAssetAssessments[`${request.shotId}:${asset.provider}:${asset.id}`].gaps.map((gap, index) => <small key={`gap-${index}`}>缺口：{gap}</small>)}
+                                  <small>这是基于抽样帧理解结果的辅助判断，不是自动剪辑决定；请预览后再应用。</small>
+                                </div>
+                              )}
+                              {asset.downloadUrl && (
+                                <button
+                                  type="button"
+                                  className="project-media-probe-button"
+                                  disabled={onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`)}
+                                  onClick={() => void downloadOnlineAssetForShot(asset, request)}
+                                >
+                                  {onlineDownloadingIds.includes(`${asset.provider}:${asset.id}`) ? "正在下载并入库…" : "下载、入库并理解镜头"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        <small>
+                          每条候选均附对应素材网站的许可页面。下载前请核对具体用途许可；下载后会保留来源、作者和许可记录。
+                        </small>
+                      </div>
+                    )}
+                  </div>
                   {request.selectionLocked ? (
                     <small>当前选择已锁定，候选替换已暂停。</small>
                   ) : candidates.length === 0 ? (
                     <small>暂无已完成语义理解的可用素材候选。先对素材执行“理解镜头内容”。</small>
                   ) : (
                     candidates.slice(0, 3).map((candidate) => (
-                      <div className="project-media-match-candidate" key={`${candidate.assetId}:${candidate.shotId ?? "asset"}`}>
-                        <strong>{candidate.assetName}{candidate.shotId ? ` · Shot ${formatMediaDuration(candidate.sourceStartMs)}–${formatMediaDuration(candidate.sourceEndMs)}` : ""}</strong>
-                        <span>检索参考 {candidate.score}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
+                      <div className="project-media-match-candidate" key={`${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`}>
+                        <strong>{candidate.assetName}{candidate.confirmedActionSegment ? ` · 已确认动作：${candidate.confirmedActionSegment.action}` : candidate.shotId ? ` · Shot ${formatMediaDuration(candidate.sourceStartMs)}–${formatMediaDuration(candidate.sourceEndMs)}` : ""}</strong>
+                        <span>综合匹配 {candidate.score}/100 · 时长适配 {candidate.durationFitScore}/100 · 关键帧 {candidate.frameTimestampsMs.map((timestamp) => formatMediaDuration(timestamp)).join("、")}</span>
                         <div className="project-media-editorial-assessment">
                           <strong>剪辑准备度参考 {candidate.editorialAssessment.readinessScore}/100</strong>
                           <small>
@@ -1796,12 +2882,12 @@ export function ProjectWorkspace({
                         <button
                           type="button"
                           className="project-media-match-preview"
-                          disabled={thumbnailLoadingIds.includes(`${candidate.assetId}:${candidate.shotId ?? "asset"}`)}
+                          disabled={thumbnailLoadingIds.includes(`${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`)}
                           onClick={() => loadShotCandidatePreview(candidate)}
                         >
                           {thumbnailLoadingIds.includes(`${candidate.assetId}:${candidate.shotId ?? "asset"}`) ? "正在读取关键帧…" : "查看候选关键帧"}
                         </button>
-                        {(candidateThumbnailsByKey[`${candidate.assetId}:${candidate.shotId ?? "asset"}`] ?? [])
+                        {(candidateThumbnailsByKey[`${candidate.assetId}:${candidate.shotId ?? "asset"}:${candidate.confirmedActionSegment?.segmentId ?? "shot"}`] ?? [])
                           .map((thumbnail) => (
                             <img
                               key={thumbnail.timestampMs}
@@ -1821,14 +2907,15 @@ export function ProjectWorkspace({
                             applyMediaCandidate(
                               request.shotId,
                               candidate,
-                              shotDecisionProposals.get(request.shotId)!.candidate?.assetId ===
-                                candidate.assetId
-                                ? shotDecisionProposals.get(request.shotId)!.anchorTimestampMs
-                                : null,
+                              candidate.confirmedActionSegment
+                                ? candidate.frameTimestampsMs[0] ?? null
+                                : shotDecisionProposals.get(request.shotId)!.candidate?.assetId === candidate.assetId
+                                  ? shotDecisionProposals.get(request.shotId)!.anchorTimestampMs
+                                  : null,
                             )
                           }
                         >
-                          {request.currentMediaIds.length > 0 ? "替换 Visual" : "应用到 Visual"}
+                          {candidate.confirmedActionSegment ? "应用此动作片段到 Visual" : request.currentMediaIds.length > 0 ? "替换 Visual" : "应用到 Visual"}
                         </button>
                         <div className="project-media-match-feedback">
                           <small>不适合：</small>

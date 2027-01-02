@@ -128,6 +128,131 @@ describe("multi-track edit sequence plan", () => {
     expect(plan.warnings.join(" ")).toContain("缺少 Visual");
   });
 
+
+  it("surfaces adjacent reuse of an overlapping source interval without blocking the edit", () => {
+    const document = documentWith([shot("one", 3_000, true), shot("two", 2_000, true)]);
+    const first = document.segments[0]!.shots[0]!.composition!.visual[0]!;
+    const second = document.segments[0]!.shots[1]!.composition!.visual[0]!;
+    if (first.source.kind !== "media" || second.source.kind !== "media") throw new Error("fixture must be resolved");
+    second.source.mediaId = first.source.mediaId;
+    second.source.sourceStartMs = first.source.sourceStartMs + 500;
+    second.source.sourceEndMs = first.source.sourceEndMs - 500;
+    const plan = buildEditSequencePlan(document);
+    expect(plan.continuityReviews.some((review) => review.shotId === "two" && review.notes.some((note) => note.includes("重叠源区间")))).toBe(true);
+    expect(plan.compositionComplete).toBe(true);
+  });
+
+
+  it("reports segment timing budget drift without blocking rendering", () => {
+    const document = documentWith([shot("one", 3_000, true)]);
+    document.segments[0]!.durationSeconds = 5;
+    const plan = buildEditSequencePlan(document);
+    expect(plan.segmentTimingReviews).toEqual([expect.objectContaining({
+      segmentId: "segment-1",
+      targetDurationMs: 5_000,
+      actualDurationMs: 3_000,
+      deltaMs: -2_000,
+      status: "under",
+    })]);
+    expect(plan.compositionComplete).toBe(true);
+  });
+
+  it("does not report timing drift within the half-second tolerance", () => {
+    const document = documentWith([shot("one", 3_000, true)]);
+    document.segments[0]!.durationSeconds = 3.4;
+    expect(buildEditSequencePlan(document).segmentTimingReviews).toEqual([]);
+  });
+
+  it("warns when generated speech outlasts visual coverage", () => {
+    const item = shot("speech-longer", 3_000, true);
+    const composition = item.composition!;
+    const spoken = composition.audio.find((clip) => clip.kind === "voiceover")!;
+    spoken.durationMs = 4_200;
+    if (spoken.source.kind === "media") spoken.source.sourceEndMs = 4_200;
+    composition.script[0]!.endMs = 4_200;
+    composition.durationMs = 4_200;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.warnings.join(" ")).toContain("3000–4200 ms 缺少画面覆盖");
+  });
+
+  it("identifies an uncovered gap between two visual clips under continuous speech", () => {
+    const item = shot("visual-gap", 3_000, true);
+    const composition = item.composition!;
+    composition.visual[0]!.durationMs = 1_000;
+    composition.visual.push({
+      ...composition.visual[0]!,
+      id: "visual-second",
+      timelineStartMs: 1_500,
+      durationMs: 1_500,
+    });
+    const spoken = composition.audio.find((clip) => clip.kind === "voiceover")!;
+    spoken.durationMs = 3_000;
+    if (spoken.source.kind === "media") spoken.source.sourceEndMs = 3_000;
+    composition.script[0]!.endMs = 3_000;
+    composition.durationMs = 3_000;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.warnings.join(" ")).toContain("1000–1500 ms 缺少画面覆盖");
+  });
+
+  it("creates a structured fill proposal with narration context for an uncovered speech tail", () => {
+    const item = shot("gap-proposal", 3_000, true);
+    const composition = item.composition!;
+    const spoken = composition.audio.find((clip) => clip.kind === "voiceover")!;
+    spoken.durationMs = 4_200;
+    if (spoken.source.kind === "media") spoken.source.sourceEndMs = 4_200;
+    composition.script[0]!.startMs = 0;
+    composition.script[0]!.endMs = 4_200;
+    composition.durationMs = 4_200;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.compositionComplete).toBe(false);
+    expect(plan.visualCoverageGaps).toEqual([expect.objectContaining({
+      shotId: "gap-proposal",
+      speechClipId: spoken.id,
+      startMs: 3_000,
+      endMs: 4_200,
+      durationMs: 1_200,
+      narrationText: composition.script[0]!.text,
+      searchIntent: expect.stringContaining(composition.script[0]!.text),
+      sourceOptions: ["existing-library", "online-stock"],
+      requiresHumanConfirmation: true,
+    })]);
+  });
+
+  it("does not propose a fill when multiple adjacent Visual clips jointly cover speech", () => {
+    const item = shot("joint-coverage", 3_000, true);
+    const composition = item.composition!;
+    const first = composition.visual[0]!;
+    first.durationMs = 1_000;
+    composition.visual.push({
+      ...first,
+      id: "visual-second",
+      timelineStartMs: 1_000,
+      durationMs: 2_000,
+    });
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.visualCoverageGaps).toEqual([]);
+  });
+
+  it("identifies speech that starts before the first visual clip", () => {
+    const item = shot("late-visual", 3_000, true);
+    const composition = item.composition!;
+    composition.visual[0]!.timelineStartMs = 500;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.warnings.join(" ")).toContain("0–500 ms 缺少画面覆盖");
+  });
+
+  it("warns when an exact-match subtitle cue drifts from its script line", () => {
+    const item = shot("subtitle-drift", 3_000, true);
+    const composition = item.composition!;
+    composition.script[0]!.startMs = 0;
+    composition.script[0]!.endMs = 2_400;
+    composition.subtitle[0]!.startMs = 0;
+    composition.subtitle[0]!.endMs = 1_800;
+    composition.subtitle[0]!.text = composition.script[0]!.text;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.warnings.join(" ")).toContain("与对应 Script 语句");
+  });
+
   it("does not mutate the source ScriptDocument", () => {
     const document = documentWith([shot("one", 3_000, true)]);
     const original = structuredClone(document);

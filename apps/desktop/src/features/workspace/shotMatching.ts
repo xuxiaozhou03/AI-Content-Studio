@@ -1,4 +1,5 @@
 import type { MediaAssetSummary, MediaShotRecord } from "../../services/mediaLibrary";
+type ConfirmedActionSegment = NonNullable<MediaShotRecord["confirmedActionSegments"]>[number];
 import { resolveShotComposition, type ScriptDocument, type ScriptShot } from "../script-studio/model";
 
 export interface ShotMatchRequest {
@@ -39,6 +40,7 @@ export interface ShotMatchCandidate {
   sourceStartMs?: number;
   sourceEndMs?: number;
   score: number;
+  durationFitScore: number;
   matchedSignals: string[];
   missingSignals: string[];
   reasons: string[];
@@ -53,6 +55,7 @@ export interface ShotMatchCandidate {
   editorialAssessment: ShotEditorialAssessment;
   shotLanguage?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["shotLanguage"];
   temporalSegments?: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["temporalSegments"];
+  confirmedActionSegment?: Pick<ConfirmedActionSegment, "segmentId" | "action" | "actionPhase" | "confidence" | "confirmedAtMs">;
 }
 
 export interface ShotMatchResult {
@@ -193,7 +196,7 @@ function effectiveShotAnalysis(asset: MediaAssetSummary) {
   return understanding.humanReview?.reviewedAnalysis ?? understanding.analysis;
 }
 
-function candidateText(asset: MediaAssetSummary): string {
+function candidateText(asset: MediaAssetSummary, confirmedActionSegment?: ConfirmedActionSegment): string {
   const analysis = effectiveShotAnalysis(asset);
   if (!analysis) return "";
   return [
@@ -202,6 +205,7 @@ function candidateText(asset: MediaAssetSummary): string {
     ...analysis.actions,
     ...analysis.visualDetails,
     ...analysis.evidence,
+    ...(confirmedActionSegment ? [confirmedActionSegment.action, confirmedActionSegment.actionPhase] : []),
   ].join("。");
 }
 
@@ -230,6 +234,7 @@ function assessEditorialReadiness(
   shotRecord: MediaShotRecord | undefined,
   temporalSegments: NonNullable<MediaAssetSummary["shotUnderstanding"]>["analysis"]["temporalSegments"],
   technicalWarningCount: number,
+  confirmedActionSegment?: ConfirmedActionSegment,
 ): ShotEditorialAssessment {
   const analysis = effectiveShotAnalysis(asset);
   if (!analysis) {
@@ -250,7 +255,8 @@ function assessEditorialReadiness(
   const actionEvidence = clampScore(
     (analysis.actions.length > 0 ? 50 : 0)
     + Math.min(2, temporalSegments?.length ?? 0) * 15
-    + (actionPhaseKnown ? 20 : 0),
+    + (actionPhaseKnown ? 20 : 0)
+    + (confirmedActionSegment ? 20 : 0),
   );
   const visualSpecificity = clampScore(
     Math.min(40, analysis.subjects.length * 20)
@@ -274,6 +280,7 @@ function assessEditorialReadiness(
   if (technicalWarningCount > 0) reasons.push(`存在 ${technicalWarningCount} 项技术风险提示`);
   if (shotRecord?.humanReview) reasons.push("理解结果已人工确认");
   else reasons.push("理解结果尚未人工确认");
+  if (confirmedActionSegment) reasons.push("动作区间已通过二阶段模型复核并由创作者确认");
   return {
     readinessScore,
     actionEvidence,
@@ -289,6 +296,7 @@ function scoreCandidate(
   request: ShotMatchRequest,
   asset: MediaAssetSummary,
   shotRecord?: MediaShotRecord,
+  confirmedActionSegment?: ConfirmedActionSegment,
 ): ShotMatchCandidate | null {
   const understanding = asset.shotUnderstanding;
   if (
@@ -300,7 +308,7 @@ function scoreCandidate(
   ) return null;
 
   const requestTerms = terms(request.intent);
-  const sourceText = candidateText(asset);
+  const sourceText = candidateText(asset, confirmedActionSegment);
   const candidateTerms = terms(sourceText);
   const matchedTerms = [...requestTerms].filter((term) => candidateTerms.has(term));
   const coverage = requestTerms.size ? matchedTerms.length / requestTerms.size : 0;
@@ -311,8 +319,17 @@ function scoreCandidate(
   );
   const matchedRoles = [...requestRoles].filter((role) => candidateRoles.has(role));
   const roleCoverage = requestRoles.size ? matchedRoles.length / requestRoles.size : 0;
+  const candidateStartMs = confirmedActionSegment?.startMs ?? shotRecord?.startMs ?? 0;
+  const candidateEndMs = confirmedActionSegment?.endMs ?? shotRecord?.endMs ?? asset.probe.durationMs;
+  const availableDurationMs = Math.max(0, candidateEndMs - candidateStartMs);
+  // A source range shorter than the requested timeline duration cannot fill the clip
+  // without looping or inventing frames. Longer ranges remain fully usable because
+  // the editor can trim them during composition.
+  const durationFitScore = request.desiredDurationMs && request.desiredDurationMs > 0
+    ? clampScore((availableDurationMs / request.desiredDurationMs) * 100)
+    : 100;
   const score = Math.min(100, Math.round(
-    coverage * 75 + roleCoverage * 20 + (exactPhrase ? 5 : 0),
+    coverage * 65 + roleCoverage * 15 + durationFitScore * 15 + (exactPhrase ? 5 : 0),
   ));
   const missingSignals = [...requestTerms]
     .filter((term) => !candidateTerms.has(term))
@@ -322,7 +339,9 @@ function scoreCandidate(
   if (matchedTerms.length) reasons.push(`语义命中：${matchedTerms.slice(0, 6).join("、")}`);
   if (matchedRoles.length) reasons.push(`叙事用途匹配：${matchedRoles.join("、")}`);
   if (exactPhrase) reasons.push("素材描述覆盖了完整镜头意图");
+  reasons.push(`时长适配 ${durationFitScore}/100（可用 ${(availableDurationMs / 1000).toFixed(2)}s / 目标 ${request.desiredDurationMs ? (request.desiredDurationMs / 1000).toFixed(2) + "s" : "未指定"}）`);
   if (!reasons.length) reasons.push("当前只有较弱的文本或叙事线索，需要人工判断");
+  if (confirmedActionSegment) reasons.push(`已人工确认动作片段：${confirmedActionSegment.action}（${confirmedActionSegment.actionPhase}，置信度 ${(confirmedActionSegment.confidence * 100).toFixed(0)}%）`);
   if (temporalSegments.length) {
     const bestRange = [...temporalSegments].sort((left, right) => right.confidence - left.confidence)[0]!;
     reasons.push(`存在动作片段候选：${(bestRange.startMs / 1000).toFixed(2)}s–${(bestRange.endMs / 1000).toFixed(2)}s（需预览确认）`);
@@ -335,6 +354,7 @@ function scoreCandidate(
     shotRecord,
     temporalSegments,
     warnings.length,
+    confirmedActionSegment,
   );
 
   return {
@@ -343,14 +363,15 @@ function scoreCandidate(
     sourceDurationMs: asset.probe.durationMs,
     ...(shotRecord ? {
       shotId: shotRecord.shotId,
-      sourceStartMs: shotRecord.startMs,
-      sourceEndMs: shotRecord.endMs,
+      sourceStartMs: confirmedActionSegment?.startMs ?? shotRecord.startMs,
+      sourceEndMs: confirmedActionSegment?.endMs ?? shotRecord.endMs,
     } : {}),
     score,
+    durationFitScore,
     matchedSignals: [...matchedTerms.slice(0, 8), ...matchedRoles.map((role) => `叙事:${role}`)],
     missingSignals,
     reasons,
-    frameTimestampsMs: understanding.frameTimestampsMs,
+    frameTimestampsMs: confirmedActionSegment?.evidenceTimestampsMs ?? understanding.frameTimestampsMs,
     provenance: {
       provider: understanding.provider,
       model: understanding.model,
@@ -361,6 +382,13 @@ function scoreCandidate(
     editorialAssessment,
     ...(effectiveShotAnalysis(asset)?.shotLanguage ? { shotLanguage: effectiveShotAnalysis(asset)!.shotLanguage } : {}),
     ...(temporalSegments.length ? { temporalSegments } : {}),
+    ...(confirmedActionSegment ? { confirmedActionSegment: {
+      segmentId: confirmedActionSegment.segmentId,
+      action: confirmedActionSegment.action,
+      actionPhase: confirmedActionSegment.actionPhase,
+      confidence: confirmedActionSegment.confidence,
+      confirmedAtMs: confirmedActionSegment.confirmedAtMs,
+    } } : {}),
   };
 }
 
@@ -382,7 +410,7 @@ export function matchShotRequestsToMedia(
       .flatMap((asset) => {
         const shotRecords = asset.shots ?? [];
         if (!shotRecords.length) return [scoreCandidate(request, asset)];
-        return shotRecords.map((shotRecord) => {
+        return shotRecords.flatMap((shotRecord) => {
           const shotAsset: MediaAssetSummary = {
             ...asset,
             shotUnderstanding: {
@@ -395,7 +423,16 @@ export function matchShotRequestsToMedia(
               humanReview: shotRecord.humanReview,
             },
           };
-          return scoreCandidate(request, shotAsset, shotRecord);
+          const baseCandidate = scoreCandidate(request, shotAsset, shotRecord);
+          const actionCandidates = (shotRecord.confirmedActionSegments ?? [])
+            .filter((segment) =>
+              segment.startMs >= shotRecord.startMs
+              && segment.endMs <= shotRecord.endMs
+              && segment.endMs > segment.startMs
+              && segment.evidenceTimestampsMs.length >= 2,
+            )
+            .map((segment) => scoreCandidate(request, shotAsset, shotRecord, segment));
+          return [baseCandidate, ...actionCandidates];
         });
       })
       .filter((candidate): candidate is ShotMatchCandidate => candidate !== null)

@@ -10,6 +10,7 @@ at least one key in the environment inherited by the desktop application, then l
 from the same terminal:
 
 ```bash
+python3 -m pip install -e apps/runtime
 export ANTHROPIC_API_KEY="..."
 # or
 export OPENAI_API_KEY="..."
@@ -68,6 +69,13 @@ confidence, and evidence. The result is persisted in the local media-library rec
 review hint only: it does not select footage or modify a script. Keyframes are transmitted
 to the configured provider when the user triggers this action; this is not local-only
 inference.
+
+
+## AI 旁白生成（OpenAI Realtime）
+
+为 Script 中尚未生成的 voiceover 提供显式生成入口。配置 `OPENAI_API_KEY` 后，工作区会逐条调用 OpenAI Realtime `gpt-realtime-2.1-mini`，生成 24 kHz 单声道 PCM WAV，写入本地项目素材库，并按实际探测时长回写对应 Script/Audio 时间范围。
+
+Runtime 安装需包含 `openai[realtime]` 依赖（由 `pyproject.toml` 声明）。当前默认使用 `marin` 声线；生成音频必须由创作者试听确认。必须向最终观众清楚披露声音为 AI 合成，不得暗示为真人录音。模型可能改变原文措辞，生成后应使用本地 Whisper 转写与脚本核对。
 
 ## Current execution boundary
 

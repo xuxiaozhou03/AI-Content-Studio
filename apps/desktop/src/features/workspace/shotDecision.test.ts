@@ -25,6 +25,7 @@ function candidate(overrides: Partial<ShotMatchCandidate> = {}): ShotMatchCandid
     assetName: "street.mov",
     sourceDurationMs: 12_000,
     score: 78,
+    durationFitScore: 100,
     matchedSignals: ["行人", "穿过街道"],
     missingSignals: ["斑马线"],
     reasons: ["语义命中：行人、穿过街道"],
@@ -95,6 +96,64 @@ describe("Agent shot decision proposals", () => {
       candidate({ frameTimestampsMs: [11_500] }),
     ]);
     expect(proposal.sourceRangeMs).toEqual({ startMs: 7_000, endMs: 12_000 });
+  });
+
+
+  it("keeps the proposed source range inside the retrieved Shot interval", () => {
+    const proposal = createShotDecisionProposal(request, [
+      candidate({
+        sourceStartMs: 4_000,
+        sourceEndMs: 8_000,
+        frameTimestampsMs: [5_000, 7_000],
+      }),
+    ]);
+    expect(proposal.sourceRangeMs).toEqual({ startMs: 4_000, endMs: 8_000 });
+    expect(proposal.anchorTimestampMs).toBe(7_000);
+  });
+
+  it("does not expand a confirmed action segment into neighboring footage", () => {
+    const proposal = createShotDecisionProposal(request, [
+      candidate({
+        sourceStartMs: 5_500,
+        sourceEndMs: 7_000,
+        frameTimestampsMs: [6_000, 6_500],
+      }),
+    ]);
+    expect(proposal.sourceRangeMs).toEqual({ startMs: 5_500, endMs: 7_000 });
+    expect(proposal.caveats.join(" ")).toContain("不会越界扩展到相邻画面");
+  });
+
+  it("does not use keyframes outside the selected Shot interval", () => {
+    const proposal = createShotDecisionProposal(request, [
+      candidate({
+        sourceStartMs: 4_000,
+        sourceEndMs: 8_000,
+        frameTimestampsMs: [1_000, 3_000],
+      }),
+    ]);
+    expect(proposal.status).toBe("insufficient-evidence");
+    expect(proposal.sourceRangeMs).toBeNull();
+  });
+
+  it("flags a camera movement discontinuity with adjacent shots", () => {
+    const proposal = createShotDecisionProposal(
+      { ...request, previousShotLanguage: {
+        shotScale: "wide",
+        cameraMovement: "static",
+        actionPhase: "developing",
+        motionDirection: "unknown",
+      } },
+      [candidate({
+        shotLanguage: {
+          shotScale: "medium",
+          cameraMovement: "tracking",
+          actionPhase: "developing",
+          motionDirection: "unknown",
+        },
+      })],
+    );
+    expect(proposal.continuityNotes.join(" ")).toContain("候选运镜");
+    expect(proposal.continuityNotes.join(" ")).toContain("候选景别");
   });
 
   it("marks low-relevance candidates as insufficient evidence", () => {

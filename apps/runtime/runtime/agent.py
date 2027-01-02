@@ -59,7 +59,7 @@ def list_providers() -> list[dict[str, Any]]:
             authenticated=_authentication_status("openai", bool(os.environ.get("OPENAI_API_KEY"))),
             credential_configured=bool(os.environ.get("OPENAI_API_KEY")),
             executable=bool(os.environ.get("OPENAI_API_KEY")),
-            capabilities=("text-generation", "image-understanding"),
+            capabilities=("text-generation", "image-understanding", "speech-generation"),
         ),
     )
     return [
