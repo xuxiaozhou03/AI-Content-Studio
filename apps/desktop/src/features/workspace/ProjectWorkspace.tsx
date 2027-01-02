@@ -327,6 +327,14 @@ export function ProjectWorkspace({
               const startMs = line.startMs ?? clip.timelineStartMs;
               line.startMs = startMs;
               line.endMs = startMs + durationMs;
+              // Only move a subtitle cue when it is an exact textual match for
+              // this Script line. Split/condensed captions need explicit mapping.
+              for (const cue of composition.subtitle) {
+                if (cue.text.trim() === line.text.trim()) {
+                  cue.startMs = startMs;
+                  cue.endMs = startMs + durationMs;
+                }
+              }
               clip.timelineStartMs = startMs;
               clip.durationMs = durationMs;
               clip.source = {
