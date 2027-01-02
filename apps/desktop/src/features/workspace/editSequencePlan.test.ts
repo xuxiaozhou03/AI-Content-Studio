@@ -194,6 +194,43 @@ describe("multi-track edit sequence plan", () => {
     expect(plan.warnings.join(" ")).toContain("1000–1500 ms 缺少画面覆盖");
   });
 
+  it("creates a structured fill proposal with narration context for an uncovered speech tail", () => {
+    const item = shot("gap-proposal", 3_000, true);
+    const composition = item.composition!;
+    const spoken = composition.audio.find((clip) => clip.kind === "voiceover")!;
+    spoken.durationMs = 4_200;
+    if (spoken.source.kind === "media") spoken.source.sourceEndMs = 4_200;
+    composition.script[0]!.startMs = 0;
+    composition.script[0]!.endMs = 4_200;
+    composition.durationMs = 4_200;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.visualCoverageGaps).toEqual([expect.objectContaining({
+      shotId: "gap-proposal",
+      speechClipId: spoken.id,
+      startMs: 3_000,
+      endMs: 4_200,
+      durationMs: 1_200,
+      narrationText: composition.script[0]!.text,
+      sourceOptions: ["existing-library", "online-stock"],
+      requiresHumanConfirmation: true,
+    })]);
+  });
+
+  it("does not propose a fill when multiple adjacent Visual clips jointly cover speech", () => {
+    const item = shot("joint-coverage", 3_000, true);
+    const composition = item.composition!;
+    const first = composition.visual[0]!;
+    first.durationMs = 1_000;
+    composition.visual.push({
+      ...first,
+      id: "visual-second",
+      timelineStartMs: 1_000,
+      durationMs: 2_000,
+    });
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.visualCoverageGaps).toEqual([]);
+  });
+
   it("identifies speech that starts before the first visual clip", () => {
     const item = shot("late-visual", 3_000, true);
     const composition = item.composition!;
