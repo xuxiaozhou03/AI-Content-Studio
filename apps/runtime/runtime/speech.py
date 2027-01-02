@@ -47,8 +47,7 @@ def generate_speech(payload: Any) -> dict[str, Any]:
             connection.response.create(
                 response={
                     "output_modalities": ["audio"],
-                    "audio": {"output": {"format": {"type": "audio/pcm", "rate": 24000}}},
-                    "voice": voice,
+                    "audio": {"output": {"format": {"type": "audio/pcm", "rate": 24000}, "voice": voice}},
                     "instructions": prompt,
                     "input": [{
                         "type": "message",
