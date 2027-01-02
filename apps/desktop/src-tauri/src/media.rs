@@ -2394,6 +2394,80 @@ pub(crate) fn import_downloaded_online_asset(
 }
 
 
+pub(crate) fn import_generated_audio_asset(
+    app: &tauri::AppHandle,
+    project_id: &str,
+    generated_path: &PathBuf,
+) -> Result<MediaAssetSummary, String> {
+    let project_id = project_id.trim();
+    if project_id.is_empty() || project_id.len() > 256 {
+        return Err("项目标识无效。".into());
+    }
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("无法定位应用数据目录：{error}"))?;
+    let generated_dir = app_data.join("generated-audio");
+    let canonical_dir = generated_dir.canonicalize()
+        .map_err(|error| format!("配音输出目录不存在：{error}"))?;
+    let canonical_file = generated_path.canonicalize()
+        .map_err(|error| format!("无法定位生成的配音文件：{error}"))?;
+    if !canonical_file.starts_with(&canonical_dir)
+        || !canonical_file.is_file()
+        || canonical_file.extension().and_then(|value| value.to_str()) != Some("mp3")
+    {
+        return Err("生成的配音文件不在允许的音频目录中。".into());
+    }
+    let metadata = fs::metadata(&canonical_file)
+        .map_err(|error| format!("无法读取生成音频文件状态：{error}"))?;
+    if metadata.len() < 128 || metadata.len() > 15 * 1024 * 1024 {
+        return Err("生成的配音文件大小无效或超过 15 MB。".into());
+    }
+    let mut header = [0_u8; 3];
+    let mut file = File::open(&canonical_file)
+        .map_err(|error| format!("无法验证生成音频文件：{error}"))?;
+    file.read_exact(&mut header)
+        .map_err(|error| format!("生成音频文件头不完整：{error}"))?;
+    let has_id3 = &header == b"ID3";
+    let has_mpeg_sync = header[0] == 0xff && header[1] & 0xe0 == 0xe0;
+    if !has_id3 && !has_mpeg_sync {
+        return Err("语音服务返回内容不是有效 MP3 音频。".into());
+    }
+    let ffprobe = find_ffprobe()?;
+    let probe = probe_media_file(&ffprobe, &canonical_file)?;
+    if !probe.has_audio || probe.has_video || probe.duration_ms.unwrap_or(0) == 0 {
+        return Err("生成的配音未通过音频流探测。".into());
+    }
+    let imported_at_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(u64::MAX as u128) as u64;
+    let id = Uuid::new_v4().to_string();
+    let record = MediaAssetRecord {
+        id: id.clone(),
+        project_id: project_id.to_string(),
+        name: format!("AI 配音-{}.mp3", &id[..8]),
+        path: canonical_file,
+        kind: "audio".into(),
+        extension: "mp3".into(),
+        size_bytes: metadata.len(),
+        imported_at_ms,
+        probe: Some(probe),
+        scene_analysis: None,
+        audio_analysis: None,
+        transcription: None,
+        quality_analysis: None,
+        shot_understanding: None,
+        shots: Vec::new(),
+        source: None,
+    };
+    let summary = summarize_media_asset(&record);
+    let mut snapshot = load_media_library(app)?;
+    snapshot.assets.push(record);
+    save_media_library(app, &snapshot)?;
+    Ok(summary)
+}
+
+
 #[derive(Clone)]
 pub(crate) struct RenderInputAsset {
     pub(crate) id: String,
