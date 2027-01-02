@@ -36,9 +36,9 @@ def generate_speech(payload: Any) -> dict[str, Any]:
         raise AgentError("provider_not_configured", "OpenAI API Key 尚未配置。", 409)
 
     prompt = instructions.strip() or (
-        "Read the supplied Mandarin Chinese text aloud exactly as written. "
-        "Use a natural, clear, conversational delivery with a steady pace. "
-        "Do not add, omit, or paraphrase words."
+        "Read the supplied text aloud exactly as written. "
+        "Do not add, omit, or paraphrase words. Use natural, clear Mandarin Chinese "
+        "with a steady, conversational pace."
     )
     pcm = bytearray()
     try:
