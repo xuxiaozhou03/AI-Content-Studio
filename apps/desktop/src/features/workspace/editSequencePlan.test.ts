@@ -163,6 +163,30 @@ describe("multi-track edit sequence plan", () => {
     expect(buildEditSequencePlan(document).segmentTimingReviews).toEqual([]);
   });
 
+  it("warns when generated speech outlasts visual coverage", () => {
+    const item = shot("speech-longer", 3_000, true);
+    const composition = item.composition!;
+    const spoken = composition.audio.find((clip) => clip.kind === "voiceover")!;
+    spoken.durationMs = 4_200;
+    if (spoken.source.kind === "media") spoken.source.sourceEndMs = 4_200;
+    composition.script[0]!.endMs = 4_200;
+    composition.durationMs = 4_200;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.warnings.join(" ")).toContain("超过画面覆盖范围");
+  });
+
+  it("warns when an exact-match subtitle cue drifts from its script line", () => {
+    const item = shot("subtitle-drift", 3_000, true);
+    const composition = item.composition!;
+    composition.script[0]!.startMs = 0;
+    composition.script[0]!.endMs = 2_400;
+    composition.subtitle[0]!.startMs = 0;
+    composition.subtitle[0]!.endMs = 1_800;
+    composition.subtitle[0]!.text = composition.script[0]!.text;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.warnings.join(" ")).toContain("与对应 Script 语句");
+  });
+
   it("does not mutate the source ScriptDocument", () => {
     const document = documentWith([shot("one", 3_000, true)]);
     const original = structuredClone(document);
