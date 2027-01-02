@@ -123,14 +123,24 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
       issues.push(`音频 Crossfade ${transition.id} 的时间线边界不足以安全预卷。`);
       continue;
     }
+    // Spoken content is deliberately excluded: voiceover/dialogue must not be
+    // pre-lapped or faded across a script boundary, which can repeat or truncate
+    // words. Crossfade applies only to non-verbal beds and effects.
+    const isSpoken = (kind: RenderPlanAudioClip["kind"]) =>
+      kind === "voiceover" || kind === "dialogue";
     const outgoing = audio.filter((clip) =>
+      !isSpoken(clip.kind) &&
       clip.shotId === transition.fromShotId &&
       Math.abs(clip.timelineStartMs + clip.durationMs - boundaryMs) <= 2,
     );
     const incoming = audio.filter((clip) =>
+      !isSpoken(clip.kind) &&
       clip.shotId === transition.toShotId &&
       Math.abs(clip.timelineStartMs - toShot.timelineStartMs) <= 2,
     );
+    // A transition may sit between two spoken lines with no music/effects.
+    // In that case keep speech on its original timing and do not fail the plan.
+    if (outgoing.length === 0 && incoming.length === 0) continue;
     const kinds = new Set([...outgoing, ...incoming].map((clip) => clip.kind));
     let paired = 0;
     for (const kind of kinds) {
