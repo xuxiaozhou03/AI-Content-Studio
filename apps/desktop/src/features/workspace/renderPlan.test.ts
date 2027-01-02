@@ -129,16 +129,19 @@ describe("Composition to engine-neutral render plan", () => {
     expect(result.issues.join(" ")).toContain("没有足够的前置源音频");
   });
 
-  it("blocks subtitle burning until the FFmpeg subtitle adapter is implemented", () => {
+  it("compiles subtitle cues with absolute timeline timestamps", () => {
     const shot = resolvedShot();
     shot.composition!.subtitle.push({
-      id: "subtitle-extra", text: "需要烧录", kind: "dialogue",
-      startMs: 0, endMs: 1000, style: { emphasis: false },
+      id: "subtitle-extra", text: "字幕需要保留", kind: "dialogue",
+      startMs: 500, endMs: 1500, style: { emphasis: false },
     });
     const result = compileRenderPlan(documentWith(shot));
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.issues.join(" ")).toContain("Subtitle 烧录");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.subtitles).toEqual([{
+      id: "subtitle-extra", shotId: "shot-1", text: "字幕需要保留",
+      kind: "dialogue", startMs: 500, endMs: 1500, emphasis: false,
+    }]);
   });
 
   it("rejects audio gain outside the supported mixing range", () => {
