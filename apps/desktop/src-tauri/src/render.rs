@@ -90,6 +90,8 @@ struct RenderJobManifest {
     audio_input_paths: Vec<PathBuf>,
     video_input_snapshots: Vec<RenderFileSnapshot>,
     audio_input_snapshots: Vec<RenderFileSnapshot>,
+    subtitle_input_path: Option<PathBuf>,
+    subtitle_input_snapshot: Option<RenderFileSnapshot>,
     render_plan: serde_json::Value,
     filter_graph: String,
     output_width: u32,
@@ -234,7 +236,10 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
         if !unique_shot_ids.contains(shot_id) {
             return Err(format!("字幕 {id} 引用了不存在的镜头。"));
         }
-        let _ = json_string(cue, "text")?;
+        let text = json_string(cue, "text")?;
+        if text.chars().count() > 1000 {
+            return Err(format!("字幕 {id} 文本超过 1000 个字符。"));
+        }
         let start = json_number(cue, "startMs")?;
         let end = json_number(cue, "endMs")?;
         if start < 0.0 || end <= start || end > duration + 2.0 {
@@ -304,9 +309,6 @@ fn build_ffmpeg_filter_graph(
 ) -> Result<CompiledFilterGraph, String> {
     let video = json_array(plan, "video")?;
     let audio = json_array(plan, "audio")?;
-    if !json_array(plan, "subtitles")?.is_empty() {
-        return Err("当前 FFmpeg 合成切片尚未支持 Subtitle 烧录；字幕会保留在 Render Plan 中，不会被静默丢弃。".into());
-    }
     if video.is_empty() || video.len() != video_inputs.len() || audio.len() != audio_inputs.len() {
         return Err("Render Plan 与已解析的媒体输入数量不一致。".into());
     }
@@ -464,6 +466,59 @@ fn ffmpeg_version(ffmpeg_path: &PathBuf) -> Result<String, String> {
     Ok(first_line)
 }
 
+fn srt_timestamp(milliseconds: u64) -> String {
+    let hours = milliseconds / 3_600_000;
+    let minutes = (milliseconds % 3_600_000) / 60_000;
+    let seconds = (milliseconds % 60_000) / 1_000;
+    let millis = milliseconds % 1_000;
+    format!("{hours:02}:{minutes:02}:{seconds:02},{millis:03}")
+}
+
+fn compile_srt(plan: &serde_json::Value) -> Result<Option<String>, String> {
+    let mut cues: Vec<&serde_json::Value> = json_array(plan, "subtitles")?.iter().collect();
+    if cues.is_empty() {
+        return Ok(None);
+    }
+    if cues.len() > 1000 {
+        return Err("单条成片字幕数量不能超过 1000 条。".into());
+    }
+    cues.sort_by(|left, right| {
+        json_number(left, "startMs").unwrap_or(0.0)
+            .total_cmp(&json_number(right, "startMs").unwrap_or(0.0))
+    });
+    let mut output = String::new();
+    for (index, cue) in cues.iter().enumerate() {
+        let text = json_string(cue, "text")?;
+        let start = json_number(cue, "startMs")?.round().max(0.0) as u64;
+        let end = json_number(cue, "endMs")?.round().max(0.0) as u64;
+        if end <= start {
+            return Err("字幕时间范围无效，无法生成 SRT。".into());
+        }
+        let normalized = text.replace("\\r\\n", "\\n").replace('\\r', "\\n");
+        let safe_text: String = normalized.chars()
+            .filter(|character| !character.is_control() || *character == '\\n' || *character == '\\t')
+            .collect();
+        if safe_text.trim().is_empty() {
+            return Err("字幕文本清理后为空，无法生成 SRT。".into());
+        }
+        output.push_str(&format!(
+            "{}\\n{} --> {}\\n{}\\n\\n",
+            index + 1,
+            srt_timestamp(start),
+            srt_timestamp(end),
+            safe_text.trim(),
+        ));
+    }
+    Ok(Some(output))
+}
+
+fn write_srt_file(path: &PathBuf, content: &str) -> Result<(), String> {
+    let mut file = File::create(path).map_err(|error| format!("无法创建 SRT 字幕文件：{error}"))?;
+    file.write_all(content.as_bytes()).map_err(|error| format!("写入 SRT 字幕文件失败：{error}"))?;
+    file.sync_all().map_err(|error| format!("同步 SRT 字幕文件失败：{error}"))?;
+    Ok(())
+}
+
 fn write_manifest(path: &PathBuf, manifest: &RenderJobManifest) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(manifest)
         .map_err(|error| format!("无法序列化渲染任务：{error}"))?;
@@ -530,6 +585,19 @@ pub fn render_prepare_job(
     }
 
     let job_id = Uuid::new_v4().to_string();
+    let subtitle_input_path = if let Some(srt) = compile_srt(&request.render_plan)? {
+        let path = jobs_dir.join(format!("{job_id}.srt"));
+        if let Err(error) = write_srt_file(&path, &srt) {
+            let _ = fs::remove_file(&path);
+            return Err(error);
+        }
+        Some(path.canonicalize().map_err(|error| format!("无法确认 SRT 字幕文件：{error}"))?)
+    } else {
+        None
+    };
+    let subtitle_input_snapshot = subtitle_input_path.as_ref()
+        .map(snapshot_render_file)
+        .transpose()?;
     let created_at_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -549,6 +617,8 @@ pub fn render_prepare_job(
         audio_input_paths: audio_inputs.iter().map(|input| input.path.clone()).collect(),
         video_input_snapshots: video_inputs.iter().map(|input| snapshot_render_file(&input.path)).collect::<Result<Vec<_>, _>>()?,
         audio_input_snapshots: audio_inputs.iter().map(|input| snapshot_render_file(&input.path)).collect::<Result<Vec<_>, _>>()?,
+        subtitle_input_path: subtitle_input_path.clone(),
+        subtitle_input_snapshot,
         render_plan: request.render_plan.clone(),
         filter_graph: compiled_graph.graph.clone(),
         output_width: compiled_graph.width,
@@ -582,6 +652,7 @@ pub fn render_prepare_job(
             "当前仅完成任务准备和输入快照，不会启动 FFmpeg 或生成视频。".into(),
             "FFmpeg 滤镜图已编译并保存，但尚未启动 FFmpeg 执行。".into(),
             "执行前仍需重新验证源文件内容指纹、流信息及输出配置。".into(),
+            "字幕以 MP4 内嵌可开关的 mov_text 软字幕轨道输出，不会烧录进画面。".into(),
         ],
     })
 }
@@ -603,6 +674,14 @@ fn current_time_ms() -> u64 {
         .unwrap_or_default()
         .as_millis()
         .min(u64::MAX as u128) as u64
+}
+
+fn validate_subtitle_stream(expected: bool, actual: bool) -> Result<(), String> {
+    match (expected, actual) {
+        (true, false) => Err("Composition 包含字幕，但成片缺少字幕流。".into()),
+        (false, true) => Err("Composition 未包含字幕，但成片出现非预期字幕流。".into()),
+        _ => Ok(()),
+    }
 }
 
 fn validate_render_output(
@@ -922,6 +1001,28 @@ pub async fn render_execute_job(
         return Err("素材文件大小或修改时间已变化，请重新准备渲染任务。".into());
     }
     validate_source_bounds(&manifest.render_plan, &video_inputs, &audio_inputs)?;
+    let expected_subtitles = !json_array(&manifest.render_plan, "subtitles")?.is_empty();
+    let subtitle_input_path = match (&manifest.subtitle_input_path, &manifest.subtitle_input_snapshot) {
+        (Some(path), Some(expected_snapshot)) => {
+            let jobs_dir = jobs_dir.canonicalize()
+                .map_err(|error| format!("无法确认渲染任务目录：{error}"))?;
+            let canonical_path = path.canonicalize()
+                .map_err(|error| format!("SRT 字幕文件不存在：{error}"))?;
+            if canonical_path.parent() != Some(jobs_dir.as_path()) {
+                return Err("SRT 字幕文件不在允许的渲染任务目录中。".into());
+            }
+            let current_snapshot = snapshot_render_file(&canonical_path)?;
+            if &current_snapshot != expected_snapshot {
+                return Err("SRT 字幕文件已变化，请重新准备渲染任务。".into());
+            }
+            Some(canonical_path)
+        }
+        (None, None) => None,
+        _ => return Err("渲染任务字幕文件快照不完整。".into()),
+    };
+    if expected_subtitles != subtitle_input_path.is_some() {
+        return Err("Render Plan 字幕与渲染任务 SRT 文件不一致。".into());
+    }
     let compiled_graph = build_ffmpeg_filter_graph(&manifest.render_plan, &video_inputs, &audio_inputs)?;
     if compiled_graph.graph != manifest.filter_graph
         || compiled_graph.width != manifest.output_width
@@ -937,9 +1038,15 @@ pub async fn render_execute_job(
 
     let mut input_paths = manifest.video_input_paths.clone();
     input_paths.extend(manifest.audio_input_paths.clone());
+    if let Some(path) = subtitle_input_path.clone() {
+        input_paths.push(path);
+    }
     let filter_graph = manifest.filter_graph.clone();
     let output_path = manifest.output_path.clone();
+    let video_input_count = manifest.video_input_paths.len();
+    let audio_input_count = manifest.audio_input_paths.len();
     let include_audio = !validated_plan.audio_media_ids.is_empty();
+    let include_subtitles = subtitle_input_path.is_some();
     let ffmpeg_command_path = ffmpeg_path.clone();
     let output_result = tauri::async_runtime::spawn_blocking(move || {
         let mut command = Command::new(ffmpeg_command_path);
@@ -947,6 +1054,13 @@ pub async fn render_execute_job(
         for path in input_paths { command.arg("-i").arg(path); }
         command.arg("-filter_complex").arg(filter_graph).arg("-map").arg("[vout]");
         if include_audio { command.arg("-map").arg("[aout]").arg("-c:a").arg("aac").arg("-b:a").arg("192k"); }
+        if include_subtitles {
+            let subtitle_input_index = video_input_count + audio_input_count;
+            command.arg("-map").arg(format!("{subtitle_input_index}:s:0"))
+                .arg("-c:s").arg("mov_text")
+                .arg("-metadata:s:s:0").arg("language=zho")
+                .arg("-disposition:s:0").arg("default");
+        }
         command.arg("-c:v").arg("libx264").arg("-preset").arg("medium")
             .arg("-crf").arg("20").arg("-pix_fmt").arg("yuv420p")
             .arg("-movflags").arg("+faststart").arg(output_path);
@@ -973,6 +1087,9 @@ pub async fn render_execute_job(
                 manifest.output_frame_rate,
                 validated_plan.duration_ms,
             )
+        }).and_then(|()| {
+            let actual_subtitles = media::render_output_has_subtitle(&manifest.output_path)?;
+            validate_subtitle_stream(expected_subtitles, actual_subtitles)
         }).and_then(|()| media::verify_render_output_decodable(&manifest.output_path)) {
             Ok(()) => None,
             Err(error) => {
