@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import base64
-import json
+import io
 import os
-import urllib.error
-import urllib.request
+import wave
 from typing import Any
+
+from openai import OpenAI
 
 from .agent import AgentError
 
@@ -13,9 +14,10 @@ MAX_TEXT_LENGTH = 4_096
 MAX_INSTRUCTIONS_LENGTH = 1_000
 MAX_AUDIO_BYTES = 15 * 1024 * 1024
 ALLOWED_VOICES = {
-    "alloy", "ash", "ballad", "coral", "echo", "fable", "onyx",
-    "nova", "sage", "shimmer", "verse", "marin", "cedar",
+    "alloy", "ash", "ballad", "coral", "echo", "sage",
+    "shimmer", "verse", "marin", "cedar",
 }
+MODEL = "gpt-realtime-2.1-mini"
 
 
 def generate_speech(payload: Any) -> dict[str, Any]:
@@ -30,46 +32,78 @@ def generate_speech(payload: Any) -> dict[str, Any]:
         raise AgentError("invalid_voice", "所选语音不受支持。")
     if not isinstance(instructions, str) or len(instructions) > MAX_INSTRUCTIONS_LENGTH:
         raise AgentError("invalid_instructions", "语音风格说明不能超过 1000 个字符。")
-    api_key = os.environ.get("OPENAI_API_KEY")
-    if not api_key:
+    if not os.environ.get("OPENAI_API_KEY"):
         raise AgentError("provider_not_configured", "OpenAI API Key 尚未配置。", 409)
 
-    body = json.dumps({
-        "model": os.environ.get("AI_CONTENT_STUDIO_TTS_MODEL", "gpt-4o-mini-tts"),
-        "voice": voice,
-        "input": text.strip(),
-        "instructions": instructions.strip() or "Use natural, clear Mandarin Chinese narration. Keep a steady, conversational pace and pronounce the text faithfully.",
-        "response_format": "mp3",
-    }).encode("utf-8")
-    request = urllib.request.Request(
-        "https://api.openai.com/v1/audio/speech",
-        data=body,
-        headers={
-            "content-type": "application/json",
-            "authorization": "Bearer " + api_key,
-        },
-        method="POST",
+    prompt = instructions.strip() or (
+        "Read the supplied Mandarin Chinese text aloud exactly as written. "
+        "Use a natural, clear, conversational delivery with a steady pace. "
+        "Do not add, omit, or paraphrase words."
     )
+    pcm = bytearray()
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            audio = response.read(MAX_AUDIO_BYTES + 1)
-    except urllib.error.HTTPError as error:
-        if error.code in {401, 403}:
-            raise AgentError("provider_auth_failed", "OpenAI 语音服务认证失败，请检查 API Key。", 401) from error
-        if error.code == 429:
-            raise AgentError("provider_rate_limited", "OpenAI 语音请求频率受限，请稍后重试。", 429) from error
-        raise AgentError("speech_generation_failed", "OpenAI 语音服务暂时无法完成请求。", 502) from error
-    except (urllib.error.URLError, TimeoutError):
-        raise AgentError("provider_unreachable", "无法连接 OpenAI 语音服务，请检查网络后重试。", 502) from None
+        client = OpenAI()
+        with client.realtime.connect(model=MODEL) as connection:
+            connection.response.create(
+                response={
+                    "output_modalities": ["audio"],
+                    "audio": {"output": {"format": {"type": "audio/pcm", "rate": 24000}}},
+                    "voice": voice,
+                    "instructions": prompt,
+                    "input": [{
+                        "type": "message",
+                        "role": "user",
+                        "content": [{"type": "input_text", "text": text.strip()}],
+                    }],
+                }
+            )
+            while True:
+                event = connection.recv()
+                if event.type == "response.output_audio.delta":
+                    pcm.extend(base64.b64decode(event.delta, validate=True))
+                    if len(pcm) > MAX_AUDIO_BYTES - 44:
+                        raise AgentError("audio_too_large", "生成的配音超过 15 MB 限制。", 502)
+                elif event.type == "error":
+                    message = getattr(getattr(event, "error", None), "message", None)
+                    raise AgentError(
+                        "speech_generation_failed",
+                        message if isinstance(message, str) and message else "Realtime 语音生成失败。",
+                        502,
+                    )
+                elif event.type == "response.done":
+                    if event.response.status != "completed":
+                        raise AgentError("speech_generation_failed", "Realtime 语音生成未正常完成。", 502)
+                    break
+    except AgentError:
+        raise
+    except Exception:
+        raise AgentError(
+            "speech_provider_unreachable",
+            "无法完成 OpenAI Realtime 语音生成，请检查网络、SDK 依赖和 API 权限。",
+            502,
+        ) from None
 
-    if not audio or len(audio) > MAX_AUDIO_BYTES:
-        raise AgentError("invalid_audio_response", "语音服务返回的音频为空或超过 15 MB。", 502)
+    if not pcm or len(pcm) % 2:
+        raise AgentError("invalid_audio_response", "Realtime 未返回完整的 PCM 音频。", 502)
+
+    wav_buffer = io.BytesIO()
+    with wave.open(wav_buffer, "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(24000)
+        output.writeframes(pcm)
+    audio = wav_buffer.getvalue()
+    if len(audio) > MAX_AUDIO_BYTES:
+        raise AgentError("audio_too_large", "生成的配音超过 15 MB 限制。", 502)
+
     return {
         "status": "completed",
         "provider": "openai",
-        "model": os.environ.get("AI_CONTENT_STUDIO_TTS_MODEL", "gpt-4o-mini-tts"),
+        "model": MODEL,
         "voice": voice,
-        "format": "mp3",
+        "format": "wav",
         "audioBase64": base64.b64encode(audio).decode("ascii"),
         "sizeBytes": len(audio),
+        "sampleRate": 24000,
+        "channels": 1,
     }
