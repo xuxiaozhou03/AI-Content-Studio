@@ -372,7 +372,7 @@ fn runtime_generate_speech(
     if request.text.trim().is_empty() || request.text.chars().count() > 4096 {
         return Err("配音文本不能为空，且不能超过 4096 个字符。".into());
     }
-    if !matches!(request.voice.as_str(), "alloy" | "ash" | "ballad" | "coral" | "echo" | "fable" | "onyx" | "nova" | "sage" | "shimmer" | "verse" | "marin" | "cedar") {
+    if !matches!(request.voice.as_str(), "alloy" | "ash" | "ballad" | "coral" | "echo" | "sage" | "shimmer" | "verse" | "marin" | "cedar") {
         return Err("所选语音不受支持。".into());
     }
     if request.instructions.as_ref().is_some_and(|value| value.len() > 1000) {
