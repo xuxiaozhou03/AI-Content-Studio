@@ -1382,7 +1382,7 @@ mod tests {
             {
                 "id":"sfx-1", "shotId":"shot-1", "mediaId":"sfx-1",
                 "kind":"sound-effect", "sourceStartMs":0, "sourceEndMs":4000,
-                "timelineStartMs":1000, "durationMs":4000,
+                "timelineStartMs":1000, "durationMs":3000,
                 "gainDb":-8, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
             }
         ]);
