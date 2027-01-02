@@ -155,16 +155,37 @@ function inspectComposition(shot: ScriptShot, composition: ShotComposition): str
     ) warnings.push("Script 时间范围无效");
   }
 
-  // A generated spoken clip may be longer than the visual coverage of its Shot.
-  // Keep the mismatch explicit: never silently stretch source footage or render black.
-  const visualEndMs = Math.max(0, ...composition.visual.map((clip) =>
-    clip.timelineStartMs + clip.durationMs,
-  ));
+  // Compare spoken intervals against the union of actual visual intervals.
+  // Looking only at the final visual end misses holes between clips and delayed openings.
+  // Never silently stretch footage or allow spoken content to play over black.
+  const visualIntervals = composition.visual
+    .map((clip) => ({
+      startMs: clip.timelineStartMs,
+      endMs: clip.timelineStartMs + clip.durationMs,
+    }))
+    .filter((range) => Number.isFinite(range.startMs) && Number.isFinite(range.endMs) && range.endMs > range.startMs)
+    .sort((left, right) => left.startMs - right.startMs);
   for (const clip of composition.audio) {
     if (clip.kind !== "voiceover" && clip.kind !== "dialogue") continue;
-    const audioEndMs = clip.timelineStartMs + clip.durationMs;
-    if (audioEndMs > visualEndMs + 2) {
-      warnings.push(`语音片段「${clip.id}」结束于 ${Math.round(audioEndMs)} ms，超过画面覆盖范围 ${Math.round(visualEndMs)} ms；需要延长/补充画面或调整旁白，不能直接渲染。`);
+    const speechStartMs = clip.timelineStartMs;
+    const speechEndMs = speechStartMs + clip.durationMs;
+    if (!Number.isFinite(speechStartMs) || !Number.isFinite(speechEndMs) || speechEndMs <= speechStartMs) continue;
+    let coveredUntilMs = speechStartMs;
+    for (const visualRange of visualIntervals) {
+      if (visualRange.endMs <= coveredUntilMs + 2) continue;
+      if (visualRange.startMs > coveredUntilMs + 2) break;
+      coveredUntilMs = Math.max(coveredUntilMs, visualRange.endMs);
+      if (coveredUntilMs >= speechEndMs - 2) break;
+    }
+    if (coveredUntilMs < speechEndMs - 2) {
+      const gapStartMs = Math.max(speechStartMs, coveredUntilMs);
+      warnings.push(`语音片段「${clip.id}」在 ${Math.round(gapStartMs)}–${Math.round(speechEndMs)} ms 缺少画面覆盖；需要补充/延长 Visual 或调整旁白，不能直接渲染。`);
+    }
+    if (visualIntervals.length > 0 && visualIntervals[0]!.startMs > speechStartMs + 2) {
+      const gapEndMs = Math.min(speechEndMs, visualIntervals[0]!.startMs);
+      if (gapEndMs > speechStartMs + 2) {
+        warnings.push(`语音片段「${clip.id}」在 ${Math.round(speechStartMs)}–${Math.round(gapEndMs)} ms 先于画面出现；需要补充开场画面或调整旁白。`);
+      }
     }
   }
 
