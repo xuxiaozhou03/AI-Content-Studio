@@ -2372,6 +2372,18 @@ export function ProjectWorkspace({
                       {shot.decisionStatus === "recommend" ? " · Agent 有建议" : shot.decisionStatus === "locked" ? " · 创作者已锁定" : ""}
                     </small>
                   ))}
+                  {editSequencePlan.visualCoverageGaps.map((gap) => (
+                    <div className="project-media-audio-summary" key={gap.id}>
+                      <strong>补画面提案 · {gap.shotTitle}</strong>
+                      <span>
+                        {formatMediaDuration(gap.startMs)}–{formatMediaDuration(gap.endMs)} ·
+                        缺口 {formatMediaDuration(gap.durationMs)} · 对应语音 {gap.speechClipId}
+                      </span>
+                      {gap.narrationText && <small>旁白上下文：{gap.narrationText}</small>}
+                      <small>建议检索意图：{gap.searchIntent || gap.shotTitle}</small>
+                      <small>候选来源：现有素材库、Pexels / Pixabay 在线素材。需要重新理解候选 Shot 并由创作者确认；当前仅生成检索提案，尚未自动搜索或替换镜头。</small>
+                    </div>
+                  ))}
                   {editSequencePlan.warnings.slice(0, 8).map((warning) => (
                     <small key={warning}>待处理：{warning}</small>
                   ))}
