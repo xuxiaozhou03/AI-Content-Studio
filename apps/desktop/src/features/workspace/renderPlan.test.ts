@@ -189,6 +189,18 @@ describe("Composition to engine-neutral render plan", () => {
     }]);
   });
 
+  it("rejects subtitle cues that extend beyond the final video duration", () => {
+    const shot = resolvedShot();
+    shot.composition!.subtitle.push({
+      id: "subtitle-overrun", text: "超出成片", kind: "narration",
+      startMs: 3500, endMs: 4500, style: { emphasis: false },
+    });
+    const result = compileRenderPlan(documentWith(shot));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues.join(" ")).toContain("时间范围超出成片时间线");
+  });
+
   it("rejects audio gain outside the supported mixing range", () => {
     for (const gainDb of [-61, 13]) {
       const shot = resolvedShot();
