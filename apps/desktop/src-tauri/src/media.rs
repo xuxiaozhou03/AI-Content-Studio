@@ -557,6 +557,28 @@ pub(crate) fn probe_render_output(path: &PathBuf) -> Result<MediaProbeSummary, S
     probe_media_file(&ffprobe, path)
 }
 
+pub(crate) fn render_output_has_subtitle(path: &PathBuf) -> Result<bool, String> {
+    let ffprobe = find_ffprobe()?;
+    let output = Command::new(ffprobe)
+        .args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "json"])
+        .arg(path)
+        .output()
+        .map_err(|error| format!("无法启动 ffprobe 字幕流检查：{error}"))?;
+    if !output.status.success() {
+        return Err("ffprobe 无法检查成片字幕流。".into());
+    }
+    if output.stdout.len() > MAX_FFPROBE_OUTPUT_BYTES {
+        return Err("成片流信息超过 1 MB 安全限制。".into());
+    }
+    let result: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("ffprobe 字幕流信息不是有效 JSON：{error}"))?;
+    let streams = result.get("streams").and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "ffprobe 未返回成片流信息。".to_string())?;
+    Ok(streams.iter().any(|stream| {
+        value_as_text(stream.get("codec_type")) == Some("subtitle")
+    }))
+}
+
 pub(crate) fn verify_render_output_decodable(path: &PathBuf) -> Result<(), String> {
     let ffmpeg = find_ffmpeg()?;
     let output = Command::new(ffmpeg)
