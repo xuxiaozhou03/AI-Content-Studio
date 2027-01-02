@@ -178,6 +178,10 @@ fn validate_render_plan(plan: &serde_json::Value) -> Result<ValidatedRenderPlan,
         if !unique_shot_ids.contains(shot_id) {
             return Err(format!("视频片段 {id} 引用了不存在的镜头。"));
         }
+        let kind = json_string(clip, "kind")?;
+        if !matches!(kind, "voiceover" | "dialogue" | "music" | "ambience" | "sound-effect") {
+            return Err(format!("音频片段 {id} 的轨道类型无效。"));
+        }
         let media_id = json_string(clip, "mediaId")?.to_string();
         let start = json_number(clip, "sourceStartMs")?;
         let end = json_number(clip, "sourceEndMs")?;
@@ -381,7 +385,9 @@ fn build_ffmpeg_filter_graph(
         graph_parts.push(format!("{}concat=n={}:v=1:a=0[vout]", video_labels.join(""), video_labels.len()));
     }
 
-    let mut audio_labels = Vec::new();
+    let mut spoken_labels = Vec::new();
+    let mut bed_labels = Vec::new();
+    let mut effect_labels = Vec::new();
     for (index, (clip, _input)) in audio.iter().zip(audio_inputs.iter()).enumerate() {
         let input_index = video.len() + index;
         let source_start = json_number(clip, "sourceStartMs")?;
@@ -391,6 +397,7 @@ fn build_ffmpeg_filter_graph(
         let gain = json_number(clip, "gainDb")?;
         let fade_in = json_number(clip, "fadeInMs")?;
         let fade_out = json_number(clip, "fadeOutMs")?;
+        let kind = json_string(clip, "kind")?;
         let mut filters = vec![format!(
             "[{input_index}:a:0]atrim=start={:.3}:end={:.3},asetpts=PTS-STARTPTS,volume={gain:.3}dB",
             source_start / 1000.0, source_end / 1000.0
@@ -403,12 +410,55 @@ fn build_ffmpeg_filter_graph(
         }
         filters.push(format!("adelay={}:all=1[a{index}]", timeline_start.round() as u64));
         graph_parts.push(filters.join(","));
-        audio_labels.push(format!("[a{index}]"));
+        match kind {
+            "voiceover" | "dialogue" => spoken_labels.push(format!("[a{index}]")),
+            "music" | "ambience" => bed_labels.push(format!("[a{index}]")),
+            "sound-effect" => effect_labels.push(format!("[a{index}]")),
+            _ => return Err(format!("音频片段类型 {kind} 不受支持。")),
+        }
     }
-    if !audio_labels.is_empty() {
+
+    // Mix spoken tracks separately so they can act as the sidechain key.
+    // Music and ambience are automatically ducked while speech is present;
+    // sound effects retain their authored level and are mixed independently.
+    let mut final_audio_labels = Vec::new();
+    let mix_group = |labels: &[String], output: &str, parts: &mut Vec<String>| {
+        if labels.is_empty() {
+            return;
+        }
+        if labels.len() == 1 {
+            parts.push(format!("{}anull[{output}]", labels[0]));
+        } else {
+            parts.push(format!(
+                "{}amix=inputs={}:duration=longest:normalize=0[{output}]",
+                labels.join(""), labels.len()
+            ));
+        }
+    };
+    if !spoken_labels.is_empty() {
+        mix_group(&spoken_labels, "speechbus", &mut graph_parts);
+        final_audio_labels.push("[speechbus]".to_string());
+    }
+    if !bed_labels.is_empty() {
+        mix_group(&bed_labels, "bedbus", &mut graph_parts);
+        if !spoken_labels.is_empty() {
+            graph_parts.push(
+                "[bedbus][speechbus]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350:makeup=1[duckedbed]".into()
+            );
+            final_audio_labels.push("[duckedbed]".to_string());
+        } else {
+            final_audio_labels.push("[bedbus]".to_string());
+        }
+    }
+    for (index, label) in effect_labels.iter().enumerate() {
+        let output = format!("effect{index}");
+        graph_parts.push(format!("{label}anull[{output}]"));
+        final_audio_labels.push(format!("[{output}]"));
+    }
+    if !final_audio_labels.is_empty() {
         graph_parts.push(format!(
             "{}amix=inputs={}:duration=longest:normalize=0,apad=whole_dur={:.3},atrim=duration={:.3},asetpts=PTS-STARTPTS[aout]",
-            audio_labels.join(""), audio_labels.len(), total_duration_ms / 1000.0, total_duration_ms / 1000.0
+            final_audio_labels.join(""), final_audio_labels.len(), total_duration_ms / 1000.0, total_duration_ms / 1000.0
         ));
     }
 
@@ -1311,6 +1361,59 @@ mod tests {
         assert!(compiled.graph.contains("crop=1920:1080:0:0"));
         assert!(compiled.graph.contains("amix=inputs=1"));
         assert!(compiled.graph.contains("adelay=0:all=1"));
+    }
+
+    #[test]
+    fn automatically_ducks_music_under_voiceover_but_keeps_effects_separate() {
+        let mut plan = valid_plan();
+        plan["audio"] = json!([
+            {
+                "id":"voice-1", "shotId":"shot-1", "mediaId":"audio-1",
+                "kind":"voiceover", "sourceStartMs":0, "sourceEndMs":4000,
+                "timelineStartMs":0, "durationMs":4000,
+                "gainDb":0, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
+            },
+            {
+                "id":"music-1", "shotId":"shot-1", "mediaId":"music-1",
+                "kind":"music", "sourceStartMs":0, "sourceEndMs":4000,
+                "timelineStartMs":0, "durationMs":4000,
+                "gainDb":-20, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
+            },
+            {
+                "id":"sfx-1", "shotId":"shot-1", "mediaId":"sfx-1",
+                "kind":"sound-effect", "sourceStartMs":0, "sourceEndMs":4000,
+                "timelineStartMs":1000, "durationMs":4000,
+                "gainDb":-8, "fadeInMs":0, "fadeOutMs":0, "scriptLineIds":[]
+            }
+        ]);
+        plan["mediaIds"] = json!(["video-1", "audio-1", "music-1", "sfx-1"]);
+        let video = vec![test_input("video-1", "video")];
+        let audio = vec![
+            test_input("audio-1", "audio"),
+            test_input("music-1", "audio"),
+            test_input("sfx-1", "audio"),
+        ];
+
+        let compiled = build_ffmpeg_filter_graph(&plan, &video, &audio).expect("ducked audio graph");
+
+        assert!(compiled.graph.contains("sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350:makeup=1"));
+        assert!(compiled.graph.contains("[bedbus][speechbus]sidechaincompress"));
+        assert!(compiled.graph.contains("[effect0]"));
+        assert!(compiled.graph.contains("volume=-20.000dB"));
+        assert!(compiled.graph.contains("volume=-8.000dB"));
+    }
+
+    #[test]
+    fn does_not_apply_ducking_when_there_is_no_spoken_track() {
+        let mut plan = valid_plan();
+        plan["audio"][0]["kind"] = json!("music");
+        let video = vec![test_input("video-1", "video")];
+        let audio = vec![test_input("audio-1", "audio")];
+
+        let compiled = build_ffmpeg_filter_graph(&plan, &video, &audio).expect("music-only graph");
+
+        assert!(!compiled.graph.contains("sidechaincompress"));
+        assert!(compiled.graph.contains("[bedbus]"));
     }
 
     #[test]
