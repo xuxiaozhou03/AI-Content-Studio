@@ -154,6 +154,32 @@ function inspectComposition(shot: ScriptShot, composition: ShotComposition): str
       (line.startMs !== undefined && line.endMs !== undefined && line.endMs <= line.startMs)
     ) warnings.push("Script 时间范围无效");
   }
+
+  // A generated spoken clip may be longer than the visual coverage of its Shot.
+  // Keep the mismatch explicit: never silently stretch source footage or render black.
+  const visualEndMs = Math.max(0, ...composition.visual.map((clip) =>
+    clip.timelineStartMs + clip.durationMs,
+  ));
+  for (const clip of composition.audio) {
+    if (clip.kind !== "voiceover" && clip.kind !== "dialogue") continue;
+    const audioEndMs = clip.timelineStartMs + clip.durationMs;
+    if (audioEndMs > visualEndMs + 2) {
+      warnings.push(`语音片段「${clip.id}」结束于 ${Math.round(audioEndMs)} ms，超过画面覆盖范围 ${Math.round(visualEndMs)} ms；需要延长/补充画面或调整旁白，不能直接渲染。`);
+    }
+  }
+
+  // When a subtitle cue exactly represents a script line, their timing must agree.
+  // Split/condensed subtitles are not guessed because the model has no cue-to-line map.
+  for (const line of composition.script) {
+    if (line.startMs === undefined || line.endMs === undefined) continue;
+    const cue = composition.subtitle.find((item) =>
+      item.text.trim() === line.text.trim(),
+    );
+    if (!cue) continue;
+    if (Math.abs(cue.startMs - line.startMs) > 2 || Math.abs(cue.endMs - line.endMs) > 2) {
+      warnings.push(`字幕「${cue.id}」与对应 Script 语句「${line.id}」时间不一致；请同步字幕时间。`);
+    }
+  }
   if (!shot.script.trim() && composition.script.length === 0) {
     warnings.push("没有 Script 旁白或对白内容");
   }
