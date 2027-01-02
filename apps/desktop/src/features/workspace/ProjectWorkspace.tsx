@@ -2385,7 +2385,7 @@ export function ProjectWorkspace({
                         >
                           {voiceoverGenerating ? "正在生成旁白…" : `生成并绑定 ${pendingVoiceoverCount} 段 AI 旁白`}
                         </button>
-                        <small>声音由 AI 合成，不是真人录音；生成后请逐段试听并在最终发布时明确披露 AI 合成。</small>
+                        <small>通过 OpenAI Realtime API 生成并按 API 用量计费。声音为 AI 合成，不是真人录音；请逐段试听，并在最终发布时明确披露。</small>
                       )}
                       <button
                         className="project-media-probe-button"
