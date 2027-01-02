@@ -2412,24 +2412,22 @@ pub(crate) fn import_generated_audio_asset(
         .map_err(|error| format!("无法定位生成的配音文件：{error}"))?;
     if !canonical_file.starts_with(&canonical_dir)
         || !canonical_file.is_file()
-        || canonical_file.extension().and_then(|value| value.to_str()) != Some("mp3")
+        || canonical_file.extension().and_then(|value| value.to_str()) != Some("wav")
     {
         return Err("生成的配音文件不在允许的音频目录中。".into());
     }
     let metadata = fs::metadata(&canonical_file)
         .map_err(|error| format!("无法读取生成音频文件状态：{error}"))?;
-    if metadata.len() < 128 || metadata.len() > 15 * 1024 * 1024 {
+    if metadata.len() < 44 || metadata.len() > 15 * 1024 * 1024 {
         return Err("生成的配音文件大小无效或超过 15 MB。".into());
     }
-    let mut header = [0_u8; 3];
+    let mut header = [0_u8; 12];
     let mut file = File::open(&canonical_file)
         .map_err(|error| format!("无法验证生成音频文件：{error}"))?;
     file.read_exact(&mut header)
         .map_err(|error| format!("生成音频文件头不完整：{error}"))?;
-    let has_id3 = &header == b"ID3";
-    let has_mpeg_sync = header[0] == 0xff && header[1] & 0xe0 == 0xe0;
-    if !has_id3 && !has_mpeg_sync {
-        return Err("语音服务返回内容不是有效 MP3 音频。".into());
+    if &header[..4] != b"RIFF" || &header[8..12] != b"WAVE" {
+        return Err("语音服务返回内容不是有效 WAV 音频。".into());
     }
     let ffprobe = find_ffprobe()?;
     let probe = probe_media_file(&ffprobe, &canonical_file)?;
@@ -2445,10 +2443,10 @@ pub(crate) fn import_generated_audio_asset(
     let record = MediaAssetRecord {
         id: id.clone(),
         project_id: project_id.to_string(),
-        name: format!("AI 配音-{}.mp3", &id[..8]),
+        name: format!("AI 配音-{}.wav", &id[..8]),
         path: canonical_file,
         kind: "audio".into(),
-        extension: "mp3".into(),
+        extension: "wav".into(),
         size_bytes: metadata.len(),
         imported_at_ms,
         probe: Some(probe),
