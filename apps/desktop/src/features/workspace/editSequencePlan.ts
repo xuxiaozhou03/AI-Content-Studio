@@ -171,21 +171,24 @@ function inspectComposition(shot: ScriptShot, composition: ShotComposition): str
     const speechEndMs = speechStartMs + clip.durationMs;
     if (!Number.isFinite(speechStartMs) || !Number.isFinite(speechEndMs) || speechEndMs <= speechStartMs) continue;
     let coveredUntilMs = speechStartMs;
+    const uncovered: Array<{ startMs: number; endMs: number }> = [];
     for (const visualRange of visualIntervals) {
       if (visualRange.endMs <= coveredUntilMs + 2) continue;
-      if (visualRange.startMs > coveredUntilMs + 2) break;
+      if (visualRange.startMs > coveredUntilMs + 2) {
+        uncovered.push({
+          startMs: coveredUntilMs,
+          endMs: Math.min(speechEndMs, visualRange.startMs),
+        });
+      }
       coveredUntilMs = Math.max(coveredUntilMs, visualRange.endMs);
       if (coveredUntilMs >= speechEndMs - 2) break;
     }
     if (coveredUntilMs < speechEndMs - 2) {
-      const gapStartMs = Math.max(speechStartMs, coveredUntilMs);
-      warnings.push(`语音片段「${clip.id}」在 ${Math.round(gapStartMs)}–${Math.round(speechEndMs)} ms 缺少画面覆盖；需要补充/延长 Visual 或调整旁白，不能直接渲染。`);
+      uncovered.push({ startMs: coveredUntilMs, endMs: speechEndMs });
     }
-    if (visualIntervals.length > 0 && visualIntervals[0]!.startMs > speechStartMs + 2) {
-      const gapEndMs = Math.min(speechEndMs, visualIntervals[0]!.startMs);
-      if (gapEndMs > speechStartMs + 2) {
-        warnings.push(`语音片段「${clip.id}」在 ${Math.round(speechStartMs)}–${Math.round(gapEndMs)} ms 先于画面出现；需要补充开场画面或调整旁白。`);
-      }
+    for (const gap of uncovered) {
+      if (gap.endMs <= gap.startMs + 2) continue;
+      warnings.push(`语音片段「${clip.id}」在 ${Math.round(gap.startMs)}–${Math.round(gap.endMs)} ms 缺少画面覆盖；需要补充/延长 Visual 或调整旁白，不能直接渲染。`);
     }
   }
 
