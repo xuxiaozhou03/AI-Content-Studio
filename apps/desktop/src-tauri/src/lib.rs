@@ -387,13 +387,13 @@ fn runtime_generate_speech(
     let response = runtime_request(port, &token, "POST", "/v1/speech/generate", Some(payload))?;
     if response.get("status").and_then(serde_json::Value::as_str) != Some("completed")
         || response.get("provider").and_then(serde_json::Value::as_str) != Some("openai")
-        || response.get("format").and_then(serde_json::Value::as_str) != Some("mp3") {
+        || response.get("format").and_then(serde_json::Value::as_str) != Some("wav") {
         return Err("语音 Runtime 返回了不完整的生成结果。".into());
     }
     let encoded = response.get("audioBase64").and_then(serde_json::Value::as_str)
         .ok_or_else(|| "语音 Runtime 未返回音频内容。".to_string())?;
     let audio = decode_base64_audio(encoded)?;
-    if audio.len() < 128 || audio.len() > 15 * 1024 * 1024 {
+    if audio.len() < 44 || audio.len() > 15 * 1024 * 1024 {
         return Err("生成的配音文件大小无效或超过 15 MB。".into());
     }
     let app_data = app.path().app_data_dir()
@@ -401,7 +401,7 @@ fn runtime_generate_speech(
     let directory = app_data.join("generated-audio");
     fs::create_dir_all(&directory)
         .map_err(|error| format!("无法创建配音素材目录：{error}"))?;
-    let destination = directory.join(format!("{}.mp3", Uuid::new_v4()));
+    let destination = directory.join(format!("{}.wav", Uuid::new_v4()));
     let write_result = (|| -> Result<(), String> {
         let mut file = File::create(&destination)
             .map_err(|error| format!("无法创建配音文件：{error}"))?;
