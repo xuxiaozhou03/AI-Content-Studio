@@ -172,7 +172,34 @@ describe("multi-track edit sequence plan", () => {
     composition.script[0]!.endMs = 4_200;
     composition.durationMs = 4_200;
     const plan = buildEditSequencePlan(documentWith([item]));
-    expect(plan.warnings.join(" ")).toContain("超过画面覆盖范围");
+    expect(plan.warnings.join(" ")).toContain("3000–4200 ms 缺少画面覆盖");
+  });
+
+  it("identifies an uncovered gap between two visual clips under continuous speech", () => {
+    const item = shot("visual-gap", 3_000, true);
+    const composition = item.composition!;
+    composition.visual[0]!.durationMs = 1_000;
+    composition.visual.push({
+      ...composition.visual[0]!,
+      id: "visual-second",
+      timelineStartMs: 1_500,
+      durationMs: 1_500,
+    });
+    const spoken = composition.audio.find((clip) => clip.kind === "voiceover")!;
+    spoken.durationMs = 3_000;
+    if (spoken.source.kind === "media") spoken.source.sourceEndMs = 3_000;
+    composition.script[0]!.endMs = 3_000;
+    composition.durationMs = 3_000;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.warnings.join(" ")).toContain("1000–1500 ms 缺少画面覆盖");
+  });
+
+  it("identifies speech that starts before the first visual clip", () => {
+    const item = shot("late-visual", 3_000, true);
+    const composition = item.composition!;
+    composition.visual[0]!.timelineStartMs = 500;
+    const plan = buildEditSequencePlan(documentWith([item]));
+    expect(plan.warnings.join(" ")).toContain("0–500 ms 缺少画面覆盖");
   });
 
   it("warns when an exact-match subtitle cue drifts from its script line", () => {
