@@ -181,6 +181,12 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
       issues.push(`Subtitle ${cue.id} 没有文本内容。`);
       continue;
     }
+    if (!Number.isFinite(cue.startMs) || !Number.isFinite(cue.endMs) ||
+        cue.startMs < 0 || cue.endMs <= cue.startMs ||
+        cue.endMs > sequence.durationMs + 2) {
+      issues.push(`Subtitle ${cue.id} 的时间范围超出成片时间线。`);
+      continue;
+    }
     subtitles.push({
       id: cue.id, shotId: cue.shotId, text: cue.text, kind: cue.kind,
       startMs: cue.startMs, endMs: cue.endMs, emphasis: cue.style.emphasis,
