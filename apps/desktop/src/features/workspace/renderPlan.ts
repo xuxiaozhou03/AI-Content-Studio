@@ -186,10 +186,6 @@ export function compileRenderPlan(document: ScriptDocument): RenderPlanCompilati
       issues.push(`音频 Crossfade ${transition.id} 必须设置正数时长。`);
     }
   }
-  if (subtitles.length > 0) {
-    issues.push("当前首版 FFmpeg Worker 尚未支持 Subtitle 烧录。");
-  }
-
   const uniqueIssues = [...new Set(issues)];
   if (uniqueIssues.length > 0 || !sequence.compositionComplete) {
     return { ok: false, issues: uniqueIssues.length ? uniqueIssues : ["Composition 尚未完整。"] };
